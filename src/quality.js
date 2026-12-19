@@ -1,0 +1,254 @@
+/* PoE2 Crafting Lab — MODIFIER QUALITY ANALYZER (Modifier Utility Scoring Engine).
+ * Gives every explicit modifier one recommendation: KEEP / REPLACE / CONDITIONAL / NEUTRAL (or PENDING for
+ * markers and unrevealed mods), with the factors behind it. A rating is never fixed by name: it depends on the
+ * item class, the build purpose, side, tier against the best tier for the item level, roll, duplicates, and
+ * competition for the slot (a full side with a missing higher-priority target).
+ * Sources for the default armour priorities: user's permanent rules (resistances first, mana low, life as Prefix),
+ * Brandon "Resistance Capping Armour" and "Finish an Item" (keepers vs junk; random removal hits a keeper with
+ * probability keepers/side).
+ */
+(function (root) {
+  'use strict';
+  const _T = s => (globalThis.PCL && globalThis.PCL.I18N ? globalThis.PCL.I18N.T(s) : s);
+  const PCL = root.PCL = root.PCL || {};
+  const Data = PCL.Data || (typeof require !== 'undefined' ? require('./data.js') : null);
+
+  const TARGET_MIN = 40, FILLER_MIN = 20;
+  const RECS = ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL'];
+  const OVERRIDES = ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'];
+
+  const PURPOSES = {
+    unknown: { label: _T('Билд не указан'), note: _T('Life, Mana, Regen, Chaos Res, атрибуты — CONDITIONAL.') },
+    life: { label: _T('Life-билд'), note: _T('Maximum Life — ключевой Prefix.') },
+    es: { label: _T('Energy Shield-билд'), note: _T('ES/защита важнее Life.') },
+    hybrid: { label: _T('Life + ES (гибрид)'), note: _T('Life и защита — оба ключевые.') },
+    regen: { label: _T('Life Regeneration-билд'), note: _T('Регенерация — целевая характеристика.') },
+    mana: { label: _T('Mana / заклинатель'), note: _T('Maximum Mana — полезна.') },
+    mf: { label: 'Magic Find', note: _T('Rarity of Items found — целевой Suffix (Boots, Gloves, Helmets, Rings, Amulets).') }
+  };
+
+  const GROUP = {
+    Boots: 'armour', Gloves: 'armour', Helmets: 'armour', 'Body Armours': 'armour', Shields: 'armour', Belts: 'belt',
+    Rings: 'jewellery', Amulets: 'jewellery', Weapons: 'weapon', Quivers: 'weapon', Jewels: 'jewel'
+  };
+  const groupOf = cls => GROUP[cls] || (Data.WEAPON_CLASSES && Data.WEAPON_CLASSES.test(cls || '') ? 'weapon' : 'other');
+
+  // Role of a category per class group (2.3 / 2.4). Purpose adjustments are applied in roleOf().
+  const ROLES = {
+    armour: { speed: 'keep', defence: 'keep', res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', life: 'conditional', mana: 'conditional', regen: 'conditional', attribute: 'conditional',
+      defence_utility: 'neutral', stun: 'neutral', ailment: 'neutral', utility: 'neutral', rarity: 'neutral', damage: 'replace', speed_attack: 'conditional', speed_cast: 'neutral', crit: 'neutral' },
+    belt: { life: 'keep', res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', defence: 'keep', attribute: 'conditional', mana: 'conditional', regen: 'conditional', stun: 'neutral', utility: 'neutral', rarity: 'neutral', damage: 'conditional' },
+    jewellery: { res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', life: 'keep', attribute: 'conditional', mana: 'conditional', damage: 'conditional', crit: 'conditional', speed_attack: 'conditional', speed_cast: 'conditional', regen: 'conditional', rarity: 'conditional', utility: 'neutral', defence: 'conditional', stun: 'neutral', ailment: 'neutral' },
+    weapon: { damage: 'keep', speed_attack: 'keep', crit: 'keep', speed_cast: 'conditional', attribute: 'conditional', utility: 'neutral', mana: 'conditional', life: 'neutral', rarity: 'neutral', ailment: 'neutral', stun: 'neutral', res_fire: 'replace', res_cold: 'replace', res_lightning: 'replace', res_chaos: 'replace', defence: 'replace', regen: 'neutral' },
+    jewel: {}, other: {}
+  };
+
+  /** Purpose-adjusted profile weights (used for the 6/6 target composition too). */
+  function profileFor(itemClass, purpose) {
+    const base = Data.profileFor(itemClass);
+    if (!base) return null;
+    const p = { label: base.label, prefix: Object.assign({}, base.prefix), suffix: Object.assign({}, base.suffix), purpose: purpose || 'unknown', itemClass: Data.normalizeClass(itemClass) };
+    const g = groupOf(itemClass);
+    if (g === 'armour' || g === 'belt') {
+      if (purpose === 'es') { if (p.prefix.life !== undefined) p.prefix.life = 30; if (p.prefix.defence !== undefined) p.prefix.defence = Math.max(p.prefix.defence, 85); }
+      if (purpose === 'life' && p.prefix.life !== undefined) p.prefix.life = Math.max(p.prefix.life, 85);
+      if (purpose === 'hybrid') { if (p.prefix.life !== undefined) p.prefix.life = Math.max(p.prefix.life, 80); if (p.prefix.defence !== undefined) p.prefix.defence = Math.max(p.prefix.defence, 80); }
+      if (purpose === 'regen') { p.suffix.regen = 85; if (p.prefix.life !== undefined) p.prefix.life = Math.max(p.prefix.life, 80); }
+      if (purpose === 'mana' && p.prefix.mana !== undefined) p.prefix.mana = 70;
+    }
+    // Magic Find: Rarity of Items found becomes a main Suffix where the class can roll it (Essence of Opulence classes)
+    if (purpose === 'mf' && /^(Boots|Gloves|Helmets|Rings|Amulets)$/.test(itemClass || '')) p.suffix.rarity = 95;
+    return p;
+  }
+
+  function roleOf(category, cls, purpose) {
+    const g = groupOf(cls);
+    let role = (ROLES[g] || {})[category] || (category ? 'neutral' : 'unknown');
+    if (g === 'armour' || g === 'belt') {
+      if (category === 'life' && (purpose === 'life' || purpose === 'hybrid' || purpose === 'regen')) role = 'keep';
+      if (category === 'regen' && purpose === 'regen') role = 'keep';
+      if (category === 'mana' && purpose === 'mana') role = 'keep';
+    }
+    if (category === 'rarity' && purpose === 'mf') role = 'keep';
+    return role;
+  }
+
+  function normOverride(v) {
+    if (!v) return null;
+    if (v === 'good') return 'KEEP';
+    if (v === 'bad') return 'REPLACE';
+    const u = String(v).toUpperCase();
+    return OVERRIDES.includes(u) ? u : null;
+  }
+
+  /**
+   * Classify every mod. ax: { mods (engine assessment), target, capacity, profile, pool }.
+   * opts: { purpose, labels (by mod index) }
+   */
+  function classify(item, ax, opts = {}) {
+    const purpose = opts.purpose || 'unknown';
+    const labels = opts.labels || {};
+    const pool = ax.pool;
+    const ilvl = item.itemLevel;
+    // Slot competition is judged against the FINAL capacity: a Normal / Magic item becomes Rare (3+3 on armour) before any
+    // replacement matters, so "the only Suffix slot of a Magic item is taken" is not competition (root cause of
+    // Dextral Annulment being suggested on Magic items before an Essence).
+    const finalCap = item.rarity === 'Rare' ? null : Data.capacityFor(item.itemClass, 'Rare');
+    const maxOf = side => finalCap ? (side === 'Prefix' ? finalCap.maxPrefixes : finalCap.maxSuffixes) : (side === 'Prefix' ? ax.capacity.maxPrefixes : ax.capacity.maxSuffixes);
+    const full = side => { const mx = maxOf(side); return mx !== null && mx !== undefined && (side === 'Prefix' ? ax.capacity.prefixes : ax.capacity.suffixes) >= mx; };
+    const missingOn = side => (ax.target[side] || []).filter(s => s.category && (s.existing === null || s.existing === undefined) && s.kind !== 'open' && s.weight >= TARGET_MIN);
+    const out = [];
+    for (const a of ax.mods) {
+      const m = item.mods[a.index];
+      const factors = { itemClass: item.itemClass, group: groupOf(item.itemClass), purpose, side: a.side, category: a.category, tier: a.tier, bestTierAtIlvl: a.bestTierAtIlvl };
+      const reasons = [];
+      const user = normOverride(labels[a.index]);
+      if (a.verdict === 'pending' || m.marker || m.unrevealed) {
+        out.push({ index: a.index, rec: 'PENDING', score: null, reasons: [_T('Маркер / Unrevealed — оценивается после Reveal или Reforging.')], factors, replaceable: false, locked: false, user: null });
+        continue;
+      }
+      const u = a.weight || 0;
+      factors.utility = u;
+      // tier quality among the tiers this item level can roll (0 = worst, 1 = best available)
+      let tq = 0.5;
+      const fam = pool && a.family ? pool.families.find(f => f.id === a.family) : null;
+      if (fam && a.tier) {
+        const avail = fam.tiers.filter(t => !ilvl || t.ilvl <= ilvl).map(t => t.tier).sort((x, y) => x - y);
+        const idx = avail.indexOf(a.tier);
+        tq = avail.length <= 1 ? 1 : idx < 0 ? 0 : 1 - idx / (avail.length - 1);
+        factors.tiersAvailable = avail.length;
+      } else if (a.tier === 1 || a.tier === 2) tq = a.tier === 1 ? 1 : 0.75; // tier from the game's own Advanced text when the pool is not loaded
+      factors.tierQuality = Math.round(tq * 100) / 100;
+      const roll = a.rollQuality === null || a.rollQuality === undefined ? 0.5 : a.rollQuality;
+      factors.rollQuality = Math.round(roll * 100) / 100;
+      const missing = a.side ? missingOn(a.side) : [];
+      const better = missing.filter(s => s.weight > u + 15);
+      const competition = !!a.side && full(a.side) && better.length > 0;
+      factors.competition = competition; factors.competitionFor = better.map(s => s.category);
+      // "Duplicate" = the same bonus (same stat text with the numbers removed), not merely the same broad category:
+      // Life Leech and Mana on Kill are both 'recovery' but are different bonuses.
+      const tpl = mm => (mm.lines || []).join('|').replace(/[+-]?\d+(\.\d+)?(\(\d+(\.\d+)?-\d+(\.\d+)?\))?/g, '#').toLowerCase();
+      const dup = item.mods.some((o, i) => i !== a.index && o.side === a.side && o.category === a.category && a.category && o.tier && a.tier && o.tier < a.tier && tpl(o) === tpl(m) && !['res_fire', 'res_cold', 'res_lightning', 'defence'].includes(a.category));
+      factors.duplicate = dup;
+      factors.upgradePotential = a.tierGap !== null && a.tierGap !== undefined && a.tierGap > 0;
+      let role = roleOf(a.category, item.itemClass, purpose);
+      // Data first: a mod that rolled on this base (in its pool, or tiered by the game's own Advanced text) is never
+      // "wrong for the class" — e.g. "Adds # Fire damage to Attacks" on gloves. The hand-made table only lowers priority.
+      const legal = !!fam || !!a.tier;
+      if (role === 'replace' && legal) { role = 'conditional'; factors.roleFromTable = 'replace'; }
+      factors.role = role;
+      const score = Math.round(u * (0.6 + 0.25 * tq + 0.15 * roll));
+      let rec;
+      const L = c => Data.CATEGORY_LABELS[c] || c;
+      if (role === 'unknown') { rec = 'NEUTRAL'; reasons.push(_T('Мод не распознан — оценить нельзя.')); }
+      else if (role === 'keep') {
+        if (tq >= 0.35 || (fam && fam.tiers.filter(t => !ilvl || t.ilvl <= ilvl).length <= 2)) { rec = 'KEEP'; reasons.push(L(a.category) + _T(' — приоритет профиля ') + (factors.group === 'armour' ? _T('брони') : factors.group) + (a.tier ? ', T' + a.tier : '') + '.'); }
+        else { rec = 'CONDITIONAL'; reasons.push(_T('Полезный тип (') + L(a.category) + _T('), но тир низкий для iLvl — оставить, пока нечем заменить; кандидат на улучшение.')); }
+      } else if (role === 'conditional') {
+        if (a.category === 'regen' && purpose !== 'regen') {
+          if (tq < 0.5) { rec = 'REPLACE'; reasons.push(_T('Низкоуровневая Life Regeneration') + (a.tier ? ' (T' + a.tier + ')' : '') + _T(' — на стандартной броне низкий приоритет. Если регенерация — цель билда, выберите назначение «Life Regeneration».')); }
+          else if (competition) { rec = 'REPLACE'; reasons.push(_T('Регенерация занимает Suffix, нужный для: ') + better.map(s => L(s.category)).join(', ') + '.'); }
+          else { rec = 'CONDITIONAL'; reasons.push(_T('Life Regeneration полезна только для отдельных билдов — зависит от назначения предмета.')); }
+        } else if (a.category === 'life') {
+          rec = purpose === 'es' && competition ? 'REPLACE' : 'CONDITIONAL';
+          reasons.push(purpose === 'es' ? _T('ES-билд: Maximum Life вторична') + (competition ? _T(' и занимает Prefix, нужный для ') + better.map(s => L(s.category)).join(', ') : '') + '.' : _T('Maximum Life — не мусор: ключевой Prefix на Life-билде. Билд не указан — CONDITIONAL.'));
+        } else if (a.category === 'res_chaos') { rec = 'CONDITIONAL'; reasons.push(_T('Chaos Resistance полезна, но не обязательна — без данных о персонаже не удаляется автоматически.')); }
+        else if (competition) { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' занимает ') + a.side + _T(', нужный для более ценной характеристики: ') + better.map(s => L(s.category)).join(', ') + '.'); }
+        else { rec = 'CONDITIONAL'; reasons.push(L(a.category) + _T(' — зависит от билда.')); }
+      } else if (role === 'neutral') {
+        if (competition) { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' занимает слот, нужный для: ') + better.map(s => L(s.category)).join(', ') + '.'); }
+        else if (u < FILLER_MIN && tq >= 0.75) { rec = 'CONDITIONAL'; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сильный тир. Профилю класса не нужен, но полезен для отдельных билдов; удалять стоит только если слот понадобится для цели.')); }
+        else if (u < FILLER_MIN) { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' — малополезно для этого класса.')); }
+        else { rec = 'NEUTRAL'; reasons.push(L(a.category) + _T(' — не влияет на текущую стратегию; слот не нужен более ценной цели.')); }
+      } else { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' — не подходит этому классу предмета (') + factors.group + ').'); }
+      // Tier floor (universal rule, not per item): a strong tier — top quarter of what this item level can roll, or
+      // T1/T2 from the game text — is never junk. Profile competition alone does not make it REPLACE; the user decides.
+      const strong = tq >= 0.75;
+      factors.strongTier = strong;
+      if (rec === 'REPLACE' && strong && !dup) { rec = 'CONDITIONAL'; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сильный тир, это не мусор. Удаляется только по вашему решению: если мод вам не нужен, замените его сами через Forgemark (вы выбираете мод).')); }
+      if (dup && rec !== 'KEEP') reasons.push(_T('Дублирует бонус с лучшим тиром.'));
+      if (factors.upgradePotential && rec === 'KEEP') reasons.push(_T('Можно улучшить: лучший тир на этом iLvl — T') + a.bestTierAtIlvl + '.');
+      // Fractured mods cannot be removed by any method.
+      const auto = rec;
+      if (m.fractured && rec === 'REPLACE') { rec = 'NEUTRAL'; reasons.push(_T('Fractured — удалить нельзя.')); }
+      let locked = false;
+      if (user) { if (user === 'LOCKED') { locked = true; rec = 'KEEP'; } else rec = user; reasons.unshift(_T('Рекомендация изменена вручную: ') + user + _T(' (авто: ') + auto + ').'); }
+      out.push({ index: a.index, rec, auto, score, reasons, factors, replaceable: rec === 'REPLACE' && !m.fractured && !locked, locked, user });
+    }
+    return out;
+  }
+
+  /**
+   * Compare every way to replace one chosen modifier (2.6). Model odds use the declared equal-weight-per-tier model;
+   * game probabilities stay Unknown. Never presents Reforging as a guaranteed swap.
+   */
+  function replacementOptions(item, an, index) {
+    const m = item.mods[index];
+    if (!m) return { ok: false, reason: _T('Нет такого модификатора.') };
+    if (m.fractured) return { ok: false, reason: _T('Fractured-мод удалить нельзя.') };
+    const pool = item.pool;
+    const side = m.side;
+    const q = (an.quality || []).find(x => x.index === index) || {};
+    const keepers = (an.quality || []).filter(x => x.index !== index && (x.rec === 'KEEP' || x.locked) && item.mods[x.index] && item.mods[x.index].side === side && !item.mods[x.index].fractured);
+    const lockedSide = keepers.filter(x => x.locked);
+    const sideMods = item.mods.filter(x => x.side === side && !x.fractured && !x.marker);
+    const needs = {};
+    for (const s of (an.target[side] || [])) if (s.category && (s.existing === null || s.existing === undefined || s.existing === index) && s.kind !== 'open') needs[s.category] = true;
+    const present = new Set(item.mods.filter((x, i) => i !== index).map(x => x.group).filter(Boolean));
+    const outcomes = (minLevel, sides) => {
+      if (!pool) return null;
+      const rows = [];
+      for (const f of pool.families) {
+        if (!sides.includes(f.side) || present.has(f.group)) continue;
+        const tiers = f.tiers.filter(t => (!item.itemLevel || t.ilvl <= item.itemLevel) && t.ilvl >= (minLevel || 0));
+        if (tiers.length) rows.push({ family: f.id, side: f.side, category: f.category, label: (Data.TEXT[f.id] || [f.id]).join(' / '), tiers: tiers.length, bestTier: tiers[0].tier, useful: !!(f.side === side && needs[f.category]) });
+      }
+      const W = rows.reduce((t, r) => t + r.tiers, 0);
+      rows.forEach(r => { r.p = W ? r.tiers / W : 0; });
+      rows.sort((a, b) => b.p - a.p);
+      return { rows, pUseful: rows.filter(r => r.useful).reduce((t, r) => t + r.p, 0), unwanted: rows.filter(r => !r.useful).map(r => r.label) };
+    };
+    const options = [];
+    const forgeClass = Data.WEAPON_CLASSES.test(item.itemClass || '') && item.itemClass !== 'Quivers' ? 'Weapons' : item.itemClass;
+    const hasFractured = item.mods.some(x => x.fractured);
+    for (const f of (Data.FORGE_MATERIALS || []).filter(x => x.kind === 'forgemark' && x.classes.includes(forgeClass))) {
+      const o = outcomes(f.minModLevel || 0, [side]);
+      const blocked = hasFractured ? _T('На предмете уже есть Fractured-мод — Forgemark нельзя.') : item.reforged ? _T('Предмет уже прошёл Reforging.') : null;
+      options.push({ id: 'forgemark:' + f.id, method: 'forgemark', name: f.name + ' → ' + (f.grade === 'perfect' ? 'Perfect ' : f.grade === 'greater' ? 'Greater ' : '') + 'Forgemark → Reforging',
+        components: [f.id, 'conquerors_reforging_bench'], targeted: true, blocked, pUseful: o ? o.pUseful : null, outcomes: o, pLoseKeeper: 0,
+        notes: [_T('Удаляет именно выбранный мод.'), _T('Результат Reforging случаен') + (f.minModLevel ? _T(' (уровень мода ≥ ') + f.minModLevel + ')' : '') + _T(' и становится Fractured — его потом нельзя убрать, даже если он нецелевой.'), _T('Сторона результата = сторона заменённого мода (допущение: источники это прямо не подтверждают).'), _T('Reforging — один раз на предмет.')] });
+    }
+    const levels = item.mods.filter(x => !x.fractured).map(x => x.modLevel);
+    const lowest = levels.every(v => v !== null && v !== undefined) ? Math.min(...levels) : null;
+    const uniqueLowest = lowest !== null && m.modLevel === lowest && item.mods.filter(x => !x.fractured && x.modLevel === lowest).length === 1;
+    if (item.rarity === 'Rare') {
+      const o = outcomes(0, ['Prefix', 'Suffix']);
+      options.push({ id: 'whittling', method: 'whittling', name: 'Omen of Whittling + Chaos Orb', components: ['omen-whittling', 'chaos'], targeted: uniqueLowest, blocked: uniqueLowest ? null : _T('Выбранный мод не единственный с минимальным уровнем — Whittling удалит другой.'), pUseful: o ? o.rows.filter(r => r.useful).reduce((t, r) => t + r.p, 0) : null, outcomes: o, pLoseKeeper: 0,
+        notes: [_T('Удаляет мод с самым низким уровнем, затем добавляет случайный мод (любая сторона).')] });
+      const pickP = sideMods.length ? 1 / sideMods.length : 0;
+      const oe = outcomes(0, ['Prefix', 'Suffix']);
+      options.push({ id: 'erasure', method: 'erasure', name: (side === 'Prefix' ? 'Sinistral' : 'Dextral') + ' Erasure + Chaos Orb', components: [side === 'Prefix' ? 'omen-sinistral-erasure' : 'omen-dextral-erasure', 'chaos'], targeted: false, pHitChosen: pickP,
+        pUseful: oe ? oe.rows.filter(r => r.useful).reduce((t, r) => t + r.p, 0) : null, outcomes: oe, pLoseKeeper: sideMods.length ? keepers.length / sideMods.length : 0, notes: [_T('Удаляет случайный ') + side + _T(' (риск ') + keepers.length + _T(' из ') + sideMods.length + _T(' — ценный), затем добавляет случайный мод.')] });
+      options.push({ id: 'annul', method: 'annul', name: (side === 'Prefix' ? 'Sinistral' : 'Dextral') + ' Annulment + Orb of Annulment', components: [side === 'Prefix' ? 'omen-sinistral-annulment' : 'omen-dextral-annulment', 'annul'], targeted: false, pHitChosen: pickP, pUseful: null, pLoseKeeper: sideMods.length ? keepers.length / sideMods.length : 0,
+        notes: [_T('Только удаляет случайный ') + side + _T('; слот потом заполняется отдельно.')] });
+      if (!item.mods.some(x => x.crafted)) options.push({ id: 'crystallisation', method: 'crystallisation', name: (side === 'Prefix' ? 'Sinistral' : 'Dextral') + ' Crystallisation + Perfect Essence', components: [side === 'Prefix' ? 'omen-sinistral-crystallisation' : 'omen-dextral-crystallisation', 'essence'], targeted: false, pHitChosen: pickP, pUseful: 1, deterministicAdd: true, pLoseKeeper: sideMods.length ? keepers.length / sideMods.length : 0,
+        notes: [_T('Удаляет случайный ') + side + _T(', добавляет гарантированный мод Essence (crafted, лимит 1 на предмет).')] });
+    }
+    // Recommendation: targeted and unblocked first, then lowest chance to lose a keeper, then highest model usefulness.
+    const value = o => (o.blocked ? -10 : 0) + (o.targeted ? 2 : (o.pHitChosen || 0)) - 3 * (o.pLoseKeeper || 0) + (o.pUseful || 0);
+    options.forEach(o => { o.value = Math.round(value(o) * 1000) / 1000; });
+    const ranked = options.slice().sort((a, b) => b.value - a.value);
+    const best = ranked.find(o => !o.blocked) || null;
+    let verdict;
+    if (!best) verdict = _T('Подходящего способа замены нет.');
+    else if (best.method === 'forgemark') verdict = _T('Forgemark оправдан: он удаляет именно этот мод и не трогает ') + (keepers.length ? keepers.length + _T(' ценных мод(а) на стороне ') + side : _T('остальные моды')) + _T('. Но замена не гарантирована: модельная доля полезных исходов ') + (best.pUseful === null ? _T('неизвестна') : Math.round(best.pUseful * 100) + '%') + _T(', а нецелевой результат станет Fractured.');
+    else if (best.targeted) verdict = best.name + _T(' удаляет именно этот мод (он единственный с минимальным уровнем) — дешевле Forgemark и результат не фиксируется как Fractured.');
+    else verdict = best.name + _T(': случайное удаление на стороне ') + side + _T('; шанс задеть ценный мод ') + Math.round((best.pLoseKeeper || 0) * 100) + '%.';
+    return { ok: true, index, mod: m.lines.join(' / '), side, rec: q.rec || null, keepers: keepers.length, locked: lockedSide.length, options: ranked, best, verdict,
+      basis: Data.WEIGHT_MODEL ? Data.WEIGHT_MODEL.note : 'equal weight per tier', gameProbability: 'unknown' };
+  }
+
+  const Quality = { classify, replacementOptions, profileFor, roleOf, groupOf, PURPOSES, RECS, OVERRIDES, normOverride };
+  PCL.Quality = Quality;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Quality;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

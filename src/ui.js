@@ -1,0 +1,1056 @@
+/* PoE2 Crafting Lab — UI layer.
+ * One ingest path: every paste/Update → new revision in the Store → one analysis run → every panel re-rendered
+ * from that revision. Panels never keep their own copy of the item. Async work (calculator / simulator) is
+ * tagged with the revision id and discarded if the revision changed meanwhile.
+ */
+(function (root) {
+  'use strict';
+  const _T = s => (globalThis.PCL && globalThis.PCL.I18N ? globalThis.PCL.I18N.T(s) : s);
+  if (typeof document === 'undefined') return;
+  const { Data, Parser, State, Emulator, Calc, Engine, Advisor, Quality, Omens, Tools } = root.PCL;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const PRICE_KEY = 'poe2-crafting-lab-prices-v1';
+  const L = c => Data.CATEGORY_LABELS[c] || c || '—';
+
+  const EXAMPLES = {
+    'boots-magic': ['Magic Boots · Cheetah\'s … of the Ice (iLvl 81)', "Item Class: Boots\nRarity: Magic\nCheetah's Faithful Leggings of the Ice\n\nArmour: 134\nEnergy Shield: 37\n\nItem Level: 81\n\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance"],
+    'boots-after-essence': [_T('→ после Essence (Rare 3/6)'), "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance\n{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }\n+33(31-35)% to Fire Resistance"],
+    'boots-unrevealed': [_T('→ после Rib (Unrevealed Desecrated)'), "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance\n{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }\n+33(31-35)% to Fire Resistance\nUnrevealed Desecrated Suffix (desecrated)"],
+    'boots-normal': ['Normal Boots · Faithful Leggings (iLvl 81)', "Item Class: Boots\nRarity: Normal\nFaithful Leggings\n--------\nArmour: 134\nEnergy Shield: 37\n--------\nItem Level: 81"],
+    'boots-rare-bad': [_T('Rare Boots 6/6 с мусорными модами'), "Item Class: Boots\nRarity: Rare\nGrim Stride\nFaithful Leggings\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n{ Prefix Modifier \"Virile\" (Tier: 2) — Life }\n+125 to maximum Life\n{ Prefix Modifier \"Gentian\" (Tier: 2) — Mana }\n+95 to maximum Mana\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+38(36-40)% to Cold Resistance\n{ Suffix Modifier \"of Magma\" (Tier: 2) — Elemental, Fire, Resistance }\n+39(36-40)% to Fire Resistance\n{ Suffix Modifier \"of the Bear\" (Tier: 6) — Attribute }\n+14(13-16) to Strength"],
+    'boots-corrupted': ['Corrupted Rare Boots', "Item Class: Boots\nRarity: Rare\nDusk Road\nFaithful Leggings\n--------\nItem Level: 81\n--------\n30% increased Movement Speed\n+37% to Cold Resistance\n--------\nCorrupted"]
+  };
+
+  const store = State.createStore();
+  const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
+  const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
+  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', optMode: p.optMode || 'resource' }; })());
+  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, optMode: S.optMode })); } catch (e) { /* ignore */ } };
+  const modKey = m => (m.side || '?') + ':' + (m.family || m.text);
+
+  // ------------------------------------------------------------------ small helpers
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2600); }
+  function flow(n) { document.querySelectorAll('#flow span').forEach(s => s.classList.toggle('on', Number(s.dataset.s) <= n)); }
+  const abbrev = name => String(name || '?').replace(/^(Omen of( the)?|Orb of|Greater Essence of( the)?|Essence of( the)?)\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
+  function iconHTML(c, cls = '') {
+    const img = c.icon ? '<img src="' + esc(Data.iconSrc(c.icon)) + '" alt="' + esc(c.name) + '" decoding="async">' : '';
+    const wos = c.type === 'place' ? ' wos' : '';
+    return '<span class="icon' + wos + ' ' + cls + '" title="' + esc(c.name) + '"><span class="fallback">' + esc(c.type === 'place' ? (c.id === 'conquerors_reforging_bench' ? 'BENCH' : 'WELL') : abbrev(c.name)) + '</span>' + img + (c.qty > 1 ? '<span class="qty">' + c.qty + '×</span>' : '') + '</span>';
+  }
+  function wireIcons(scope) {
+    scope.querySelectorAll('.icon img').forEach(img => {
+      const ok = () => img.parentElement && img.parentElement.classList.add('loaded');
+      if (img.complete && img.naturalWidth > 0) ok();
+      else if (img.complete && img.getAttribute('src')) img.remove();
+      else { img.addEventListener('load', ok, { once: true }); img.addEventListener('error', () => img.remove(), { once: true }); }
+    });
+  }
+  const conf = c => '<span class="conf ' + esc(c) + '">' + esc(c) + '</span>';
+  const manualPrices = () => { try { return JSON.parse(localStorage.getItem(PRICE_KEY) || '{}'); } catch (e) { return {}; } };
+  /** Unit prices in Chaos by resource id: market (selected league) for every known resource; the user's own prices win. */
+  const prices = () => {
+    const out = {}; const book = S.priceClient ? S.priceClient.book() : null;
+    if (book && book.sets.length) for (const list of [Data.CURRENCIES, Data.OMENS, Data.ABYSS_OMENS, Data.ESSENCES, Data.BONES, Data.FORGE_MATERIALS]) for (const r of list || []) {
+      const u = Prices.unitPrice(book, { id: r.id, name: r.name, type: 'currency', qty: 1 }, null); if (u && u.chaos !== null) out[r.id] = Prices.round(u.chaos, 4);
+    }
+    return Object.assign(out, manualPrices());
+  };
+  const savePrices = p => { try { localStorage.setItem(PRICE_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ } };
+  const itemName = id => { const r = Data.currency(id) || Data.omen(id) || Data.essence(id) || Data.bone(id); return r ? r.name : id; };
+
+  // ------------------------------------------------------------------ INGEST: the only way the current item changes
+  function ingest(text, origin) {
+    const raw = String(text || '').trim();
+    if (!raw) { toast(_T('Вставьте текст предмета')); return { status: 'empty' }; }
+    const runId = store.beginRun();
+    const prevRev = store.current(), prevAn = S.an;
+    const res = store.commit(raw);
+    if (res.status === 'rejected') {
+      // Parse error: keep the previous revision current, show the problem, record it in history.
+      S.diff = { rejected: true, errors: res.errors };
+      renderBanner(); renderHistory();
+      toast(_T('Вставка не принята: ошибка разбора'));
+      return res;
+    }
+    if (res.status === 'unchanged-model') {
+      S.diff = { unchangedModel: true, unparsed: res.unparsed, warnings: res.candidate.warnings };
+      analyze(res.revision, runId, true);
+      toast(_T('Текст изменился, но предмет распознан тем же — проверьте предупреждение'));
+      return res;
+    }
+    if (res.status === 'duplicate') {
+      // Explicit re-check: re-run the analysis on the same revision, never show a fake change.
+      S.diff = { duplicate: true };
+      analyze(res.revision, runId, true);
+      toast(origin === 'button' ? _T('Повторная проверка: предмет не изменился') : _T('Тот же предмет — изменений нет'));
+      return res;
+    }
+    const rev = res.revision;
+    S.transition = prevAn && prevRev && prevRev.item ? { prevAn, prevKey: prevAn.recommended, fromRev: prevRev.id, fromSeq: prevRev.seq, toRev: rev.id, status: res.status } : null;
+    if (res.status === 'new' && prevRev && prevRev.item) {
+      const prevPlan = prevAn && prevAn.strategies ? prevAn.strategies[prevAn.recommended] : null;
+      S.diff = Advisor.diff(prevRev.item, prevPlan, rev.item);
+      if (S.diff && S.diff.expectation) store.setActual(rev.id, { verdict: S.diff.expectation.verdict, step: S.diff.expectation.components.join(' + ') || S.diff.expectation.step, added: S.diff.added, removed: S.diff.removed });
+    } else {
+      S.diff = res.status === 'new-item' && prevRev ? { newItem: true } : null;
+      S.labels = {}; S.strategy = null; S.route = null; S.confirmed = {};
+    }
+    S.session = Emulator.createSession(rev.item); S.emuLog = [];
+    cancelJob();
+    analyze(rev, runId, false);
+    return res;
+  }
+
+  function labelsByIndex(item) { const out = {}; for (const m of item.mods) { const l = S.labels[modKey(m)]; if (l) out[m.index] = l; } return out; }
+
+  function analyze(rev, runId, fresh) {
+    const pr = prices();
+    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, optMode: S.optMode, prices: S.optMode === 'cost' ? pr : null } };
+    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? pr : null });
+    let an;
+    try { an = fresh ? compute() : store.cached(rev, settings, compute); } catch (e) { console.error(e); toast(_T('Ошибка расчёта: ') + e.message); return; }
+    if (!store.isLatest(runId)) return; // a newer paste already started — never overwrite it
+    S.rev = rev; S.an = an;
+    const plan = an.strategies ? an.strategies[an.recommended] : null;
+    const first = plan && plan.steps.find(s => !s.optional);
+    store.setExpectation(rev.id, first ? { action: Advisor.describeStep(first, an).title, kind: first.kind, after: first.after } : null);
+    render();
+  }
+
+  function recompute() { if (!S.rev) return; const runId = store.beginRun(); analyze(S.rev, runId, true); }
+
+  // ------------------------------------------------------------------ RENDER (all panels from S.rev / S.an)
+  function render() {
+    const { an } = S;
+    $('#welcome').classList.add('hidden');
+    $('#revline').innerHTML = _T('Ревизия <b>#') + esc(S.rev.seq) + '</b> · ' + esc(new Date(S.rev.at).toLocaleTimeString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined))) + _T(' · отпечаток <code>') + esc(S.rev.fingerprint.slice(0, 10)) + '</code>';
+    renderItem(an.item, an); renderBanner(); renderProgress(an); renderTarget(an); renderPlan(an); renderPrice(an); renderAbyss(an); renderForge(an); renderFinal(an);
+    renderEmu(); renderCalc(); renderSim(); renderActions(an); renderTech(an); renderHistory();
+    wireIcons(document);
+    flow(an.canPlan ? 3 : 2);
+    for (const fn of S.hooks) { try { fn(S); } catch (e) { console.error(e); } }
+  }
+
+  function renderItem(item, an) {
+    const c = item.counts;
+    const fields = [
+      ['Item Class', item.itemClassRaw || '—', item.fieldConfidence.itemClass], ['Base Type', item.baseType || _T('не определена'), item.baseConfidence],
+      ['Rarity', item.rarity || '—', item.fieldConfidence.rarity], ['Item Level', item.itemLevel || '—', item.fieldConfidence.itemLevel],
+      ['Explicit', c.max !== null ? c.explicit + '/' + c.max : String(c.explicit), c.confidence],
+      ['Prefix / Suffix', c.maxPrefixes !== null ? c.prefixes + '/' + c.maxPrefixes + ' · ' + c.suffixes + '/' + c.maxSuffixes + (c.unknownSide ? ' · ?' + c.unknownSide : '') : '—', item.fieldConfidence.sides],
+      ['Desecrated', item.desecration.unrevealed.length ? 'UNREVEALED' : item.desecration.revealed.length ? _T('да') : item.desecration.mark.length ? 'Mark' : _T('нет'), 'verified'],
+      [_T('Состояние'), [item.flags.corrupted && 'Corrupted', item.flags.mirrored && 'Mirrored', item.flags.sanctified && 'Sanctified', item.flags.unidentified && 'Unidentified', item.mods.some(m => m.fractured) && 'Fractured'].filter(Boolean).join(' / ') || _T('обычное'), 'verified']
+    ];
+    if (item.quality !== null) fields.push(['Quality', item.quality + '%', 'verified']);
+    if (item.sockets) fields.push([_T('Сокеты'), item.sockets, 'verified']);
+    const mods = item.mods.length ? item.mods.map(m => {
+      const a = an.mods.find(x => x.index === m.index); const v = a ? a.verdict : 'unknown';
+      const label = S.labels[modKey(m)] || '';
+      const q = (an.quality || []).find(x => x.index === m.index);
+      const qb = q ? '<span class="qbadge q-' + esc(q.locked ? 'LOCKED' : q.rec) + '" title="' + esc(q.reasons.join(' ')) + '">' + esc(q.locked ? 'LOCKED' : q.rec) + '</span>' : '';
+      const qr = q && q.rec !== 'PENDING' ? '<div class="qreason">' + esc(q.reasons[0]) + (q.score !== null && q.score !== undefined ? ' <span class="qscore">score ' + q.score + '</span>' : '') + '</div>' : '';
+      const tierTxt = m.marker === 'forgemark' || m.marker === 'bloodmark' ? 'Reforge' : m.unrevealed ? 'Reveal' : m.tier ? 'T' + m.tier + (a && a.bestTierAtIlvl ? (a.isBestAvailable ? ' · max' : ' · max T' + a.bestTierAtIlvl) : '') : 'T?';
+      const flags = [m.crafted && 'crafted', m.fractured && 'fractured', m.bloodforged && 'bloodforged', m.desecrated && (m.unrevealed ? 'unrevealed desecrated' : 'desecrated')].filter(Boolean).join(', ');
+      const st = m.marker === 'upgrade' ? 'marker' : m.marker ? 'marker' : m.bloodforged ? 'blood' : m.fractured ? 'frac' : m.crafted ? 'craft' : m.desecrated ? 'desec' : '';
+      return '<div class="modrow ' + st + '" data-state="' + st + '">' + (st ? '<span class="stbadge ' + st + '">' + esc(m.marker === 'upgrade' ? 'UPGRADE' : m.marker === 'bloodmark' ? 'BLOODMARK' : m.marker === 'forgemark' ? 'FORGEMARK' : { blood: 'BLOOD', frac: 'FRAC', craft: 'CRAFT', desec: 'DESEC' }[st]) + '</span>' : '') + '<span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext v-' + esc(q && q.factors && q.factors.strongTier && q.rec !== 'REPLACE' && (v === 'low' || v === 'bad') ? 'filler' : v) + '">' + esc(m.lines.join(' / ')) +
+        '<small>' + esc([m.affixName, q && q.factors && q.factors.strongTier && (v === 'low' || v === 'filler' || v === 'bad') && q.rec !== 'REPLACE' ? _T('сильный тир, вне профиля класса') : Advisor.verdictText(v), flags, m.sideConfidence !== 'verified' ? _T('сторона: ') + m.sideConfidence : null].filter(Boolean).join(' · ')) + (m.issues.length ? ' · <span class="errt">' + esc(m.issues.join(' ')) + '</span>' : '') + '</small></span>' +
+        '<span class="modside"><span class="tierchip">' + esc(tierTxt) + '</span>' + qb + (m.unrevealed || m.marker ? '' : '<select class="modGoal" data-key="' + esc(modKey(m)) + _T('" aria-label="Рекомендация для мода"><option value="">Авто') + (q && q.auto ? ' (' + esc(q.auto) + ')' : '') + '</option>' + ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'].map(o => '<option value="' + o + '"' + (Quality.normOverride(label) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>') + '</span>' + qr + '</div>';
+    }).join('') : _T('<p class="muted">Явных модов нет.</p>');
+    const extra = [];
+    if (item.implicits.length) extra.push(_T('<div class="sectionlabel">Implicit (не занимают слоты)</div>') + item.implicits.map(t => '<div class="muted implicit">' + esc(t) + '</div>').join(''));
+    if (item.runeMods.length) extra.push(_T('<div class="sectionlabel">Руны / Soul Cores (не занимают слоты)</div>') + item.runeMods.map(t => '<div class="muted runeline">' + esc(t) + '</div>').join(''));
+    const msgs = item.errors.map(e => '<div class="notice err inline">' + esc(e) + '</div>').join('') + item.warnings.map(w => '<div class="notice inline">' + esc(w) + '</div>').join('');
+    $('#itemCard').innerHTML = '<div class="pad"><span class="rarity r-' + esc(item.rarity) + '">' + esc(item.rarity || '?') + ' · ' + esc(item.itemClassRaw || _T('класс неизвестен')) + ' · ' + (item.format === 'advanced' ? 'Ctrl+Alt+C' : 'Ctrl+C') + '</span>' +
+      '<div class="item-name">' + esc(item.name || item.baseType || _T('Название неизвестно')) + '</div><div class="base">' + esc(item.baseType || _T('Base Type неизвестен')) + ' · iLvl ' + esc(item.itemLevel || '—') + '</div>' +
+      '<div class="itemsum">' + esc((c.maxPrefixes !== null ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : c.explicit + ' mods') + (item.flags.corrupted ? ' · Corrupted' : '') + (item.desecration.unrevealed.length ? ' · Unrevealed' : '')) + '</div>' +
+      _T('<details class="fieldmore"><summary>Все поля предмета</summary><div class="fieldgrid">') + fields.map(([k, v, cf]) => '<div class="field"><small>' + esc(k) + conf(cf) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div></details>' + msgs +
+      _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note) + '</span></div>' +
+      '<div class="sectionlabel modhead">Explicit Modifiers <button class="btn mini ghost" id="whyToggle" aria-pressed="' + (S.showWhy ? 'true' : 'false') + '">' + esc(S.showWhy ? _T('Скрыть причины') : _T('Почему?')) + '</button></div>' + mods + extra.join('') + '</div>';
+    $('#itemCard').querySelectorAll('.modGoal').forEach(sel => sel.addEventListener('change', e => { const k = e.target.dataset.key; if (e.target.value) S.labels[k] = e.target.value; else delete S.labels[k]; recompute(); }));
+    const ps = $('#purpose'); if (ps) ps.addEventListener('change', e => { S.purpose = e.target.value; savePrefs(); recompute(); });
+    $('#itemCard').classList.toggle('showwhy', !!S.showWhy);
+    const wt = $('#whyToggle'); if (wt) wt.addEventListener('click', () => { S.showWhy = !S.showWhy; renderItem(S.an.item, S.an); });
+  }
+
+  function renderBanner() {
+    const d = S.diff, el = $('#banner');
+    if (!d) { el.innerHTML = ''; return; }
+    if (d.rejected) { el.innerHTML = _T('<div class="banner unexpected"><b>Вставка не принята — ошибка разбора</b>') + d.errors.map(esc).join('<br>') + _T('<br>Текущим остаётся предыдущее состояние (ревизия #') + esc(S.rev ? S.rev.seq : '—') + _T('). Неудачная вставка сохранена в истории.</div>'); return; }
+    if (d.unchangedModel) { el.innerHTML = _T('<div class="banner unexpected"><b>Текст изменился, но модель предмета — нет</b>') + (d.unparsed.length ? _T('Не распознано: ') + d.unparsed.map(esc).join(' · ') : (d.warnings || []).map(esc).join('<br>') || _T('Изменились только строки, которые не влияют на крафт (свойства, сокеты в другом формате и т.п.).')) + '</div>'; return; }
+    if (d.duplicate) { el.innerHTML = _T('<div class="banner same"><b>Повторная проверка выполнена</b>Вставлен тот же предмет (отпечаток совпадает): изменений нет, анализ пересчитан заново.</div>'); return; }
+    if (d.newItem) { el.innerHTML = _T('<div class="banner same"><b>Новый предмет</b>Другая база или Item Level — начата новая линия истории. Прежняя история сохранена.</div>'); return; }
+    const ex = d.expectation;
+    const head = !ex ? _T('Предмет обновлён') : ex.verdict === 'as_planned' ? _T('Шаг выполнен как запланировано — план перестроен по новому предмету') : ex.verdict === 'off_target' ? _T('Шаг выполнен, но выпал нецелевой мод — план перестроен') : _T('Результат отличается от ожидаемого — старый рецепт отменён, план построен заново');
+    const sec = (t, arr, cls) => arr && arr.length ? '<div class="dsec ' + cls + '"><small>' + t + '</small>' + arr.map(x => '<div>' + esc(x) + '</div>').join('') + '</div>' : '';
+    el.innerHTML = '<div class="banner ' + (ex ? ex.verdict : 'as_planned') + '"><b>' + esc(head) + '</b>' + (d.rarityChange ? _T('<div>Редкость: ') + esc(d.rarityChange) + '</div>' : '') +
+      '<div class="dgrid">' + sec('ADDED', d.added, 'add') + sec('RESOLVED', d.resolved, 'kep') + sec('REMOVED', d.removed, 'rem') + sec('CHANGED', d.changedAll, 'chg') + sec('PRESERVED', d.preserved, 'kep') + '</div>' +
+      (!d.added.length && !d.removed.length && !d.changedAll.length ? _T('<div>Изменений в модах нет.</div>') : '') + '</div>';
+  }
+
+  function slotsBar(filled, max, desec) { let s = ''; for (let i = 0; i < max; i++) s += '<i class="' + (i < filled ? 'f' : '') + (desec && i === filled - 1 ? ' d' : '') + '"></i>'; return '<div class="slots">' + s + '</div>'; }
+  function currentPlan(an) { return an.strategies ? an.strategies[an.recommended] : null; }
+
+  function renderProgress(an) {
+    $('#progressCard').classList.remove('hidden');
+    const c = an.capacity, item = an.item;
+    const rare = Data.capacityFor(item.itemClass, 'Rare') || { max: 6, maxPrefixes: 3, maxSuffixes: 3 };
+    const des = item.desecration;
+    const desTxt = des.unrevealed.length ? 'YES · UNREVEALED' : des.revealed.length ? 'YES' : des.mark.length ? 'MARK' : 'NO';
+    $('#progress').innerHTML =
+      '<div class="metric"><small>Current item</small><strong>' + c.current + '/' + rare.max + '</strong><em>' + esc(item.rarity || '') + '</em>' + slotsBar(c.current, rare.max) + '</div>' +
+      '<div class="metric"><small>Prefixes</small><strong>' + c.prefixes + '/' + rare.maxPrefixes + _T('</strong><em>свободно в Rare: ') + Math.max(0, rare.maxPrefixes - c.prefixes) + '</em>' + slotsBar(c.prefixes, rare.maxPrefixes) + '</div>' +
+      '<div class="metric"><small>Suffixes</small><strong>' + c.suffixes + '/' + rare.maxSuffixes + _T('</strong><em>свободно в Rare: ') + Math.max(0, rare.maxSuffixes - c.suffixes) + '</em>' + slotsBar(c.suffixes, rare.maxSuffixes) + '</div>' +
+      '<div class="metric' + (item.forge.pending ? ' warnm' : '') + '"><small>Crafted · Fractured</small><strong class="sm">' + item.stateCounts.crafted + '/' + Data.CRAFTED.limit + ' · ' + item.stateCounts.fractured + '</strong><em>Bloodforged ' + item.stateCounts.bloodforged + ' · Forgemarks ' + item.forge.forgemarks.length + ' · Upgr ' + item.forge.upgrades.length + ' · Bloodmark ' + item.forge.bloodmarks.length + '</em></div>' +
+      '<div class="metric ' + (des.unrevealed.length ? 'warnm' : '') + '"><small>Desecrated</small><strong class="sm">' + esc(desTxt) + '</strong><em>' + esc(des.unrevealed.length ? _T('ждёт Reveal') : des.revealed.length ? _T('повторно нельзя') : _T('Abyss доступен: ') + (Data.bonesFor(item.itemClass, item.itemLevel).some(b => b.usable) ? _T('да') : _T('нет'))) + '</em></div>' +
+      '<div class="metric grade g-' + esc(an.completion.grade) + _T('"><small>Статус</small><strong>') + esc(Advisor.completionText(an.completion)) + '</strong><em>' + esc(an.profile ? _T('Профиль: ') + an.profile.label : _T('Профиль не найден')) + '</em></div>';
+    const plan = currentPlan(an);
+    const first = plan && (plan.steps.find(s => !s.optional) || plan.steps.find(s => s.finishing));
+    const nd = first ? Advisor.describeStep(first, an) : null;
+    $('#nextAction').innerHTML = '<div class="nextaction ' + (first && first.kind === 'reveal' ? 'reveal' : first && first.kind === 'reforge' ? 'bench' : '') + '"><small>NEXT ACTION</small><b>' + esc(nd ? nd.title.toUpperCase() : an.canPlan ? _T('КРАФТ ЗАВЕРШЁН') : _T('ДЕЙСТВИЙ НЕТ')) + '</b>' + (nd ? '<span>' + esc(nd.components.map(x => x.name).join(' + ')) + '</span>' : '') + '</div>';
+    $('#progressNote').textContent = (item.baseType || '') + (item.itemLevel ? ' · iLvl ' + item.itemLevel : '') + _T(' · ревизия #') + S.rev.seq;
+    $('#blockers').innerHTML = an.blocked.map(b => '<div class="notice ' + (b.soft ? '' : 'err') + '">' + esc(b.text) + '</div>').join('');
+  }
+
+  // ------------------------------------------------------------------ TRADE PRICE (finished items, desktop app only)
+  function renderPrice(an) {
+    const card = $('#priceCard'); if (!card) return;
+    const PC = PCL.PriceCheck;
+    if (!an || !PC.isFinished(an)) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const fp = an.item.fingerprint, league = S.priceClient.state.league || '';
+    $('#priceNote').textContent = league ? _T('лига ') + league : '';
+    if (!S.tradeClient.available) { $('#priceBody').innerHTML = '<p class="muted">' + esc(_T('Прайс-чек на официальном трейде работает только в приложении для Windows (EXE): браузер не может обращаться к трейду напрямую.')) + '</p>'; return; }
+    if (S.tradeView && S.tradeView.key === fp + '|' + league) { $('#priceBody').innerHTML = S.tradeView.html; return; }
+    runPrice(an, false);
+  }
+  function runPrice(an, force) {
+    const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league;
+    S.tradeView = { key, html: '<p class="muted pcwait">' + esc(_T('Ищу похожие предметы на официальном трейде…')) + '</p>' };
+    $('#priceBody').innerHTML = S.tradeView.html;
+    S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, force }).then(r => {
+      const html = priceHTML(r, an); if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; }
+    }).catch(e => {
+      const html = priceErrHTML(e); if (S.tradeView && S.tradeView.key === key) { S.tradeView = { key: null, html }; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; }
+    });
+  }
+  function fmtNum(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
+  function priceHTML(r, an) {
+    const PC = PCL.PriceCheck, sm = PC.summarize(r.listings, S.priceClient.book(), r.names);
+    let head;
+    if (sm.estimateChaos !== null) head = (sm.estimateDivine !== null && sm.estimateDivine >= 1 ? '≈ ' + fmtNum(sm.estimateDivine) + ' Divine <small>(' + fmtNum(sm.estimateChaos) + ' Chaos)</small>' : '≈ ' + fmtNum(sm.estimateChaos) + ' Chaos' + (sm.estimateDivine !== null ? ' <small>(' + sm.estimateDivine + ' Divine)</small>' : ''));
+    else if (sm.estimateRaw) head = '≈ ' + fmtNum(sm.estimateRaw.amount) + ' ' + esc(sm.estimateRaw.currency) + ' <small>' + esc(_T('(курс этой валюты не загружен)')) + '</small>';
+    else head = 'Price unavailable';
+    const n = Math.min(5, sm.converted || (sm.estimateRaw ? sm.estimateRaw.n : 0));
+    const lines = [];
+    if (r.total) lines.push(_T('Медиана ') + n + _T(' самых дешёвых из ') + r.total + _T(' похожих лотов') + (sm.lowChaos !== null ? ' · ' + fmtNum(sm.lowChaos) + '–' + fmtNum(sm.highChaos) + ' Chaos' : '') + '.');
+    else lines.push(_T('Похожих лотов на трейде не найдено — цену оценить нельзя.'));
+    if (r.relaxed) lines.push(_T('Точных совпадений нет: в поиске один мод мог отличаться.'));
+    lines.push(_T('Учтено модов: ') + r.used.length + (r.skipped.length ? _T('; не найдено среди статов трейда: ') + r.skipped.join('; ') : '') + _T('. Значения — от 90% ваших.'));
+    const plan = an.strategies ? an.strategies[an.recommended] : null;
+    if (plan && plan.steps.some(s => s.kind === 'rune')) lines.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
+    lines.push(_T('Это запрашиваемые цены продавцов на ') + new Date(r.fetchedAt || Date.now()).toLocaleString() + (r.cached ? _T(' (повтор из кэша)') : '') + _T(' — ориентир, а не гарантия продажи.'));
+    return '<div class="pchead">' + head + '</div><ul class="pcnotes">' + lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="pcbtns">' +
+      (r.url ? '<a class="btn mini" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
+      '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>';
+  }
+  function priceErrHTML(e) {
+    const msg = e.code === 'rate_limited' ? _T('Трейд ограничил частоту запросов. Повторите через ') + (e.retryAfter || 60) + _T(' с — приложение до этого времени не обращается к трейду.')
+      : e.code === 'no-match' ? _T('Моды предмета не удалось сопоставить со статами трейда — оценки нет.')
+      : e.code === 'no-league' ? _T('Трейд не вернул список лиг — оценки нет.')
+      : e.code === 'no-service' ? _T('Локальный сервис приложения недоступен.')
+      : _T('Трейд ответил ошибкой: ') + (e.upstream ? 'HTTP ' + e.upstream + ' · ' : '') + e.message;
+    return '<div class="pchead">Price unavailable</div><p class="muted pcerr">' + esc(msg) + '</p><div class="pcbtns">' +
+      (e.searchUrl ? '<a class="btn mini" href="' + esc(e.searchUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть такой же поиск на трейде')) + '</a>' : '') +
+      '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>';
+  }
+  document.addEventListener('click', ev => { if (ev.target && ev.target.id === 'priceAgain' && S.an) runPrice(S.an, true); });
+
+  function renderTarget(an) {
+    const card = $('#targetCard');
+    if (!an.profile || an.item.rarity === 'Unique') { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const tv = Advisor.targetView(an, currentPlan(an));
+    const col = side => '<div class="tcol"><h3>' + side + 'es</h3>' + tv[side].map(s => {
+      const tag = s.status === 'have' ? (s.tier ? 'T' + s.tier + (s.best && s.tier === s.best ? ' · max' : '') : _T('есть')) : s.status === 'add' ? (s.guaranteed ? _T('гарантировано') : _T('добавить')) : s.status === 'replace' ? _T('заменить') : s.status === 'keep' ? (s.category === null ? 'Reveal' : _T('вне цели')) : '';
+      return '<div class="slot ' + esc(s.status) + '"><span class="dot"></span><span>' + esc(s.label === null || s.label === undefined ? 'Unrevealed' : s.label) + (s.text ? '<small>' + esc(s.text) + '</small>' : '') + '</span>' + (tag ? '<span class="tag ' + (s.guaranteed ? 'g' : '') + '">' + esc(tag) + '</span>' : '') + '</div>';
+    }).join('') + '</div>';
+    $('#target').innerHTML = col('Prefix') + col('Suffix');
+    $('#targetNote').textContent = _T('Цель: ') + an.target.Prefix.length + ' Prefix + ' + an.target.Suffix.length + ' Suffix';
+    const notes = Advisor.ilvlText(an);
+    $('#ilvl').innerHTML = notes.length ? _T('<div class="ilvl"><b>Ограничения Item Level ') + esc(an.item.itemLevel) + '</b><br>' + notes.map(esc).join('<br>') + '</div>' : (an.pool ? '' : _T('<div class="ilvl">Пул модов для этой базы не загружен: тиры и ограничения iLvl не проверяются.</div>'));
+  }
+
+  function stepHTML(d, done, extra) {
+    const names = d.components.filter(c => c.type !== 'place').map(c => (c.qty > 1 ? c.qty + '× ' : '') + c.name).join(' + ') || _T('Без валюты');
+    const amount = d.components.filter(c => c.type !== 'place').map(c => c.qty + '× ' + c.name).join(', ') || '—';
+    const place = d.components.filter(c => c.type === 'place').map(c => c.name).join(', ');
+    const kindCls = ['desecrate', 'abyss_replace', 'reveal', 'light_annul'].includes(d.kind) ? ' abyssstep' : ['forgemark', 'reforge', 'upgrade'].includes(d.kind) ? ' forgestep' : '';
+    const confirmBox = !done && d.confirm ? _T('<div class="lockwarn"><b>Требуется подтверждение.</b> ') + esc(d.risk) + (S.confirmed[d.n + ':' + d.kind] ? _T(' <span class="ok">Подтверждено.</span>') : ' <button class="btn mini confirmLock" data-key="' + esc(d.n + ':' + d.kind) + _T('">Подтверждаю риск</button>')) + '</div>' : '';
+    const badges = done ? '' : (d.random ? _T('<span class="badge rnd">Случайно</span>') : '') + (d.decision ? _T('<span class="badge dec">Выбор</span>') : '') + (d.finishing ? _T('<span class="badge fin">Финал</span>') : d.optional ? _T('<span class="badge opt">Необязательно</span>') : '') + (d.conditional ? _T('<span class="badge cond">Если повезёт</span>') : '');
+    const head = '<div class="stephead"><div class="icons">' + d.components.map(c => iconHTML(c)).join('') + '</div><div class="steptitle"><b>' + esc(d.title) + '</b><div class="names">' + esc(done ? (extra || names) : names + (place ? ' · ' + place : '')) + '</div></div>' + badges + '</div>';
+    if (done) return '<article class="step done risk-low">' + '<span class="idx">✓</span>' + head + '</article>';
+    // Compact card: action + short risk; everything else lives in «Why? / Details».
+    const warn = d.condition ? '<p class="rndwarn">⚠ ' + esc(d.condition) + '</p>' : ''; // the RANDOM badge and the ⚠ line below already say the outcome is not guaranteed
+    const sc = d.cost;
+    const costTxt = !sc || !sc.lines.length ? '' : sc.cost !== null ? (sc.random ? _T('попытка: ') : '') + fmtC(sc.cost) + ' Chaos' : (sc.known > 0 ? '≥ ' + fmtC(sc.known) + ' Chaos · ' : '') + _T('цена неизвестна: ') + sc.unknown.join(', ');
+    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + '</p>' + warn;
+    const det = [];
+    det.push(_T('<dl class="stepgrid"><dt>Количество</dt><dd>') + esc(amount) + _T('</dd><dt>Состояние</dt><dd class="state">') + esc(d.requiredState) + _T('</dd><dt>Причина</dt><dd>') + esc(d.reason) + _T('</dd><dt>Ожидается</dt><dd>') + esc(d.expected) + _T('</dd><dt>Риск</dt><dd class="riskt">') + esc(d.risk) + '</dd>' +
+      (d.failures.length ? _T('<dt>Если неудача</dt><dd>') + d.failures.map(esc).join('<br>') + '</dd>' : '') + _T('<dt>Следующее</dt><dd class="state">') + esc(d.nextState) + _T('</dd><dt>Дальше</dt><dd>') + esc(d.next) + '</dd></dl>');
+    if (d.exact) det.push('<p class="exact"><b>' + esc(d.exact) + '</b></p>');
+    if (d.essenceCompare && d.essenceCompare.length) {
+      const pr = prices(); const W = { rare_only: _T('только Rare'), crafted_limit: _T('уже есть crafted-мод'), group_present: _T('мод уже есть / запланирован'), side_full: _T('сторона заполнена'), low_value: _T('мало пользы для цели'), not_needed: _T('цель уже закрыта') };
+      det.push('<div class="sectionlabel">' + esc(_T('Сравнение Essences')) + ' (' + d.essenceCompare.length + ')</div><table class="costtable"><tr><th></th><th>Essence</th><th>' + esc(_T('Гарантированный мод')) + '</th><th>' + esc(_T('Сторона')) + '</th><th>' + esc(_T('Польза')) + '</th><th>' + esc(_T('Цена, c')) + '</th><th>' + esc(_T('Итог')) + '</th></tr>' +
+        d.essenceCompare.slice(0, 14).map(e => '<tr><td>' + iconHTML({ type: 'essence', id: e.id, name: e.name, icon: e.icon }) + '</td><td>' + esc(e.name) + '</td><td>' + esc(Advisor.label(e.category) + (e.range ? ' (' + (Array.isArray(e.range[0]) ? e.range.map(r => r.join('–')).join(', ') : e.range.join('–')) + ')' : '')) + '</td><td>' + esc(e.side) + '</td><td>' + e.weight + '</td><td>' + (typeof pr[e.id] === 'number' ? fmtC(pr[e.id]) : '—') + '</td><td>' + esc(d.components.some(c => c.id === e.id) ? _T('выбрано') : e.ok ? _T('можно') : (W[e.why] || e.why)) + '</td></tr>').join('') + '</table>');
+    }
+    if (d.orbWhy) det.push('<div class="sectionlabel">' + esc(_T('Normal / Greater / Perfect')) + '</div><p>' + esc(d.orbWhy) + '</p><table class="costtable"><tr><th>' + esc(_T('Вариант')) + '</th><th>' + esc(_T('Мин. уровень мода')) + '</th><th>' + esc(_T('Целевых в пуле')) + '</th><th>' + esc(_T('Итог')) + '</th></tr>' +
+      d.orbRows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + (r.minLevel || '—') + '</td><td>' + (r.total === null ? '—' : r.targets + ' / ' + r.total) + '</td><td>' + esc(r.id === (d.components.find(c => c.type === 'currency') || {}).id ? _T('выбрано') : r.usable ? _T('можно') : ({ ilvl: _T('Item Level ниже'), loses_target: _T('теряет цели'), worse_share: _T('хуже доля целей'), empty: _T('пул пуст'), no_pool: _T('нет пула') }[r.why] || '—')) + '</td></tr>').join('') + '</table><p class="muted">' + esc(_T('Greater / Perfect не гарантируют тир или конкретный мод: они только отсекают моды ниже минимального уровня.')) + '</p>');
+    if (sc && sc.lines.length) det.push(_T('<div class="sectionlabel">Стоимость шага (Chaos)</div><table class="costtable">') + sc.lines.map(l => '<tr><td>' + esc(l.qty + '× ' + l.name) + '</td><td>' + (l.unit === null ? 'Price unavailable' : fmtC(l.unit) + ' c') + '</td><td><b>' + (l.cost === null ? '—' : fmtC(l.cost) + ' c') + '</b></td><td class="muted">' + esc(l.price ? (l.price.source === 'manual' ? _T('ваша цена') : l.price.source === 'definition' ? '1 Chaos = 1 Chaos' : l.price.source + ' · ' + fmtTime(l.price.fetchedAt) + (l.price.stale ? ' · STALE' : '')) : '') + '</td></tr>').join('') + '</table>' +
+      (sc.random ? '<p class="muted">' + esc(_T('Это цена одной попытки. Expected cost unavailable — probability data missing (веса появления модов не опубликованы).')) + '</p>' : ''));
+    if (d.patterns && d.patterns.length) det.push(_T('<div class="sectionlabel">Куда могут лечь моды</div><ul class="plain">') + d.patterns.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>');
+    if (d.branches && d.branches.length) det.push(_T('<div class="sectionlabel">Исходы и следующий безопасный шаг</div><ul class="branches">') + d.branches.map(b => '<li class="br-' + esc(b.type) + '"><b>' + esc({ desired: _T('Нужный'), partial: _T('Частичный'), bad: _T('Плохой'), dead_end: _T('Тупик') }[b.type] || b.type) + ':</b> ' + esc(b.text) + '</li>').join('') + '</ul>');
+    if (d.options && d.options.length) det.push(_T('<div class="sectionlabel">Способы замены (сравнение)</div><ol class="options">') + d.options.map(o => '<li><span class="icons">' + o.components.map(c => iconHTML(c)).join('') + '</span> ' + esc(o.text) + '</li>').join('') + '</ol>');
+    if (d.omenSearch) det.push(omenTable(d.omenSearch));
+    if (d.odds) det.push('<p>' + esc(d.odds) + '</p>');
+    if (d.alternatives.length) det.push(_T('<p><b>Альтернативы:</b> ') + d.alternatives.map(esc).join('; ') + '</p>');
+    return '<article class="step compact risk-' + esc(d.riskLevel) + kindCls + (d.random ? ' random' : '') + (d.conditional ? ' cond' : '') + '">' + confirmBox + '<span class="idx">' + esc(d.n) + '</span>' + head + short +
+      _T('<details class="stepmore"><summary>Почему? / Детали</summary>') + det.join('') + '</details></article>';
+  }
+
+  function omenTable(os) {
+    const sides = r => !r.feasible ? _T('невозможно') : r.redundant ? _T('лишний Omen') : r.sameSideRisk ? _T('могут лечь на одну сторону') : r.guaranteedSides ? _T('гарантированы') : _T('случайны');
+    return '<div class="omentable"><div class="sectionlabel">Omen Combination Search · ' + (os.mode === 'cost' ? _T('Cost-Aware (по вашим ценам)') : 'Resource Efficiency') + _T('</div><table><tr><th>Вариант</th><th>Omens</th><th>Orbs</th><th>Применений</th><th>Добавит</th><th>Стороны</th></tr>') +
+      os.rows.map(r => '<tr class="' + (r.id === os.best ? 'best' : '') + (r.feasible && !r.redundant ? '' : ' off') + '"><td>' + esc(r.label) + (r.inferred ? _T(' <small>(по симметрии)</small>') : '') + (r.issues.length ? '<small class="iss">' + esc(r.issues[0]) + '</small>' : '') + '</td><td>' + r.omens + '</td><td>' + r.orbs + '</td><td>' + r.ops + '</td><td>' + r.adds + '</td><td>' + sides(r) + '</td></tr>').join('') +
+      _T('</table><p class="muted">Вероятность точной комбинации неизвестна (нет весов появления). Сравнение — по контролю сторон и ресурсам. ') + (os.costNote ? esc(os.costNote) : '') + '</p></div>';
+  }
+  function completedSteps() {
+    if (!S.rev) return [];
+    return store.list().filter(r => r.lineage === S.rev.lineage && r.seq <= S.rev.seq && r.actual && r.actual.verdict !== 'unexpected');
+  }
+
+  /** Plan cost in Chaos + Budget Manager (inside the plan card; details collapsed unless over budget). */
+  function costBlock(an, key, plan, cost, book, bud) {
+    const lim = { total: bud.total, perRoute: bud.perRoute };
+    const alts = ['optimal', 'safe', 'high'].filter(k => k !== key && an.strategies[k]).map(k => {
+      const c = Prices.planCost(an.strategies[k], book, manualPrices(), bud.inventory);
+      const mine = Prices.finalTargets(plan), theirs = new Set(Prices.finalTargets(an.strategies[k]));
+      return { key: k, name: Advisor.describeStrategy(k, an.strategies[k]).name, cost: c, reachesFull: an.strategies[k].reachesFull, lost: mine.filter(t => !theirs.has(t)).map(t => { const [side, cat] = t.split(':'); return Advisor.label ? Advisor.label(cat) + ' (' + side + ')' : cat + ' (' + side + ')'; }) };
+    });
+    const b = Prices.budget(cost, lim, alts);
+    const any = cost.resources.length > 0;
+    const head = !any ? '' : '<div class="costline"><b>' + esc(_T('Стоимость плана: ')) + (cost.marketValue > 0 || cost.complete ? fmtC(cost.marketValue) + ' Chaos' : 'Price unavailable') + '</b>' +
+      (cost.divine !== null && cost.marketValue > 0 ? ' <span class="subtle">≈ ' + fmtC(cost.divine) + ' Divine</span>' : '') +
+      (!cost.complete ? ' <span class="warnpill">' + esc(_T('без цены: ') + cost.unknown.length) + '</span>' : '') +
+      (book.stale ? ' <span class="warnpill">STALE</span>' : '') +
+      (b.limit !== null ? ' <span class="' + (b.over ? 'warnpill' : b.uncertain ? 'warnpill' : 'okpill') + '">' + esc(b.over ? _T('сверх бюджета на ') + fmtC(-b.remaining) + ' c' : b.uncertain ? _T('бюджет: нельзя подтвердить') : _T('в бюджете, остаток ') + fmtC(b.remaining) + ' c') + '</span>' : '') + '</div>';
+    const rows = cost.resources.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + r.qty + '</td><td><input class="num inv" type="number" min="0" step="1" data-id="' + esc(r.id) + '" value="' + (bud.inventory && bud.inventory[r.id] ? bud.inventory[r.id] : '') + '" placeholder="0" aria-label="' + esc(_T('есть у вас: ') + r.name) + '"></td><td>' + (r.unit === null ? 'Price unavailable' : fmtC(r.unit)) + '</td><td>' + (r.value === null ? '—' : fmtC(r.value)) + '</td><td>' + (r.purchase === null ? '—' : fmtC(r.purchase)) + '</td></tr>').join('');
+    const shares = b.shares.map(x => esc(x.name) + ' ' + Math.round(x.share * 100) + '%').join(' · ');
+    const altHtml = (b.over || b.uncertain) ? (b.alternatives.length ? '<div class="sectionlabel">' + esc(_T('Маршруты в пределах бюджета (цели не меняются автоматически)')) + '</div><ul class="plain">' + b.alternatives.map(a => '<li><b>' + esc(a.name) + '</b> — ' + fmtC(a.cost) + ' c' + (a.lost.length ? ' · ' + esc(_T('потеряете: ') + a.lost.join(', ')) : ' · ' + esc(_T('те же цели'))) + (a.reachesFull ? '' : ' · ' + esc(_T('не до 6/6'))) + '</li>').join('') + '</ul>' : '<p class="muted">' + esc(_T('Нет маршрута, который укладывается в бюджет с известными ценами.')) + '</p>') : '';
+    const det = '<details class="budget" id="budgetBox"' + (b.over ? ' open' : '') + '><summary>' + esc(_T('Бюджет и запасы')) + '</summary>' +
+      '<div class="budgetctl"><label>' + esc(_T('Общий лимит (Chaos)')) + ' <input class="num" id="budTotal" type="number" min="0" step="1" value="' + (bud.total ?? '') + '"></label><label>' + esc(_T('Лимит на предмет / маршрут (Chaos)')) + ' <input class="num" id="budRoute" type="number" min="0" step="1" value="' + (bud.perRoute ?? '') + '"></label></div>' +
+      (any ? '<table class="costtable"><tr><th>' + esc(_T('Ресурс')) + '</th><th>' + esc(_T('Нужно')) + '</th><th>' + esc(_T('Есть')) + '</th><th>' + esc(_T('Цена, c')) + '</th><th>' + esc(_T('Стоимость, c')) + '</th><th>' + esc(_T('Докупить, c')) + '</th></tr>' + rows + '</table>' +
+        '<p>' + esc(_T('Рыночная стоимость расходуемого: ')) + '<b>' + fmtC(cost.marketValue) + ' c</b>' + esc(_T(' · докупить с учётом запасов: ')) + '<b>' + fmtC(cost.additionalPurchase) + ' c</b>' + (cost.purchaseComplete ? '' : ' + ' + esc(cost.purchaseUnknown.join(', '))) + '</p>' +
+        (shares ? '<p class="muted">' + esc(_T('Основные затраты: ')) + shares + '</p>' : '') : '') +
+      altHtml +
+      '<p class="muted">' + esc(_T('Сумма — по ценам выбранной лиги для успешных исходов. Ваши запасы не бесплатны: они считаются по рыночной цене. ')) + (cost.randomSteps ? esc(_T('Случайных шагов: ') + cost.randomSteps + _T(' — Expected cost unavailable — probability data missing; это не гарантированная сумма.')) : '') + '</p>' +
+      '<p class="muted">' + esc(book.sets.length ? 'poe.ninja · ' + (book.league || '') + ' · ' + fmtTime(book.oldest) + (book.oldest !== book.newest ? ' – ' + fmtTime(book.newest) : '') : _T('Рыночных цен нет — используются только ваши цены.')) + '</p></details>';
+    return head + det;
+  }
+  function catalystBlock(an, book) {
+    const O = root.PCL.Optimizer;
+    const ca = O.catalystAdvice(an, name => { const e = Prices.lookup(book, name); return e && e.chaos !== null ? e.chaos : null; });
+    if (!ca.supported) return '';
+    const rows = ca.rows.slice(0, 6).map(r => '<tr><td>' + iconHTML({ type: 'currency', id: r.id, name: r.name, icon: r.icon }) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.tag) + '</td><td>' + r.matched.length + ' / ' + r.matchedValuable.length + '</td><td>' + (r.price === null ? '—' : fmtC(r.price)) + '</td></tr>').join('');
+    const best = ca.best ? _T('Для финального усиления: ') + ca.best.name + _T(' (моды с тегом ') + ca.best.tag + ')' : _T('Ни один Catalyst не усиливает ценные моды этого предмета.');
+    return '<details class="budget"><summary>Catalyst · ' + esc(best) + '</summary>' +
+      (ca.currentQuality ? '<p>' + esc(_T('Сейчас: Quality (') + ca.currentQuality.type + ') ' + (ca.currentQuality.value || 0) + _T('%. Новый Catalyst заменит этот тип quality, а не добавится к нему.')) + '</p>' : '') +
+      '<table class="costtable"><tr><th></th><th>Catalyst</th><th>' + esc(_T('Тег')) + '</th><th>' + esc(_T('Моды / ценные')) + '</th><th>' + esc(_T('Цена, c')) + '</th></tr>' + rows + '</table>' +
+      (ca.catalysing ? '<p>' + esc(_T('Маршрут Catalyst + Omen of Catalysing Exaltation + Exalted: Omen расходует всё Catalyst quality и повышает шанс мода этого типа. Коэффициент неизвестен (не публиковался) — точный шанс не показывается. С Greater Exaltation влияние на оба мода тоже не подтверждено. После расхода quality для финального усиления Catalyst нужно нанести снова.')) + '</p>' : '') +
+      (ca.preview && ca.preview.ok && ca.preview.rows.length ? '<p>' + esc(_T('При ') + ca.preview.quality.value + _T('% качества (') + ca.best.name + '): ' + ca.preview.rows.map(r => r.before.join('/') + ' → ' + r.after.join('/')).join('; ') + _T(' (округление вниз — оценка).')) + '</p>' : '') +
+      (ca.maxQuality && ca.maxQuality.extra ? '<p class="muted">' + esc(_T('Максимум качества: ') + ca.maxQuality.value + '% (' + ca.maxQuality.from.join(', ') + ').') + '</p>' : '') +
+      (ca.unknownTags ? '<p class="muted">' + esc(_T('У ') + ca.unknownTags + _T(' модов теги неизвестны (нет семьи в данных).')) + '</p>' : '') + '</details>';
+  }
+
+  function wireBudget(an, key) {
+    const upd = f => { const b = budgetState(); f(b); saveBudget(b); renderPlan(an); wireIcons($('#planCard')); const box = $('#budgetBox'); if (box) box.open = true; };
+    const num = v => v === '' ? undefined : Math.max(0, Number(v));
+    const t = $('#budTotal'), r = $('#budRoute');
+    if (t) t.addEventListener('change', () => upd(b => { b.total = num(t.value); }));
+    if (r) r.addEventListener('change', () => upd(b => { b.perRoute = num(r.value); }));
+    document.querySelectorAll('#budgetBox .inv').forEach(i => i.addEventListener('change', () => upd(b => { b.inventory = b.inventory || {}; const v = num(i.value); if (v) b.inventory[i.dataset.id] = Math.floor(v); else delete b.inventory[i.dataset.id]; })));
+  }
+
+  const NOROUTE = {
+    parse_error: _T('текст предмета не разобран.'), ambiguous_sides: _T('стороны модов неоднозначны — скопируйте предмет через Ctrl+Alt+C.'), unique: _T('уникальные предметы не крафтятся в обычном режиме.'),
+    corrupted: _T('Corrupted-предмет нельзя модифицировать.'), no_profile: _T('для этого класса нет профиля крафта.'), no_pool: _T('пул модов этой базы не загружен в активные данные.'),
+    complete: _T('предмет уже соответствует цели.'), no_valid_route: _T('ни один маршрут не прошёл проверку.')
+  };
+  const CHECK_LABEL = { A: _T('состояние предмета'), B: _T('допустимость действий'), C: _T('слоты и стороны'), D: _T('доступность модов'), E: _T('доказательность правил'), F: _T('запрещённые рецепты') };
+  function renderPlan(an) {
+    const card = $('#planCard'); card.classList.remove('hidden');
+    if (!an.canPlan) {
+      $('#tabs').innerHTML = ''; $('#totals').innerHTML = '';
+      $('#timeline').innerHTML = _T('<div class="empty">План не строится: ') + esc(an.blocked.map(b => b.text).join(' ') || _T('недостаточно данных.')) + (an.completion.grade === 'CAPACITY_LIMITED' ? '<br><b>CAPACITY LIMITED:</b> ' + esc(an.completion.lockedReason || '') + _T(' Текущее количество модов — окончательное.') : '') + '</div>';
+      if (an.noRoute) $('#timeline').insertAdjacentHTML('beforeend', '<p class="muted small" id="noRoute">' + esc(_T('Причина: ') + (NOROUTE[an.noRoute.code] || an.noRoute.text)) + '</p>');
+      $('#planNote').textContent = 'BLOCKED'; return;
+    }
+    const key = an.recommended;
+    $('#tabs').innerHTML = an.revealOnly ? '' : ['optimal', 'safe', 'high'].map(k => {
+      const sd = Advisor.describeStrategy(k, an.strategies[k]);
+      return '<button class="tab ' + (k === key ? 'on' : '') + '" role="tab" aria-selected="' + (k === key) + '" data-k="' + k + '"><b>' + esc(sd.name) + (k === an.autoRecommended ? _T(' <span class="rec">· рекомендован</span>') : '') + '</b><span>' + esc(sd.short + (sd.usesAbyss ? ' · Abyss' : '') + ' · ' + (sd.reachesFull ? _T('итог ') + sd.final : _T('не доходит до 6/6'))) + '</span></button>';
+    }).join('');
+    $('#tabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { S.strategy = b.dataset.k; recompute(); }));
+    const plan = an.strategies[key], sd = Advisor.describeStrategy(key, plan);
+    $('#totals').innerHTML = ''; let adv = '<p class="muted">' + esc(sd.desc) + '</p><div class="totmore"><div class="sectionlabel">' + _T('Ресурсы и попытки') + '</div>' + _T('<br>Ресурсы при удачных исходах: <b>') + esc(sd.totals) + _T('</b> · случайных шагов: ') + sd.randomSteps + _T(' · с удалением: ') + sd.removalSteps + _T('<br>Ожидаемое число попыток в игре: Unknown (веса PoE 2 не опубликованы). Модельная оценка — в Симуляторе. Divine Orb в план не входит.') + '</div>';
+    const done = completedSteps().map(r => stepHTML({ n: '', kind: 'done', title: r.actual.step || r.performed || _T('Шаг'), components: [], riskLevel: 'low', alternatives: [] }, true, (r.actual.verdict === 'off_target' ? _T('нецелевой исход') : _T('по плану')) + _T(' · ревизия #') + r.seq)).join('');
+    const book = S.priceClient.book(), manual = manualPrices(), bud = budgetState();
+    const cost = Prices.planCost(plan, book, manual, bud.inventory);
+    const costBy = new Map(cost.steps.map(c => [c.n, c]));
+    const steps = plan.steps.map(st => { const d = Advisor.describeStep(st, an); d.cost = costBy.get(st.n) || null; return stepHTML(d, false); }).join('');
+    const finished = !plan.steps.some(s => !s.optional);
+    const planNotes = (plan.notes || []).filter(n => n.text).map(n => '<div class="notice inline">' + esc(n.text) + '</div>').join('');
+    $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.')) + '</div>' : '');
+    $('#planNote').textContent = sd.name.toUpperCase() + _T(' · ревизия #') + S.rev.seq;
+    const val = plan.validation;
+    if (val) {
+      $('#timeline').insertAdjacentHTML('afterbegin', '<div class="routestatus" id="routeStatus"><span class="rc ' + esc(val.routeClass.toLowerCase()) + '">' + esc(val.routeClass.replace(/_/g, ' ')) + '</span>' +
+        (an.switchedByValidation ? ' <span class="subtle">' + esc(_T('рекомендация заменена: исходный маршрут не прошёл проверку')) + '</span>' : '') + '</div>');
+      adv += '<details class="budget" id="validationBox"><summary>' + esc(_T('Проверка маршрута (A–F): ')) + esc(val.routeClass) + '</summary><ul class="checks">' +
+        ['A', 'B', 'C', 'D', 'E', 'F'].map(c => '<li>' + (val.checks[c] && val.checks[c].ok ? '✓' : '✗') + ' ' + esc(c + ' · ' + CHECK_LABEL[c]) + (val.checks[c] && val.checks[c].notes.length ? ' — ' + esc(val.checks[c].notes.join('; ')) : '') + '</li>').join('') + '</ul>' +
+        '<p class="muted">' + esc(_T('Доказательность шагов: ')) + val.evidence.map(e => esc('#' + e.n + ' ' + e.kind + ' ' + e.status + (e.optional ? '*' : ''))).join(' · ') + '</p></details>';
+    }
+    const ss = an.selfServe;
+    if (ss) {
+      const mt = i => '«' + (an.item.mods[i] ? an.item.mods[i].lines[0] : '?') + '»';
+      const ic = list => '<span class="forgeicons">' + list.map(x => iconHTML({ type: 'forge', id: x.id, name: x.name, icon: x.icon })).join('') + '</span>';
+      $('#timeline').insertAdjacentHTML('beforeend', '<div class="selfserve" id="selfServe"><b>' + esc(_T('Предмет хороший — автоматически ничего не удаляется.')) + '</b>' +
+        (ss.conditional.length ? '<p>' + esc(_T('Если какой-то мод вам не нужен (например ') + ss.conditional.slice(0, 2).map(mt).join(', ') + _T('), замените его сами: ')) + ic(ss.marks) + esc(_T(' Forgemark — вы сами выбираете мод → Varric\'s Reforging Bench → случайный Fractured-мод той же стороны (результат не гарантирован).')) + '</p>' +
+          '<p class="muted small">' + esc((ss.pending ? _T('На предмете уже есть Forgemark: добавьте остальные метки ДО Reforging. ') : '') + _T('Меток можно поставить сколько угодно, Reforging — один раз; после него новые Forgemark невозможны.') + (ss.marks.some(x => x.disputedIlvl) ? _T(' Обычные материалы (Scarlet Hide и т. п.) выше iLvl 64 могут не сработать — источники расходятся.') : '')) + '</p>' : '') +
+        (ss.upgradable.length && ss.upgrades.length ? '<p>' + ic(ss.upgrades) + esc(_T(' Upgrading Forgemark поднимет тир на 1: ') + ss.upgradable.map(u => mt(u.index) + ' T' + u.tier + ' → T' + (u.tier - 1)).join(', ') + '.') + '</p>' : '') +
+        '<p class="muted small">' + esc(_T('Мод, который должен остаться навсегда, отметьте LOCKED в карточке предмета.')) + '</p></div>');
+    }
+    const pe = an.perfectEssences && an.perfectEssences.rows && an.perfectEssences.rows.filter(r => r.id);
+    if (pe && pe.length) adv += '<details class="budget" id="perfectEss"><summary>' + esc(_T('Perfect Essences для этого предмета')) + ' (' + pe.length + ')</summary><table class="costtable"><tr><th>Essence</th><th>' + esc(_T('Мод')) + '</th><th>' + esc(_T('Под риском')) + '</th><th>Omen</th></tr>' +
+      pe.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.text + ' (' + r.side + ')') + '</td><td>' + (r.ok ? r.atRisk.length + ' — ' + esc(r.atRisk.map(i => (an.item.mods[i] || { lines: ['?'] }).lines[0]).join(' · ')) : esc(r.code === 'group_conflict' ? _T('группа уже есть') : _T('нечего удалять'))) + '</td><td>' + esc(r.omen ? Data.omen(r.omen).name : '—') + '</td></tr>').join('') +
+      '</table><p class="muted">' + esc(_T('Perfect Essence удаляет один случайный модификатор (Removes one random modifier) — это не безопасное улучшение. Talismans для Perfect Essence of Battle: источники расходятся — автоматически не предлагается.')) + '</p></details>';
+    const rs = Advisor.routeSummary(plan);
+    if (rs) adv += ('<div class="routeline"><span class="' + (rs.abyssUsed ? 'okpill' : 'mutedpill') + '">Abyss</span> ' + esc(rs.abyss) + '</div>' +
+      '<details class="budget"><summary>' + esc(_T('Сравнение маршрутов')) + ' (' + rs.routes.length + ')' + (rs.alternative ? ' · ' + esc(_T('запасной: ') + rs.alternative) : '') + '</summary>' +
+      '<ol class="routes">' + rs.routes.map(r => '<li' + (r.chosen ? ' class="chosen"' : '') + '><b>' + esc(r.label) + (r.chosen ? _T(' — выбран') : '') + '</b><br><span class="muted">' + esc(r.metrics) + '</span><br>' + esc(r.steps.join(' → ')) + '</li>').join('') + '</ol>' +
+      (rs.sides.length ? '<p class="muted">' + esc((rs.bone ? rs.bone + ' · ' : '') + rs.sides.join(' · ')) + '</p>' : '') +
+      '<p class="muted">' + esc(_T('Сравниваются полные последовательности: риск для KEEP-модов → блокировка стороны → 6/6 и число целей → шаги без целей в пуле → выбор 1 из 3 → стоимость. Если основной маршрут не удался — вставьте предмет: план пересчитается по факту.')) + '</p></details>');
+    $('#totals').insertAdjacentHTML('beforeend', costBlock(an, key, plan, cost, book, bud) + catalystBlock(an, book));
+    wireBudget(an, key);
+    $('#timeline').querySelectorAll('.confirmLock').forEach(b => b.addEventListener('click', () => { S.confirmed[b.dataset.key] = true; renderPlan(S.an); wireIcons($('#planCard')); toast(_T('Риск для LOCKED-мода подтверждён')); }));
+    const om = _T('<div class="optbar"><label>Сравнение Omens <select id="optMode" class="select mini"><option value="resource"') + (S.optMode === 'resource' ? ' selected' : '') + _T('>Resource Efficiency — меньше ресурсов и применений</option><option value="cost"') + (S.optMode === 'cost' ? ' selected' : '') + _T('>Cost-Aware — по введённым ценам</option></select></label>') +
+      (S.optMode === 'cost' ? _T('<span class="subtle">Цены вводятся в Симуляторе или Batch Simulator; без цен сравнение идёт по количеству ресурсов.</span>') : '') + '</div>' +
+      (S.route ? _T('<div class="routebanner">Применён маршрут What-If <b>') + esc(S.route.id + ' «' + S.route.name + '»') + _T('</b> — шаг ') + Math.min(S.route.pos + 1, S.route.steps.length) + _T(' из ') + S.route.steps.length + _T(' ведёт AI Crafting Coach. <button class="btn mini ghost" id="dropRoute">Вернуться к плану движка</button></div>') : '');
+    const omEnd = om.indexOf('</div>') + 6; // optbar → Advanced; a What-If route banner stays visible
+    adv = om.slice(0, omEnd) + adv;
+    $('#totals').insertAdjacentHTML('afterbegin', om.slice(omEnd));
+    $('#totals').insertAdjacentHTML('beforeend', '<details class="advanced" id="planAdvanced"><summary>' + esc(_T('Подробнее: стратегия, маршруты, Omens')) + '</summary>' + adv + '</details>');
+    $('#optMode').addEventListener('change', e => { S.optMode = e.target.value; savePrefs(); recompute(); });
+    if ($('#dropRoute')) $('#dropRoute').addEventListener('click', () => { S.route = null; render(); toast(_T('Маршрут What-If отменён — снова план движка')); });
+  }
+
+  // ------------------------------------------------------------------ ABYSS CRAFTING
+  function renderAbyss(an) {
+    const card = $('#abyssCard'), item = an.item;
+    const bones = Data.bonesFor(item.itemClass, item.itemLevel);
+    if (!bones.length || item.rarity === 'Unique') { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const plan = currentPlan(an);
+    const abyssSteps = plan ? plan.steps.filter(s => ['desecrate', 'abyss_replace', 'reveal'].includes(s.kind)) : [];
+    const des = item.desecration;
+    const stage = des.unrevealed.length ? 'reveal' : des.revealed.length ? 'done' : des.mark.length ? 'mark' : 'none';
+    // Collapsed by default; opens on its own only while an Abyss action is in progress on the pasted item or in the chosen plan.
+    if (stage === 'reveal' || stage === 'mark' || abyssSteps.length) card.open = true;
+    const boneCards = bones.map(b => {
+      const chk = Emulator.desecrateCheck(item, { bone: b.id });
+      const inPlan = abyssSteps.some(s => s.components.some(c => c.id === b.id));
+      return '<div class="bone ' + (chk.ok ? 'ok' : 'no') + (inPlan ? ' inplan' : '') + '">' + iconHTML({ name: b.name, icon: b.icon, qty: 1 }) + '<div><b>' + esc(b.name) + '</b><small>' + esc(b.maxItemLevel ? 'iLvl ≤ ' + b.maxItemLevel : b.minModLevel ? _T('мод ≥ ') + b.minModLevel : _T('без ограничений')) + '</small><small class="' + (chk.ok ? 'okt' : 'errt') + '">' + esc(chk.ok ? (inPlan ? _T('в плане') : _T('совместима')) : chk.reason) + '</small></div></div>';
+    }).join('');
+    const stages = ['Bone', 'Unrevealed', 'Well of Souls', _T('Выбран')];
+    const active = stage === 'none' || stage === 'mark' ? 0 : stage === 'reveal' ? 2 : 3;
+    const stageBar = '<div class="stages">' + stages.map((t, i) => '<span class="' + (i < active ? 'past' : i === active ? 'now' : '') + '">' + esc(t) + '</span>').join('') + '</div>';
+    let planInfo = '';
+    if (abyssSteps.length && !abyssSteps.some(s => s.kind !== 'reveal')) {
+      const rv = abyssSteps[0];
+      planInfo = _T('<div class="abyssplan"><b>Следующий шаг ') + rv.n + ':</b> Reveal at the Well of Souls (' + esc(rv.side) + _T('). Desecration ещё не завершена.') +
+        '<br>Omen of Abyssal Echoes: ' + (rv.echoes ? _T('в плане — один повторный набор вариантов') : _T('по желанию — даст один повторный набор, если все 3 варианта плохие')) +
+        (rv.wanted && rv.wanted.length ? _T('<br>Цели для выбора: ') + esc(rv.wanted.map(L).join(', ')) : '') + '</div>';
+    } else if (abyssSteps.length) {
+      const d0 = abyssSteps.find(s => s.kind !== 'reveal') || abyssSteps[0];
+      const omen = d0.components.filter(c => c.type === 'omen');
+      planInfo = _T('<div class="abyssplan"><b>В плане:</b> шаг ') + d0.n + ' — ' + esc(d0.components.map(c => c.name).join(' + ')) + (abyssSteps.find(s => s.kind === 'reveal') ? _T(', затем шаг ') + abyssSteps.find(s => s.kind === 'reveal').n + ' — Reveal at the Well of Souls' : '') + '.' +
+        _T('<br>Активный Omen: ') + esc(omen.length ? omen.map(o => o.name).join(', ') : _T('не нужен (открыта одна сторона)')) +
+        _T('<br>Ожидаемый Desecrated-мод: ') + esc(d0.side || '—') + (d0.wanted && d0.wanted.length ? _T(' · цели: ') + d0.wanted.map(L).join(', ') : '') + (d0.odds && d0.odds.total !== undefined ? _T(' · кандидатов ') + d0.odds.total + _T(' семейств, целевых ') + d0.odds.targets : '') +
+        (d0.kind === 'abyss_replace' ? _T('<br><span class="errt">Предмет заполнен: кость удалит СЛУЧАЙНЫЙ ') + esc(d0.side) + _T('. Под угрозой: ') + esc(d0.atRisk.map(a => item.mods[a.index].lines.join(' / ')).join('; ') || _T('ценных нет')) + '.</span>' : '') + '</div>';
+    } else if (stage === 'none') planInfo = _T('<div class="abyssplan muted">Текущая стратегия не использует Abyss') + (item.rarity !== 'Rare' ? _T(' (Desecration — только Rare)') : '') + '.</div>';
+    $('#abyss').innerHTML = stageBar + '<div class="bones">' + boneCards + '</div>' + planInfo + wellHTML(an, stage) +
+      _T('<p class="muted small">Правила: Desecration — только Rare, не Corrupted/Sanctified; один Desecrated-мод на предмет; при заполненных слотах удаляется случайный мод той же стороны; Reveal даёт 3 варианта, Omen of Abyssal Echoes — один повторный набор. ') + (Data.DESECRATION.exclusivesLoaded ? '' : _T('Эксклюзивные Amanamu/Kurgal/Ulaman-моды в базе не загружены — Reveal в игре может показать их дополнительно.')) + '</p>';
+    $('#abyssNote').textContent = stage === 'reveal' ? 'NEXT: REVEAL AT THE WELL OF SOULS' : stage === 'done' ? 'DESECRATED' : stage === 'mark' ? 'MARK → DESECRATION' : 'Rib / Jawbone / Collarbone / Cranium';
+    wireWell(an);
+  }
+
+  function wellHTML(an, stage) {
+    if (stage !== 'reveal') return '';
+    const item = an.item, u = item.mods.find(m => m.unrevealed);
+    if (!item.pool) return _T('<div class="well"><b>REVEAL AT THE WELL OF SOULS</b><p class="muted">Пул модов этой базы не загружен: варианты Reveal покажет игра, приложение их не выдумывает.</p></div>');
+    const base = Object.assign({}, item, { mods: item.mods.filter(m => m !== u) });
+    const cands = Emulator.candidates(base, { side: u.side, minLevel: u.minModLevel || 0 });
+    const fams = {};
+    for (const c of cands) { const f = fams[c.family.id] = fams[c.family.id] || { family: c.family, tiers: [] }; f.tiers.push(c.tier); }
+    const prof = an.profile ? an.profile[u.side === 'Prefix' ? 'prefix' : 'suffix'] : {};
+    const list = Object.values(fams).map(f => ({ f, w: prof[f.family.category] || 0, best: f.tiers[0] })).sort((a, b) => b.w - a.w || a.best.tier - b.best.tier);
+    return '<div class="well"><b>REVEAL AT THE WELL OF SOULS · ' + esc(u.side) + _T('</b><p class="muted">Игра предложит 3 варианта. Отметьте те, что видите, — приложение подскажет лучший. Порядок ниже — приоритет профиля.</p>') +
+      '<div class="wellopts">' + list.map((x, i) => '<label class="wopt"><input type="checkbox" class="wellpick" data-f="' + esc(x.f.family.id) + '" data-w="' + x.w + '"><span><b>' + esc(L(x.f.family.category)) + '</b> — ' + esc((x.f.family.text || [x.f.family.id]).join(' / ').replace(/#/g, '…')) + '<small>T' + x.best.tier + '–T' + x.f.tiers[x.f.tiers.length - 1].tier + ' · ' + esc(x.best.ranges.map(r => r[0] + '–' + r[1]).join(' / ')) + _T(' · вес профиля ') + x.w + '</small></span></label>').join('') + '</div>' +
+      _T('<div id="wellRec" class="wellrec">Отметьте 1–3 варианта.</div>') +
+      _T('<div class="actions"><button class="btn" id="wellSim">Смоделировать Reveal в эмуляторе</button></div></div>');
+  }
+  function wireWell(an) {
+    const picks = [...document.querySelectorAll('.wellpick')];
+    const upd = () => {
+      const on = picks.filter(p => p.checked);
+      if (on.length > 3) { on[on.length - 1].checked = false; return upd(); }
+      const best = on.sort((a, b) => Number(b.dataset.w) - Number(a.dataset.w))[0];
+      $('#wellRec').innerHTML = best ? _T('Выберите: <b>') + esc(L((an.pool.families.find(f => f.id === best.dataset.f) || {}).category)) + '</b>' + (Number(best.dataset.w) < Engine.TARGET_MIN ? _T(' — все отмеченные варианты нецелевые: если есть Omen of Abyssal Echoes, используйте второй набор.') : '') : _T('Отметьте 1–3 варианта.');
+    };
+    picks.forEach(p => p.addEventListener('change', upd));
+    const b = $('#wellSim'); if (b) b.addEventListener('click', () => { $('#emuCard').open = true; startEmuReveal(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });
+  }
+
+  // ------------------------------------------------------------------ VARRIC'S REFORGING BENCH (conquerors_reforging_bench)
+  function renderForge(an) {
+    const card = $('#forgeCard'), item = an.item;
+    const mats = Data.forgeFor(item.itemClass);
+    if (!mats.length || item.rarity === 'Unique') { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const plan = currentPlan(an);
+    const fsteps = plan ? plan.steps.filter(s => ['forgemark', 'reforge', 'upgrade'].includes(s.kind)) : [];
+    const f = item.forge;
+    if (fsteps.some(s => !s.optional) || [...item.mods].some(m => m.marker)) card.open = true;
+    const d = S.diff || {};
+    const reforgedNow = (d.stateChanged || []).some(t => /Fractured|Bloodforged/.test(t.split('→')[1] || '')) || (d.added || []).some(t => /^(Fractured|Bloodforged)/.test(t));
+    if (reforgedNow) card.open = true;
+    const statuses = [];
+    if (f.forgemarks.length) statuses.push(['pending', 'Pending Forgemark × ' + f.forgemarks.length]);
+    if (f.upgrades.length) statuses.push(['pending', 'Pending Upgrading Forgemark × ' + f.upgrades.length]);
+    if (f.bloodmarks.length) statuses.push(['pending', 'Pending Bloodmark']);
+    if (f.pending) statuses.push([Emulator.reforgeCheck(item).ok ? 'ready' : 'blocked', Emulator.reforgeCheck(item).ok ? 'Ready for Reforging' : _T('Reforging заблокирован: ') + Emulator.reforgeCheck(item).reason]);
+    if (reforgedNow) statuses.push(['done', 'Reforging Completed']);
+    if (reforgedNow && item.stateCounts.fractured) statuses.push(['done', 'Fractured Modifier Created']);
+    if (reforgedNow && item.stateCounts.bloodforged) statuses.push(['done', 'Bloodforged Modifier Created']);
+    const kindTxt = { forgemark: 'Forgemark', upgrade: 'Upgrading (+1 Tier)', bloodmark: 'Bloodmark (Suffix)' };
+    const groups = ['forgemark', 'upgrade', 'bloodmark'].map(k => {
+      const list = mats.filter(m => m.kind === k); if (!list.length) return '';
+      return '<div class="sectionlabel">' + esc(kindTxt[k]) + '</div><div class="bones">' + list.map(m => {
+        const chk = Emulator.forgeCheck(item, { material: m.id });
+        const inPlan = fsteps.some(s => s.components.some(c => c.id === m.id));
+        return '<div class="bone ' + (chk.ok ? 'ok' : 'no') + (inPlan ? ' inplan' : '') + '">' + iconHTML({ name: m.name, icon: m.icon, qty: 1 }) + '<div><b>' + esc(m.name) + '</b><small>' + esc(m.minModLevel ? _T('мод ≥ ') + m.minModLevel : m.maxItemLevel ? 'iLvl ≤ ' + m.maxItemLevel + _T(' · Акты ') + m.acts : m.kind === 'bloodmark' ? _T('только Suffix · 1 на предмет') : _T('обычный пул')) + '</small><small class="' + (chk.ok ? 'okt' : 'errt') + '">' + esc(chk.ok ? (inPlan ? _T('в плане') : _T('можно применить')) : chk.reason) + '</small></div></div>';
+      }).join('') + '</div>';
+    }).join('');
+    let planInfo = '';
+    if (fsteps.length) planInfo = _T('<div class="abyssplan"><b>В плане:</b> ') + fsteps.map(s => _T('шаг ') + s.n + ' — ' + esc(Advisor.describeStep(s, an).title)).join('; ') + '.</div>';
+    $('#forge').innerHTML = (statuses.length ? '<div class="fstat">' + statuses.map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') + '</div>' : '') + planInfo + groups +
+      _T('<p class="muted small">Правила 1.0: Forgemark заменяет выбранный мод; несколько Forgemarks можно накопить до Reforging; предмет с Fractured-модом Forgemark нельзя; Reforging — один раз; Greater/Perfect — уровень мода ≥ 35/50. Upgrading — тот же мод +1 Tier (iLvl ≤ 35, Акты 1–2). Bloodvial — только Suffix, один Bloodmark; Bloodforged-пул отдельный и в базе не загружен. Fractured base, Essence of the Breach (кольца/амулеты) и Potent Liquid Contempt (jewel) блокируют Reforging.</p>');
+    $('#forgeNote').textContent = f.pending ? 'NEXT: REFORGING' : item.stateCounts.fractured ? _T('FRACTURED · FORGEMARK НЕДОСТУПЕН') : 'Forgemark · Upgrading · Bloodmark';
+  }
+
+  function renderFinal(an) {
+    const card = $('#finalCard'), item = an.item;
+    const rare = Data.capacityFor(item.itemClass, 'Rare');
+    if (item.rarity !== 'Rare' || !rare || item.counts.explicit < rare.max || item.desecration.unrevealed.length || item.forge.pending) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const rows = item.mods.map(m => {
+      const a = an.mods.find(x => x.index === m.index);
+      const roll = m.rollQuality === null || m.rollQuality === undefined ? '—' : Math.round(m.rollQuality * 100) + _T('% диапазона');
+      return '<div class="modrow"><span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext v-' + esc(a.verdict) + '">' + esc(m.lines.join(' / ')) + '<small>' + esc(Advisor.verdictText(a.verdict) + (m.desecrated ? ' · desecrated' : '') + (m.fractured ? ' · fractured' : '')) + '</small></span><span class="tierchip">' + esc(m.tier ? 'T' + m.tier : 'T?') + '</span><span class="subtle">' + esc(roll) + '</span></div>';
+    }).join('');
+    const improve = [];
+    for (const a of an.mods) {
+      const t = item.mods[a.index].lines.join(' / ');
+      if (a.tierGap > 0) improve.push('«' + t + '»: T' + a.tier + _T(', максимум на iLvl — T') + a.bestTierAtIlvl + '.');
+      if (['low', 'bad', 'filler'].includes(a.verdict) && (an.quality || []).some(q => q.index === a.index && q.rec === 'REPLACE')) improve.push(_T('Нецелевой мод «') + t + _T('» — варианты замены в Optimal/High.'));
+    }
+    const low = an.mods.filter(a => a.lowRoll && (a.verdict === 'core' || a.verdict === 'target'));
+    if (low.length) improve.push(_T('Необязательно (не часть плана): низкие роллы ') + low.map(a => '«' + item.mods[a.index].lines.join(' / ') + '»').join(', ') + _T(' — Divine Orb можно проверить в Эмуляторе.'));
+    $('#final').innerHTML = '<div class="muted">' + esc(an.completion.checks.map(c => (c.ok ? '✓ ' : '✗ ') + c.text).join(' · ')) + '</div>' + rows +
+      _T('<div class="sectionlabel">Пройденные этапы</div>') + (completedSteps().map(r => '<div class="muted">#' + r.seq + ' · ' + esc(r.actual.step) + ' · ' + esc(r.actual.verdict === 'off_target' ? _T('нецелевой исход') : _T('по плану')) + '</div>').join('') || _T('<div class="muted">История этапов этой линии пуста.</div>')) +
+      _T('<div class="sectionlabel">Что ещё можно улучшить</div>') + (improve.length ? improve.map(t => '<div class="muted">' + esc(t) + '</div>').join('') : _T('<div class="muted">Все моды целевые и на лучших доступных тирах.</div>'));
+    $('#finalNote').textContent = Advisor.completionText(an.completion);
+  }
+
+  // ------------------------------------------------------------------ EMULATOR panel
+  const OPS = [['transmute', 'Orb of Transmutation'], ['augment', 'Orb of Augmentation'], ['regal', 'Regal Orb'], ['alchemy', 'Orb of Alchemy'], ['exalt', 'Exalted Orb'], ['chaos', 'Chaos Orb'], ['annul', 'Orb of Annulment'],
+    ['essence', 'Essence'], ['desecrate', 'Abyssal Bone (Desecration)'], ['forgemark', 'Forgemark / Upgrading / Bloodvial'], ['reforge', "Reforging — Varric's Reforging Bench"], ['fracture', 'Fracturing Orb'], ['catalyst', 'Catalyst'], ['divine', _T('Divine Orb (только числа, расширенно)')], ['vaal', 'Vaal Orb']];
+  const OMENS_FOR = { regal: ['omen-sinistral-coronation', 'omen-dextral-coronation'], exalt: ['omen-sinistral-exaltation', 'omen-dextral-exaltation', 'omen-greater-exaltation', 'omen-catalysing-exaltation'], chaos: ['omen-sinistral-erasure', 'omen-dextral-erasure', 'omen-whittling'],
+    annul: ['omen-sinistral-annulment', 'omen-dextral-annulment', 'omen-light'], essence: ['omen-sinistral-crystallisation', 'omen-dextral-crystallisation'], desecrate: ['omen-sinistral-necromancy', 'omen-dextral-necromancy', 'omen-putrefaction'] };
+
+  function emuParams(prefix) {
+    const op = $('#' + prefix + 'Op').value;
+    const omens = [...document.querySelectorAll('.' + prefix + 'Omen:checked')].map(x => x.value);
+    const p = { omens };
+    const g = $('#' + prefix + 'Grade'); if (g && g.value) p.grade = g.value;
+    if (op === 'essence') p.essence = $('#' + prefix + 'Ess').value;
+    if (op === 'desecrate') p.bone = $('#' + prefix + 'Bone').value;
+    if (op === 'catalyst') { const c = $('#' + prefix + 'Cat'); p.catalyst = c ? c.value : null; }
+    if (op === 'forgemark') { p.material = $('#' + prefix + 'Mat').value; const t = $('#' + prefix + 'Target').value; p.target = t === '' ? null : Number(t); }
+    return { op, params: p };
+  }
+  function opControls(prefix, item) {
+    const ess = Data.ESSENCES.filter(e => item.itemClass in e.byClass);
+    const bones = Data.bonesFor(item.itemClass, item.itemLevel);
+    return '<div class="ctrl"><select id="' + prefix + 'Op" class="select">' + OPS.map(([v, t]) => '<option value="' + v + '">' + esc(t) + '</option>').join('') + '</select>' +
+      '<select id="' + prefix + _T('Grade" class="select"><option value="">обычный</option><option value="greater">Greater</option><option value="perfect">Perfect</option></select>') +
+      '<select id="' + prefix + 'Ess" class="select">' + (ess.map(e => '<option value="' + e.id + '">' + esc(e.name) + '</option>').join('') || _T('<option value="">нет Essences для класса</option>')) + '</select>' +
+      '<select id="' + prefix + 'Bone" class="select">' + (bones.map(b => '<option value="' + b.id + '"' + (b.usable ? '' : ' disabled') + '>' + esc(b.name) + '</option>').join('') || _T('<option value="">нет костей для класса</option>')) + '</select>' +
+      '<select id="' + prefix + 'Mat" class="select">' + (Data.forgeFor(item.itemClass).map(f => '<option value="' + f.id + '">' + esc(f.name) + '</option>').join('') || _T('<option value="">нет материалов для класса</option>')) + '</select>' +
+      '<select id="' + prefix + _T('Target" class="select" aria-label="Заменяемый мод">') + item.mods.map(m => '<option value="' + m.index + '">' + esc((m.side ? m.side[0] : '?') + ' · ' + m.lines.join(' / ')) + '</option>').join('') + '</select></div>' +
+      '<select id="' + prefix + 'Cat" class="select">' + ((root.PCL.Knowledge ? root.PCL.Knowledge.CATALYSTS : []).filter(c => root.PCL.Catalyst.compat(item, c.id).ok).map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') || '<option value="">' + esc(_T('Catalyst не подходит к этому классу')) + '</option>') + '</select>' +
+      '<div class="omens" id="' + prefix + 'Omens"></div>';
+  }
+  function wireOpControls(prefix) {
+    const sync = () => {
+      const op = $('#' + prefix + 'Op').value;
+      $('#' + prefix + 'Grade').classList.toggle('hidden', !['exalt', 'chaos', 'transmute'].includes(op));
+      $('#' + prefix + 'Ess').classList.toggle('hidden', op !== 'essence');
+      $('#' + prefix + 'Bone').classList.toggle('hidden', op !== 'desecrate');
+      const cs = $('#' + prefix + 'Cat'); if (cs) cs.classList.toggle('hidden', op !== 'catalyst');
+      $('#' + prefix + 'Mat').classList.toggle('hidden', op !== 'forgemark');
+      $('#' + prefix + 'Target').classList.toggle('hidden', op !== 'forgemark');
+      $('#' + prefix + 'Omens').innerHTML = (OMENS_FOR[op] || []).map(id => { const o = Data.omen(id); return '<label class="omenchk">' + '<input type="checkbox" class="' + prefix + 'Omen" value="' + id + '">' + iconHTML({ name: o.name, icon: o.icon, qty: 1 }, 'sm') + esc(o.name) + '</label>'; }).join('');
+      wireIcons($('#' + prefix + 'Omens'));
+    };
+    $('#' + prefix + 'Op').addEventListener('change', sync); sync();
+  }
+
+  function renderEmu() {
+    const card = $('#emuCard'); if (!S.session) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const it = S.session.item;
+    const an = Engine.evaluate(it);
+    const plan = an.strategies ? an.strategies[an.recommended] : null;
+    const next = plan && plan.steps.find(s => !s.optional);
+    const rv = S.session.reveal;
+    const modsHTML = it.mods.map(m => '<div class="modrow compact' + (m.marker ? ' marker' : m.bloodforged ? ' blood' : m.fractured ? ' frac' : m.crafted ? ' craft' : m.desecrated ? ' desec' : '') + '"><span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext">' + esc(m.lines.join(' / ')) + (m.desecrated ? ' <span class="dtag">' + (m.unrevealed ? 'UNREVEALED' : 'D') + '</span>' : '') + (m.fractured ? ' <span class="dtag">F</span>' : '') + (m.crafted ? ' <span class="dtag">C</span>' : '') + (m.marker ? ' <span class="dtag">' + esc(m.marker.toUpperCase()) + '</span>' : '') + '</span><span class="tierchip">' + esc(m.tier ? 'T' + m.tier : '') + '</span></div>').join('') || _T('<p class="muted">Нет модов.</p>');
+    $('#emu').innerHTML = '<div class="emuhead"><b>' + esc(it.rarity) + ' ' + it.counts.explicit + '/' + (it.counts.max ?? '?') + '</b> · P ' + it.counts.prefixes + '/' + (it.counts.maxPrefixes ?? '?') + ' · S ' + it.counts.suffixes + '/' + (it.counts.maxSuffixes ?? '?') + ' · Desecrated: ' + (it.desecration.unrevealed.length ? 'UNREVEALED' : it.desecration.present ? _T('да') : _T('нет')) + _T(' · шаг ') + (S.session.history.length - 1) + '</div>' + modsHTML +
+      (rv ? revealPanel(rv) : '') +
+      _T('<div class="sectionlabel">Применить к виртуальному предмету</div>') + opControls('emu', it) +
+      _T('<div class="actions"><button class="btn primary" id="emuApply">Применить</button><button class="btn" id="emuNext"') + (next ? '' : ' disabled') + _T('>Следующий шаг плана') + (next ? ' (' + esc(Advisor.describeStep(next, an).title) + ')' : '') + '</button>' +
+      (it.desecration.unrevealed.length && !rv ? '<button class="btn" id="emuReveal">REVEAL AT THE WELL OF SOULS</button><label class="omenchk"><input type="checkbox" id="emuEchoes">Omen of Abyssal Echoes</label>' : '') + '</div>' +
+      '<div class="actions"><button class="btn ghost" id="emuUndo"' + (S.session.canUndo ? '' : ' disabled') + '>Undo</button><button class="btn ghost" id="emuRedo"' + (S.session.canRedo ? '' : ' disabled') + _T('>Redo</button><button class="btn ghost" id="emuReset">Сбросить к ревизии #') + S.rev.seq + '</button></div>' +
+      '<div class="emulog">' + (S.emuLog.slice(-8).reverse().map(l => '<div class="' + (l.ok ? '' : 'errt') + '">' + esc(l.text) + '</div>').join('') || _T('<span class="muted">Действий пока нет.</span>')) + '</div>' +
+      _T('<p class="muted small">Эмулятор использует ту же модель предмета, что и анализ вставки. Случайный выбор мода — модель равных весов на тир (веса PoE 2 не опубликованы). Операции без подтверждённого правила отклоняются с пометкой «No handler».</p>');
+    wireOpControls('emu');
+    $('#emuApply').addEventListener('click', () => { const { op, params } = emuParams('emu'); emuDo(op, params); });
+    const nb = $('#emuNext'); if (nb && next) nb.addEventListener('click', () => { const a = Calc.routeFromPlan({ steps: [next] }, an).steps[0].action; if (!a) return; if (a.op === 'reveal') { startEmuReveal((next.components || []).some(c => c.id === 'omen-abyssal-echoes')); return; } emuDo(a.op, a.params); });
+    const rb = $('#emuReveal'); if (rb) rb.addEventListener('click', () => startEmuReveal($('#emuEchoes').checked));
+    $('#emuUndo').addEventListener('click', () => { S.session.undo(); S.emuLog.push({ ok: true, text: '↶ Undo' }); renderEmu(); });
+    $('#emuRedo').addEventListener('click', () => { S.session.redo(); S.emuLog.push({ ok: true, text: '↷ Redo' }); renderEmu(); });
+    $('#emuReset').addEventListener('click', () => { S.session.reset(S.rev.item); S.emuLog = []; renderEmu(); });
+    wireReveal();
+    wireIcons($('#emu'));
+  }
+  function emuDo(op, params) {
+    const res = S.session.apply(op, params, Emulator.rng());
+    const txt = (Emulator.OP_LABELS[op] || op) + (params.omens && params.omens.length ? ' + ' + params.omens.map(itemName).join(' + ') : '') + ': ' +
+      (res.ok ? [res.removed && res.removed.length ? _T('удалено «') + res.removed.map(m => m.lines.join(' / ')).join('», «') + '»' : null, res.added && res.added.length ? _T('добавлено «') + res.added.map(m => m.lines.join(' / ')).join('», «') + '»' : null, res.fractured ? 'Fractured: «' + res.fractured[0].lines.join(' / ') + '»' : null, res.replaced && res.replaced.length ? _T('заменено маркером «') + res.replaced.map(m => m.lines.join(' / ')).join('», «') + '»' : null, res.marked && !res.replaced.length ? _T('Upgrading Forgemark на «') + res.marked[0].lines.join(' / ') + '»' : null,
+        res.reforged ? 'Reforging: ' + res.reforged.map(x => x.marker + ' → ' + x.to.lines.join(' / ') + ' (T' + x.to.tier + (x.to.fractured ? ', Fractured' : '') + ')').join('; ') : null].filter(Boolean).join('; ') || _T('выполнено') : (res.noHandler ? 'No handler — ' : _T('Нельзя — ')) + res.reason);
+    S.emuLog.push({ ok: res.ok, text: txt });
+    renderEmu();
+  }
+  function startEmuReveal(echoes) {
+    if (!S.session.item.desecration.unrevealed.length) { toast(_T('На виртуальном предмете нет Unrevealed-мода')); return; }
+    const r = S.session.startReveal(echoes ? ['omen-abyssal-echoes'] : [], Emulator.rng());
+    if (!r.ok) { S.emuLog.push({ ok: false, text: 'Reveal: ' + r.reason }); }
+    renderEmu();
+  }
+  function revealPanel(rv) {
+    return '<div class="well emuwell"><b>WELL OF SOULS · ' + esc(rv.side) + '</b>' + (rv.error ? '<div class="errt">' + esc(rv.error) + '</div>' : '') +
+      rv.sets.map((set, si) => _T('<div class="sectionlabel">Набор ') + (si + 1) + '</div><div class="revopts">' + set.map((o, oi) => '<button class="revopt" data-s="' + si + '" data-o="' + oi + '"><b>' + esc(o.lines.join(' / ')) + '</b><small>T' + o.tier + ' · ' + esc(o.affixName) + ' · ' + esc(L(o.category)) + '</small></button>').join('') + '</div>').join('') +
+      (rv.rerollsLeft ? _T('<div class="actions"><button class="btn" id="revReroll">Omen of Abyssal Echoes: перебросить набор (1 раз)</button></div>') : '') +
+      _T('<p class="muted small">Варианты сгенерированы из проверенного пула Desecrated-модов этой базы (обычный пул, iLvl ') + esc(S.session.item.itemLevel) + (rv.minLevel ? _T(', уровень ≥ ') + rv.minLevel : '') + _T('). Выберите один.</p></div>');
+  }
+  function wireReveal() {
+    document.querySelectorAll('.revopt').forEach(b => b.addEventListener('click', () => {
+      const res = S.session.choose(Number(b.dataset.s), Number(b.dataset.o));
+      S.emuLog.push({ ok: res.ok, text: res.ok ? _T('Reveal: выбран «') + res.added[0].lines.join(' / ') + '»' + (res.used.length ? _T(' (Echoes израсходован)') : '') : 'Reveal: ' + res.reason });
+      renderEmu();
+    }));
+    const rr = $('#revReroll'); if (rr) rr.addEventListener('click', () => { S.session.rerollReveal(Emulator.rng()); renderEmu(); });
+  }
+
+  // ------------------------------------------------------------------ WORKER (calculator + simulator)
+  function workerSource() {
+    // Workers see the same game data as the page: an activated updated snapshot is passed in before the core.
+    const core = (globalThis.PCL && PCL.DataSnapshotOverride ? 'self.PCL={DataSnapshotOverride:' + JSON.stringify(PCL.DataSnapshotOverride) + '};\n' : '') + document.getElementById('pcl-core').textContent;
+    return core + '\n;self.onmessage=function(e){var d=e.data;if(d.lang&&PCL.I18N)PCL.I18N.set(d.lang,{noSave:true,silent:true});try{var item=PCL.Emulator.revive(d.item);if(d.type==="calc"){var r=PCL.Calc.calculate(item,d.action,d.goal,{trials:d.trials,seed:d.seed,onProgress:function(s){postMessage({job:d.job,progress:s});}});postMessage({job:d.job,done:true,result:r});}else{var cfg=d.cfg;cfg.onProgress=function(p){postMessage({job:d.job,progress:p});};var st=PCL.Calc.simulate(item,cfg);postMessage({job:d.job,done:true,result:st});}}catch(err){postMessage({job:d.job,error:String(err&&err.message||err)});}};';
+  }
+  function runJob(msg, onProgress, onDone) {
+    cancelJob();
+    const job = ++S.job, revId = S.rev.id;
+    msg.job = job; msg.item = Emulator.serialize(msg.item);
+    const guard = fn => data => { if (job !== S.job || !S.rev || S.rev.id !== revId) return; fn(data); }; // stale results are dropped
+    try {
+      const url = URL.createObjectURL(new Blob([workerSource()], { type: 'text/javascript' }));
+      const w = new Worker(url); S.worker = w;
+      w.onmessage = e => { const d = e.data; if (d.progress !== undefined) guard(onProgress)(d.progress); else { guard(onDone)(d); w.terminate(); URL.revokeObjectURL(url); if (S.worker === w) S.worker = null; } };
+      w.onerror = e => { guard(onDone)({ error: e.message || 'Worker error' }); w.terminate(); };
+      w.postMessage(Object.assign({ lang: root.PCL.I18N ? root.PCL.I18N.lang : 'src' }, msg));
+    } catch (e) {
+      // Fallback: no Worker available — run on the main thread after the UI paints.
+      setTimeout(guard(() => {
+        try {
+          const item = Emulator.revive(msg.item);
+          const result = msg.type === 'calc' ? Calc.calculate(item, msg.action, msg.goal, { trials: msg.trials, seed: msg.seed, onProgress: s => guard(onProgress)(s) }) : Calc.simulate(item, Object.assign(msg.cfg, { onProgress: p => guard(onProgress)(p) }));
+          guard(onDone)({ done: true, result, fallback: true });
+        } catch (err) { guard(onDone)({ error: err.message }); }
+      }), 30);
+    }
+  }
+  function cancelJob() { S.job++; if (S.worker) { S.worker.terminate(); S.worker = null; } }
+
+  // ------------------------------------------------------------------ CALCULATOR panel
+  function renderCalc() {
+    const card = $('#calcCard'); if (!S.an || !S.an.canPlan || S.an.revealOnly) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const an = S.an, it = an.item;
+    const fams = it.pool ? it.pool.families : [];
+    const row = i => '<div class="reqrow" data-i="' + i + '"><select class="select rgType"><option>AND</option><option>OR</option><option>NOT</option></select><select class="select rgReq"><option value="">—</option>' +
+      fams.map(f => '<option value="mod:' + f.id + '">' + esc(f.side[0] + ' · ' + (f.text || [f.id]).join(' / ').replace(/#/g, '#')) + '</option>').join('') +
+      ['affixes', 'prefixes', 'suffixes', 'openAffixes', 'openPrefixes', 'openSuffixes'].map(k => '<option value="meta:' + k + '">Meta · ' + k + '</option>').join('') + '<option value="flag:desecrated">Flag · Desecrated</option><option value="flag:fractured">Flag · Fractured</option></select>' +
+      _T('<input class="num rgTier" type="number" min="1" max="12" placeholder="тир ≤"><input class="num rgVal" type="number" placeholder="значение ≥"></div>');
+    $('#calc').innerHTML = _T('<p class="muted">По умолчанию цель — 6/6 профиля (') + esc(Calc.goalFromTarget(an).groups[0].reqs.map(r => r.label + (r.atLeast > 1 ? ' ×' + r.atLeast : '')).join(', ')) + _T('). Можно задать свои требования: AND — все обязательны; OR — отдельный вариант успеха; NOT — исключить. Тир X = «X или лучше».</p>') +
+      _T('<label class="omenchk"><input type="radio" name="goalMode" value="auto" checked> Цель 6/6 по профилю</label> <label class="omenchk"><input type="radio" name="goalMode" value="custom"> Свои требования</label>') +
+      '<div id="reqs" class="hidden">' + [0, 1, 2, 3].map(row).join('') + '</div>' +
+      _T('<div class="sectionlabel">Действие и предмет</div><label class="omenchk"><input type="radio" name="calcItem" value="paste" checked> Вставленный (#') + S.rev.seq + _T(')</label> <label class="omenchk"><input type="radio" name="calcItem" value="virtual"> Виртуальный из эмулятора</label>') +
+      opControls('calc', it) + _T('<div class="actions"><button class="btn primary" id="calcRun">Рассчитать</button></div><div id="calcProg" class="prog"></div><div id="calcOut"></div>');
+    wireOpControls('calc');
+    const first = currentPlan(an) && currentPlan(an).steps.find(s => !s.optional);
+    if (first) { const a = Calc.routeFromPlan({ steps: [first] }, an).steps[0].action; if (a && a.op !== 'reveal') { $('#calcOp').value = a.op === 'exalt' ? 'exalt' : a.op; $('#calcOp').dispatchEvent(new Event('change')); if (a.params.essence) $('#calcEss').value = a.params.essence; if (a.params.bone) $('#calcBone').value = a.params.bone; if (a.params.grade) $('#calcGrade').value = a.params.grade; (a.params.omens || []).forEach(o => { const c = document.querySelector('.calcOmen[value="' + o + '"]'); if (c) c.checked = true; }); } }
+    document.querySelectorAll('input[name=goalMode]').forEach(r => r.addEventListener('change', () => $('#reqs').classList.toggle('hidden', document.querySelector('input[name=goalMode]:checked').value !== 'custom')));
+    $('#calcRun').addEventListener('click', runCalc);
+  }
+  function customGoal() {
+    const groups = {};
+    document.querySelectorAll('.reqrow').forEach(r => {
+      const v = r.querySelector('.rgReq').value; if (!v) return;
+      const type = r.querySelector('.rgType').value; const [kind, key] = v.split(':');
+      const tier = Number(r.querySelector('.rgTier').value) || null, val = r.querySelector('.rgVal').value === '' ? null : Number(r.querySelector('.rgVal').value);
+      const req = kind === 'mod' ? { kind: 'mod', family: key, tier, value: val } : kind === 'meta' ? { kind: 'meta', key, op: '>=', value: val || 0 } : { kind: 'flag', flag: key, value: true };
+      (groups[type] = groups[type] || { type, reqs: [] }).reqs.push(req);
+    });
+    return { groups: Object.values(groups) };
+  }
+  function runCalc() {
+    const goal = document.querySelector('input[name=goalMode]:checked').value === 'custom' ? customGoal() : Calc.goalFromTarget(S.an);
+    const item = document.querySelector('input[name=calcItem]:checked').value === 'virtual' ? S.session.item : S.rev.item;
+    const { op, params } = emuParams('calc');
+    const phases = ['Initializing', 'Validating Requirements', 'Generating Possible Outcomes', 'Computing Probabilities', 'Calculating Expected Cost', 'Completed'];
+    const seen = new Set();
+    const prog = () => { $('#calcProg').innerHTML = phases.map(p => '<span class="' + (seen.has(p) ? 'on' : '') + '">' + esc(p) + '</span>').join(''); };
+    prog(); $('#calcOut').innerHTML = _T('<p class="muted">Расчёт в отдельном Worker…</p>');
+    runJob({ type: 'calc', item, action: { op, params }, goal, trials: 20000, seed: Date.now() % 100000 }, s => { seen.add(s); prog(); }, d => {
+      phases.forEach(p => seen.add(p)); prog();
+      if (d.error) { $('#calcOut').innerHTML = '<div class="notice err inline">' + esc(d.error) + '</div>'; return; }
+      $('#calcOut').innerHTML = calcResultHTML(d.result, op, params);
+    });
+  }
+  function calcResultHTML(r, op, params) {
+    if (r.kind === 'error') return '<div class="notice err inline">' + r.errors.map(esc).join('<br>') + '</div>';
+    if (r.kind === 'no-handler') return '<div class="notice err inline">' + esc(r.reason) + '</div>';
+    if (r.kind === 'invalid') return _T('<div class="notice err inline">Действие недопустимо: ') + esc(r.reason) + '</div>';
+    const used = [op === 'essence' ? params.essence : op === 'desecrate' ? params.bone : op === 'exalt' ? (params.grade ? params.grade + '-exalted' : 'exalted') : op].concat(params.omens || []);
+    const pr = prices(); const unit = used.reduce((s, id) => s + (pr[id] || 0), 0);
+    const pct = p => (p * 100).toFixed(p < 0.01 ? 3 : 2) + '%';
+    let out = '<div class="calcres">';
+    if (r.kind === 'exact') out += '<div class="rk exact"><small>EXACT PROBABILITY</small><b>' + pct(r.p) + '</b><span>' + esc(r.basis) + '</span></div>';
+    else out += '<div class="rk unknown"><small>GAME PROBABILITY</small><b>Unknown</b><span>' + esc(r.basis) + '</span></div>' +
+      _T('<div class="rk sim"><small>SIMULATION ESTIMATE · модель равных весов</small><b>') + pct(r.model.p) + '</b><span>' + r.model.trials + _T(' попыток в Worker. ') + esc(r.model.basis) + '</span></div>';
+    if (r.tries) out += _T('<div class="rk"><small>ПОПЫТОК (по ') + (r.kind === 'exact' ? _T('точной') : _T('модельной')) + _T(' оценке)</small><b>~') + r.tries.expected + '</b><span>50%: ' + r.tries.c50 + ' · 90%: ' + r.tries.c90 + ' · 99%: ' + r.tries.c99 + '</span></div>' +
+      _T('<div class="rk"><small>ОЖИДАЕМЫЕ ЗАТРАТЫ</small><b>') + esc(used.map(itemName).join(' + ')) + ' × ' + r.tries.expected + '</b><span>' + (unit ? _T('по вашим ценам ≈ ') + (unit * r.tries.expected).toFixed(1) : _T('Цены не заданы — см. Симулятор')) + '</span></div>';
+    else out += _T('<div class="rk"><small>ПОПЫТОК</small><b>—</b><span>Успех невозможен этим действием.</span></div>');
+    return out + _T('</div><p class="muted small">Confidence Level: точное значение только для детерминированных операций; иначе — оценка модели. Exact / Estimated / Simulation / Unknown не смешиваются.</p>');
+  }
+
+  // ------------------------------------------------------------------ SIMULATOR panel
+  function renderSim() {
+    const card = $('#simCard'); if (!S.an || !S.an.canPlan || S.an.revealOnly) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const plan = currentPlan(S.an);
+    const used = {}; plan.steps.forEach(s => s.components.forEach(c => { if (c.type !== 'place') used[c.id] = c.name; }));
+    const pr = prices();
+    $('#sim').innerHTML = _T('<p class="muted">Прогон крафта до цели 6/6 много раз на виртуальных копиях предмета (ревизия #') + S.rev.seq + _T('). Результат — <b>Simulation Estimate</b> на модели равных весов, не игровая вероятность.</p>') +
+      _T('<div class="ctrl"><select id="simMode" class="select"><option value="adaptive">Адаптивно: после каждого шага план пересчитывается (как в приложении)</option><option value="route">Фиксированный маршрут текущего плана (успех → END, иначе следующий шаг)</option></select>') +
+      '<select id="simExec" class="select"><option value="realtime">Real-time</option><option value="fixed">Fixed</option></select>' +
+      _T('<label class="omenchk">Запусков <input id="simRuns" class="num" type="number" value="1000" min="10" max="200000"></label><label class="omenchk">или до успехов <input id="simSucc" class="num" type="number" placeholder="—" min="1"></label></div>') +
+      _T('<details class="stepmore"><summary>Цены ресурсов (необязательно)</summary><div class="prices">') + Object.entries(used).map(([id, n]) => '<label>' + esc(n) + '<input class="num price" data-id="' + esc(id) + '" type="number" step="0.01" min="0" value="' + (pr[id] ?? '') + _T('" placeholder="цена"></label>')).join('') + '</div></details>' +
+      _T('<div class="actions"><button class="btn primary" id="simRun">Запустить симуляцию</button><button class="btn ghost" id="simStop">Стоп</button><button class="btn ghost" id="simDebug">Debug: пошагово в эмуляторе</button></div><div id="simProg" class="prog"></div><div id="simOut"></div>');
+    document.querySelectorAll('.price').forEach(i => i.addEventListener('change', () => { const p = prices(); if (i.value === '') delete p[i.dataset.id]; else p[i.dataset.id] = Number(i.value); savePrices(p); }));
+    $('#simRun').addEventListener('click', runSim);
+    $('#simStop').addEventListener('click', () => { cancelJob(); $('#simProg').textContent = _T('Остановлено.'); });
+    $('#simDebug').addEventListener('click', () => { $('#emuCard').open = true; S.session.reset(S.rev.item); S.emuLog = [{ ok: true, text: _T('Debug: нажимайте «Следующий шаг плана» — каждый шаг применяется к виртуальному предмету и план пересчитывается.') }]; renderEmu(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });
+  }
+  function runSim() {
+    const an = S.an, plan = currentPlan(an);
+    const mode = $('#simMode').value, runs = Math.max(10, Math.min(200000, Number($('#simRuns').value) || 1000)), succ = Number($('#simSucc').value) || null;
+    const cfg = { mode, strategy: an.recommended, goal: Calc.goalFromTarget(an), route: mode === 'route' ? Calc.routeFromPlan(plan, an) : null, limit: { runs, successes: succ }, seed: Date.now() % 1e6, prices: prices(), progressEvery: $('#simExec').value === 'realtime' ? 50 : 1e9, maxActions: 40 };
+    $('#simOut').innerHTML = ''; $('#simProg').innerHTML = '<div class="bar"><i style="width:0%"></i></div><span>Initializing…</span>';
+    runJob({ type: 'sim', item: S.rev.item, cfg }, p => {
+      const pct = succ ? Math.min(100, p.successes / succ * 100) : p.runs / runs * 100;
+      $('#simProg').innerHTML = '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div><span>' + p.runs + _T(' запусков · ') + p.successes + _T(' успехов</span>');
+    }, d => {
+      if (d.error) { $('#simOut').innerHTML = '<div class="notice err inline">' + esc(d.error) + '</div>'; return; }
+      $('#simProg').innerHTML = '<div class="bar"><i style="width:100%"></i></div><span>Completed · ' + d.result.ms + _T(' мс') + (d.fallback ? _T(' (без Worker)') : ' (Worker)') + '</span>';
+      $('#simOut').innerHTML = simResultHTML(d.result);
+    });
+  }
+  function simResultHTML(st) {
+    if (st.noHandler) return '<div class="notice err inline">No handler for crafting this method: ' + esc(st.noHandler) + '</div>';
+    const top = Object.entries(st.modDistribution).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const per = st.perSuccess ? Object.entries(st.perSuccess).map(([k, v]) => v.toFixed(2) + '× ' + itemName(k)).join(', ') : '—';
+    const pr = prices(); const hasPrice = Object.keys(st.currency).some(k => pr[k]);
+    return _T('<div class="calcres"><div class="rk sim"><small>SIMULATION ESTIMATE · модель равных весов</small><b>') + (st.rate * 100).toFixed(2) + '%</b><span>' + st.successes + _T(' успехов из ') + st.runs + _T(' запусков</span></div>') +
+      _T('<div class="rk"><small>СРЕДНЕЕ ДЕЙСТВИЙ</small><b>') + st.avgActions.toFixed(2) + _T('</b><span>за запуск') + (st.successes ? _T('; на успех: ') + (st.actionsOnSuccess / st.successes).toFixed(2) : '') + '</span></div>' +
+      _T('<div class="rk"><small>РЕСУРСЫ НА 1 УСПЕХ</small><b class="sm">') + esc(per) + '</b><span>' + (hasPrice && st.successes ? _T('стоимость ≈ ') + (st.cost / st.successes).toFixed(1) : _T('цены не заданы')) + '</span></div></div>' +
+      _T('<div class="sectionlabel">Распределение модов в итоговых предметах</div><div class="dist">') + top.map(([f, n]) => '<div><span>' + esc(L((Data.pool('boots_str_int').families.find(x => x.id === f) || {}).category) + ' · ' + f) + '</span><i style="width:' + (n / st.runs * 100).toFixed(1) + '%"></i><b>' + (n / st.runs * 100).toFixed(1) + '%</b></div>').join('') + '</div>' +
+      _T('<div class="sectionlabel">Шаги</div><div class="muted small">') + Object.entries(st.stepStats).map(([k, v]) => esc((v.label || k) + ': ' + v.ok + '/' + v.runs)).join(' · ') + '</div>' +
+      (Object.keys(st.failures).length ? _T('<div class="sectionlabel">Причины неуспеха</div><div class="muted small">') + Object.entries(st.failures).map(([k, v]) => esc(k + ': ' + v)).join(' · ') + '</div>' : '') +
+      _T('<div class="sectionlabel">Примеры успешных предметов</div>') + (st.samples.map(s => '<div class="sample">' + s.map(esc).join('<br>') + '</div>').join('') || _T('<div class="muted">Успехов нет.</div>')) +
+      '<p class="muted small">' + esc(st.basis) + _T(' Для редких исходов увеличьте число запусков (Craft of Exile рекомендует массовую симуляцию для редких комбинаций).</p>');
+  }
+
+  // ------------------------------------------------------------------ actions / tech / history
+  function renderActions(an) {
+    $('#altCard').classList.remove('hidden');
+    const plan = currentPlan(an); const alts = [];
+    if (plan) plan.steps.forEach(st => { const d = Advisor.describeStep(st, an); d.alternatives.forEach(a => alts.push(_T('Шаг ') + d.n + ': ' + a)); });
+    $('#altNote').innerHTML = alts.length ? alts.map(esc).join('<br>') : _T('Зелёные — разрешены правилами для текущей ревизии, серые — с причиной. Divine Orb здесь — только расширенная числовая оптимизация, не шаг плана.');
+    $('#actions').innerHTML = an.eligibility.map(a => '<div class="action ' + (a.allowed ? '' : 'no') + '">' + iconHTML({ name: a.name, icon: a.icon, qty: 1, type: a.kind === 'reveal' ? 'place' : null }) + '<div><b>' + esc(a.name) + '</b>' + esc(a.reason) + '</div><span class="st ' + (a.allowed ? 'ok' : 'no') + '">' + (a.allowed ? _T('ДОПУСТИМО') : _T('НЕТ')) + '</span></div>').join('');
+  }
+  function renderTech(an) {
+    $('#techCard').classList.remove('hidden');
+    const item = an.item, ds = Data.dataset($('#dataset').value);
+    const rows = [
+      [_T('Ревизия'), '#' + S.rev.seq + ' · ' + S.rev.id + _T(' · линия ') + S.rev.lineage], [_T('Отпечаток'), S.rev.fingerprint], ['Analysis run', String(store._st.latestRun)],
+      ['Pipeline', 'Parser: ' + (item.errors.length ? 'ERROR' : 'OK') + ' · Data: ' + (an.pool ? 'VERIFIED POOL' : 'PARTIAL') + ' · Engine: ' + (an.canPlan ? 'OK' : 'BLOCKED')],
+      [_T('Формат'), item.format === 'advanced' ? 'Ctrl+Alt+C (metadata)' : 'Ctrl+C'], [_T('Уверенность'), Object.entries(item.fieldConfidence).map(([k, v]) => k + ': ' + v).join(' · ')],
+      [_T('Пул'), an.pool ? an.pool.label + ' · ' + an.pool.families.length + _T(' семейств') : _T('не загружен')], ['Spawn weights', Data.WEIGHT_MODEL.note],
+      [_T('Данные'), ds.label + ' — ' + ds.note]
+    ];
+    $('#tech').innerHTML = rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
+    const opts = Data.DATASETS.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('');
+    $('#patch').innerHTML = '<div class="sectionlabel">Patch Comparison</div><div class="ctrl"><select id="pA" class="select">' + opts + _T('</select><span class="muted">против</span><select id="pB" class="select">') + opts + _T('</select><button class="btn ghost" id="pRun">Сравнить</button></div><div id="pOut" class="muted small"></div>');
+    $('#pB').value = Data.DATASETS[1] ? Data.DATASETS[1].id : Data.DATASETS[0].id;
+    $('#pRun').addEventListener('click', () => {
+      const c = Data.compareDatasets($('#pA').value, $('#pB').value);
+      $('#pOut').innerHTML = !c ? _T('Нет данных.') : (c.partial ? _T('<p>Один из наборов частичный — показаны только задокументированные отличия.</p>') : '') + (c.changes.length ? c.changes.map(x => esc({ rule: _T('Правило'), changed: _T('Изменено'), added: _T('Добавлено'), removed: _T('Удалено') }[x.kind] + ' · ' + x.key + ': ' + JSON.stringify(x.from) + ' → ' + JSON.stringify(x.to))).join('<br>') : _T('Отличий нет.'));
+    });
+  }
+  function renderHistory() {
+    const list = store.list().slice().reverse();
+    $('#histCount').textContent = list.length ? '· ' + list.length : '';
+    $('#history').innerHTML = (list.length ? list.slice(0, 30).map(r => '<div class="histrow ' + (S.rev && r.id === S.rev.id ? 'cur' : '') + '"><input type="checkbox" class="hsel" data-id="' + r.id + '"' + (S.compareSel.includes(r.id) ? ' checked' : '') + _T(' aria-label="Сравнить"><span title="') + esc((r.summary.explicit || []).join('\n')) + '">#' + r.seq + ' · ' + esc((r.summary.name || _T('Предмет')) + ' · ' + (r.summary.rarity || '') + ' ' + (r.summary.explicit || []).length + '/' + (r.summary.max ?? '?') + (r.summary.desecrated !== 'no' ? ' · D:' + r.summary.desecrated : '')) + (r.actual ? ' · ' + esc(r.actual.step || '') + ' → ' + esc({ as_planned: _T('по плану'), off_target: _T('нецелевой'), unexpected: _T('неожиданно') }[r.actual.verdict] || '') : '') + '</span>' +
+      '<button class="btn ghost xs" data-act="open" data-id="' + r.id + _T('">Открыть</button><button class="btn ghost xs" data-act="emu" data-id="') + r.id + _T('">В эмулятор</button><button class="btn ghost xs" data-act="del" data-id="') + r.id + '">✕</button></div>').join('') : _T('<p class="muted">История пуста.</p>')) +
+      (list.length ? _T('<div class="actions"><button class="btn ghost" id="hCompare">Сравнить отмеченные (2)</button><button class="btn ghost" id="hClear">Очистить историю</button></div><div id="hOut" class="muted small"></div>') : '');
+    document.querySelectorAll('.hsel').forEach(c => c.addEventListener('change', () => { S.compareSel = [...document.querySelectorAll('.hsel:checked')].map(x => x.dataset.id).slice(-2); }));
+    document.querySelectorAll('#history button[data-act]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.id, act = b.dataset.act;
+      if (act === 'open') { const r = store.select(id); if (r) { $('#raw').value = r.raw; S.diff = null; S.session = Emulator.createSession(r.item); S.emuLog = []; cancelJob(); analyze(r, store.beginRun(), true); toast(_T('Открыта ревизия #') + r.seq); } }
+      if (act === 'emu') { const r = store.get(id); if (r) { store.itemOf(r); S.session = Emulator.createSession(r.item); S.emuLog = [{ ok: true, text: _T('Загружена ревизия #') + r.seq + _T(' в эмулятор') }]; $('#emuCard').open = true; renderEmu(); } }
+      if (act === 'del') { store.remove(id); if (!store.current()) location.reload(); else renderHistory(); }
+    }));
+    const hc = $('#hCompare'); if (hc) hc.addEventListener('click', () => {
+      if (S.compareSel.length !== 2) { $('#hOut').textContent = _T('Отметьте две ревизии.'); return; }
+      const [a, b] = S.compareSel.map(id => store.get(id)).sort((x, y) => x.seq - y.seq);
+      const c = store.compare(a.id, b.id);
+      $('#hOut').innerHTML = '#' + a.seq + ' → #' + b.seq + ': ' + [c.rarity && _T('редкость ') + c.rarity, _T('моды ') + c.counts.join(' → '), c.added.length && _T('добавлено: ') + c.added.join('; '), c.removed.length && _T('удалено: ') + c.removed.join('; '), c.changed.length && _T('изменено: ') + c.changed.join('; ')].filter(Boolean).map(esc).join('<br>');
+    });
+    const cl = $('#hClear'); if (cl) cl.addEventListener('click', () => { store.clear(); location.reload(); });
+  }
+
+
+  // ------------------------------------------------------------------ localisation (Українська / English)
+  const I18N = root.PCL.I18N;
+  function fillDatasets() { const v = $('#dataset').value; $('#dataset').innerHTML = Data.DATASETS.map(d => '<option value="' + d.id + '"' + (d.complete ? '' : ' disabled') + (d.default ? ' selected' : '') + '>' + esc(d.label + (d.complete ? '' : _T(' — только сравнение'))) + '</option>').join(''); if (v) $('#dataset').value = v; }
+  function fillExamples() { $('#example').innerHTML = _T('<option value="">Пример…</option>') + Object.entries(EXAMPLES).map(([k, v]) => '<option value="' + k + '">' + esc(v[0]) + '</option>').join(''); }
+  function renderSources() { $('#sources').innerHTML = Data.sourceList().map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.use) + '">' + esc(s.name) + ' ↗</a>').join(''); }
+  function renderFooter() { const B = root.PCL.BUILD || {};
+const av = $('#appVer'); if (av) av.textContent = 'v' + (B.appVersion || '?');
+$('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · build ' + (B.buildId || '—') + ' · ' + (B.buildDate || '') + ' │ ' + (Data.SNAPSHOT ? _T('данные RePoE ') + (Data.SNAPSHOT.dataset.dataset_version || '?') + _T(' · снимок ') + Data.SNAPSHOT.id + ' · ' + Data.SNAPSHOT.bases + _T(' баз, ') + Data.SNAPSHOT.pools + _T(' пулов') : _T('данные ') + Data.dataset().label + _T(' · встроенный набор: полный пул только Str/Int Boots')) + _T(' · случайные исходы не гарантируются'); }
+  function applyLanguage() {
+    if (!I18N) return;
+    const skip = new Set(['POOLS', 'ITEM_BASES', 'TEXT', 'SNAPSHOT', 'families', 'tiers', 'lines', 'DataSnapshot', 'Icons', 'I18N_DICT', 'raw']);
+    for (const k of ['Data', 'Quality', 'Omens', 'Methods', 'Advisor', 'Engine', 'Tools', 'Emulator', 'Parser', 'Calc', 'State']) I18N.retranslate(root.PCL[k], skip);
+    if (root.PCL.Methods) I18N.retranslate(root.PCL.Methods.registry(), skip);
+    I18N.retranslate(EXAMPLES); I18N.retranslate(OPS);
+    document.documentElement.lang = I18N.lang; document.title = I18N.ui('app.title');
+    I18N.applyDom(document);
+    const ls = $('#lang'); if (ls) ls.value = I18N.lang;
+    fillDatasets(); fillExamples(); renderSources(); renderFooter(); renderPriceChip();
+    if (S.rev) {
+      // re-read the current revision so parser messages are in the new language; the stored history is unchanged
+      try { if (S.rev.raw) { const it = Parser.parse(S.rev.raw); if (it && it.mods) S.rev = Object.assign({}, S.rev, { item: Object.assign(it, { revisionId: S.rev.item.revisionId }) }); } } catch (e) { /* keep the stored model */ }
+      recompute();
+    } else renderHistory();
+  }
+  if (I18N) I18N.onChange(() => { applyLanguage(); toast(I18N.ui('lang.switched')); });
+
+  // ------------------------------------------------------------------ init
+  // ------------------------------------------------------------------ PRICES (poe.ninja through the local service)
+  const Prices = root.PCL.Prices;
+  const svcMeta = document.querySelector('meta[name="pcl-service"]');
+  S.svc = svcMeta ? { token: svcMeta.getAttribute('content'), base: location.origin } : null;
+  S.tradeClient = PCL.PriceCheck.createClient({ token: S.svc && S.svc.token, base: S.svc ? S.svc.base : '' });
+  S.priceClient = Prices.createClient({ storage: (() => { try { return localStorage; } catch (e) { return null; } })(), token: S.svc && S.svc.token, base: S.svc ? S.svc.base : '' });
+  const fmtC = v => v === null || v === undefined ? '—' : (Math.abs(v) >= 100 ? Math.round(v).toLocaleString(I18N ? I18N.locale() : undefined) : Math.abs(v) >= 10 ? v.toFixed(1) : v >= 0.01 || v === 0 ? v.toFixed(2) : v.toPrecision(2));
+  const fmtTime = iso => { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleString(I18N ? I18N.locale() : undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  function renderPriceChip() {
+    const el = $('#priceChip'); if (!el) return;
+    const pc = S.priceClient, b = pc.book(), f = pc.freshness();
+    const lg = pc.state.leagues.find(l => l.id === pc.state.league);
+    el.className = 'pricechip ' + f + (pc.state.status === 'loading' ? ' loading' : '');
+    const ch = pc.change24h();
+    const ic = $('#pcIcon'); if (ic && !ic.firstChild) { ic.innerHTML = iconHTML({ type: 'currency', id: 'divine', name: 'Divine Orb', icon: (Data.currency('divine') || {}).icon }); wireIcons(ic); }
+    $('#pcRate').textContent = b.chaosPerDivine ? '1 Divine = ' + fmtC(b.chaosPerDivine) + ' Chaos' : 'Price unavailable';
+    $('#pcMeta').textContent = b.chaosPerDivine
+      ? (lg ? lg.name : pc.state.league || '') + ' · ' + fmtTime(b.divineFrom && b.divineFrom.fetchedAt) + (ch ? ' · ' + (ch.pct >= 0 ? '+' : '') + ch.pct.toFixed(1) + _T('% за 24 ч') : '') + (f === 'stale' ? ' · STALE' : '')
+      : (pc.hasService() ? (pc.state.status === 'loading' ? _T('загрузка цен…') : _T('источник недоступен')) : _T('цены — в desktop-версии'));
+    el.title = b.chaosPerDivine ? 'poe.ninja · ' + (pc.state.league || '') + ' · ' + (b.divineFrom ? b.divineFrom.fetchedAt : '') : '';
+  }
+  function budgetState() { try { return JSON.parse(localStorage.getItem('pcl-budget-v1') || '{}'); } catch (e) { return {}; } }
+  function saveBudget(b) { try { localStorage.setItem('pcl-budget-v1', JSON.stringify(b)); } catch (e) { /* ignore */ } }
+  S.priceClient.onChange(() => { renderPriceChip(); if (S.an && S.an.canPlan) { renderPlan(S.an); wireIcons($('#planCard')); } });
+  // ------------------------------------------------------------------ CLIPBOARD (after the game's own Ctrl+C; no game memory access)
+  // Read only after a clear manual action (button / Ctrl+Shift+V); the clipboard is never monitored.
+  async function readClipboard(auto) {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('clipboard');
+      const t = await navigator.clipboard.readText();
+      if (!t || !/Item Class\s*:/i.test(t)) { if (!auto) toast(_T('В буфере нет предмета PoE2 — нажмите Ctrl+C над предметом в игре.')); return; }
+      $('#raw').value = t; ingest(t, 'clipboard');
+    } catch (e) { if (!auto) toast(_T('Браузер не дал прочитать буфер — вставьте предмет в поле (Ctrl+V).')); }
+  }
+  function startClipboard() {
+    const b = $('#clipPaste'); if (b) b.addEventListener('click', () => readClipboard(false));
+  }
+
+  function startPrices() {
+    renderPriceChip();
+    if (!S.svc) return;
+    const ping = () => fetch('/api/ping', { headers: { 'X-PCL-Token': S.svc.token }, cache: 'no-store' }).catch(() => {});
+    ping(); setInterval(ping, 60e3);
+    S.priceClient.loadLeagues().then(() => S.priceClient.refresh());
+    setInterval(() => { if (!document.hidden) S.priceClient.refresh(); }, Prices.REFRESH_MS);
+  }
+
+  // ------------------------------------------------------------------ EXTERNAL LINKS (EXE: the system's default browser)
+  function startLinks() {
+    if (!S.svc) return; // web version: the browser handles links itself
+    document.addEventListener('click', ev => {
+      const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+      if (!a || ev.defaultPrevented || ev.button !== 0) return;
+      let u; try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { return; }
+      if (!/^https?:$/.test(u.protocol) || u.origin === location.origin) return;
+      ev.preventDefault();
+      fetch('/api/open', { method: 'POST', headers: { 'X-PCL-Token': S.svc.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ url: u.href }), cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); })
+        .catch(() => { window.open(u.href, '_blank', 'noopener'); }); // older service without /api/open
+    }, true);
+  }
+
+  // ------------------------------------------------------------------ UPDATES (EXE: signed GitHub release)
+  const UPD = { info: null, error: null, phase: 'idle', msg: '' };
+  function updApi(path, method) {
+    return fetch(path, { method: method || 'GET', headers: { 'X-PCL-Token': S.svc.token }, cache: 'no-store' }).then(r => r.json());
+  }
+  function checkUpdates(force) {
+    if (!S.svc) return Promise.resolve();
+    UPD.phase = UPD.phase === 'installing' ? UPD.phase : 'checking'; renderUpdates();
+    return updApi('/api/update/check' + (force ? '?force=1' : '')).then(r => {
+      UPD.info = r.info || null; UPD.error = r.ok ? null : r.error; if (UPD.phase === 'checking') UPD.phase = 'idle'; renderUpdates();
+    }).catch(e => { UPD.error = e.message; if (UPD.phase === 'checking') UPD.phase = 'idle'; renderUpdates(); });
+  }
+  function installUpdate() {
+    if (!UPD.info || !UPD.info.newer) return;
+    const target = UPD.info.latest;
+    UPD.phase = 'installing'; UPD.msg = _T('Скачиваю и проверяю подпись обновления…'); renderUpdates();
+    updApi('/api/update/install', 'POST').then(r => {
+      if (!r.ok) { UPD.phase = 'idle'; UPD.error = r.error; renderUpdates(); return; }
+      UPD.msg = _T('Устанавливаю версию ') + target + _T('… Окно перезагрузится само, ваши данные сохранятся.'); renderUpdates();
+      const t0 = Date.now();
+      const poll = () => fetch('/api/health', { cache: 'no-store' }).then(x => x.json()).then(h => {
+        if (h && h.version === target) location.reload(); else retry();
+      }).catch(retry);
+      const retry = () => { if (Date.now() - t0 > 180e3) { UPD.phase = 'idle'; UPD.error = _T('Обновление не подтвердилось за 3 минуты. Закройте окно и запустите приложение заново.'); renderUpdates(); } else setTimeout(poll, 1500); };
+      setTimeout(poll, 2500);
+    }).catch(e => { UPD.phase = 'idle'; UPD.error = e.message; renderUpdates(); });
+  }
+  function notesText(info) {
+    const n = (info && info.notes) || {}; const lang = I18N ? I18N.lang : 'uk';
+    return n[lang] || n.uk || n.en || '';
+  }
+  function updatesHTML() {
+    const B = root.PCL.BUILD || {};
+    if (!S.svc) return '<div class="updbox"><div class="sectionlabel">' + esc(_T('Обновления')) + '</div><p class="muted">' + esc(_T('Автообновление работает в приложении для Windows. Новые версии: ')) + '<a href="https://github.com/2klight/POE2-Crafting-Lab/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p></div>';
+    const i = UPD.info; let body;
+    if (UPD.phase === 'installing') body = '<p class="updmsg">' + esc(UPD.msg) + '</p>';
+    else if (UPD.phase === 'checking' && !i) body = '<p class="muted">' + esc(_T('Проверяю наличие новой версии…')) + '</p>';
+    else if (i && i.newer) {
+      body = '<p><b>' + esc(_T('Доступна версия ')) + esc(i.latest) + '</b>' + (i.size ? ' · ' + (i.size / 1048576).toFixed(1) + ' MB' : '') + (i.published ? ' · ' + esc(String(i.published).slice(0, 10)) : '') + '</p>' +
+        (notesText(i) ? '<p class="muted small">' + esc(notesText(i)) + '</p>' : '') +
+        (i.canAuto ? '<button class="btn primary mini" id="updInstall">' + esc(_T('Обновить до ')) + esc(i.latest) + '</button> <span class="muted small">' + esc(_T('Скачает установщик, проверит подпись и установит; окно перезагрузится.')) + '</span>'
+          : '<a class="btn primary mini" href="' + esc(i.page) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Скачать новую версию')) + '</a> <span class="muted small">' + esc(_T('Портативную копию обновите вручную (или установите через Setup — тогда обновления будут автоматическими).')) + '</span>');
+    } else if (i && !UPD.error) body = '<p>' + esc(_T('У вас последняя версия.')) + '</p>';
+    else body = '';
+    const err = UPD.error ? '<p class="muted small errt">' + esc(/no published release/.test(UPD.error) ? _T('Релизов пока нет — проверка повторится позже.') : _T('Не удалось проверить обновления: ') + UPD.error) + '</p>' : '';
+    return '<div class="updbox" id="updBox"><div class="sectionlabel">' + esc(_T('Обновления')) + '</div><p class="muted small">' + esc(_T('Установлена версия ')) + 'v' + esc(B.appVersion || (i && i.current) || '?') +
+      (i && i.checkedAt ? ' · ' + esc(_T('проверено ')) + esc(new Date(i.checkedAt).toLocaleString()) : '') + '</p>' + body + err +
+      (UPD.phase !== 'installing' ? '<button class="btn ghost mini" id="updCheck">' + esc(_T('Проверить обновления')) + '</button>' : '') + '</div>';
+  }
+  function renderUpdates() {
+    const chip = $('#updChip');
+    if (chip) {
+      const show = UPD.info && UPD.info.newer;
+      chip.classList.toggle('hidden', !show);
+      if (show) chip.textContent = (UPD.phase === 'installing' ? _T('Обновление… ') : _T('Обновить до ')) + UPD.info.latest;
+    }
+    const box = $('#updBox'); if (box) box.outerHTML = updatesHTML();
+  }
+  document.addEventListener('click', ev => {
+    if (!ev.target) return;
+    if (ev.target.id === 'updChip') { const a = $('#aboutBtn'); if (a) a.click(); }
+    if (ev.target.id === 'updCheck') checkUpdates(true);
+    if (ev.target.id === 'updInstall') installUpdate();
+  });
+  function startUpdates() {
+    if (!S.svc) return;
+    checkUpdates(false); setInterval(() => checkUpdates(false), 6 * 3600e3);
+  }
+
+  function init() {
+    if (I18N) { I18N.applyDom(document); document.title = I18N.ui('app.title'); const ls = $('#lang'); ls.value = I18N.lang; ls.addEventListener('change', () => I18N.set(ls.value)); }
+    fillDatasets();
+    $('#dataset').addEventListener('change', () => { if (S.rev) recompute(); });
+    fillExamples();
+    $('#example').addEventListener('change', e => { const ex = EXAMPLES[e.target.value]; if (!ex) return; $('#raw').value = ex[1]; ingest(ex[1], 'example'); e.target.value = ''; });
+    $('#update').addEventListener('click', () => ingest($('#raw').value, 'button'));
+    $('#raw').addEventListener('paste', e => {
+      const text = e.clipboardData && e.clipboardData.getData('text');
+      // A full item paste always replaces the previous text — never appended to the old item.
+      if (text && /Item Class\s*:/i.test(text)) { e.preventDefault(); $('#raw').value = text; ingest(text, 'paste'); }
+      else setTimeout(() => ingest($('#raw').value, 'paste'), 0);
+    });
+    $('#raw').addEventListener('drop', () => setTimeout(() => ingest($('#raw').value, 'drop'), 0));
+renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); startUpdates();
+    // Resume the last session's current revision (history is never destroyed by a new paste).
+    const cur = store.current();
+    if (cur && cur.item) { $('#raw').value = cur.raw; S.session = Emulator.createSession(cur.item); analyze(cur, store.beginRun(), true); }
+    else renderHistory();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
+  root.PCL.UI = { readClipboard, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

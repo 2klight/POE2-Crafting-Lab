@@ -1,0 +1,21 @@
+# PoE2 Crafting Lab
+
+Помічник крафту **Path of Exile 2** для Windows 10/11: вставляєте предмет (Ctrl+C у грі → гаряча клавіша) — застосунок показує покроковий план крафту, ризики, ціни валют (poe.ninja) і оцінку готового предмета на офіційному трейді.
+Неофіційний фан-інструмент, не пов'язаний із Grinding Gear Games.
+
+## Завантажити
+
+👉 **[Остання версія](https://github.com/2klight/POE2-Crafting-Lab/releases/latest)** → файл **PoE2-Crafting-Lab-Setup.exe**
+
+1. Запустіть `PoE2-Crafting-Lab-Setup.exe` → «Так». Права адміністратора не потрібні.
+2. Windows може показати «Windows захистив ваш ПК» (файл не підписаний сертифікатом Microsoft) → **Докладніше → Усе одно запустити**.
+3. Ярлик «PoE2 Crafting Lab» з'явиться в меню «Пуск» і на робочому столі.
+
+## Оновлення
+
+Встановлена програма сама перевіряє нові версії. Коли вийде нова — у шапці з'явиться кнопка **«Оновити до …»**: програма завантажить інсталятор, перевірить цифровий підпис релізу й контрольну суму, встановить і перезавантажить вікно. Ваші дані (історія предметів, налаштування) зберігаються.
+Портативну копію (`PoE2-Crafting-Lab-Portable.exe`) оновлюють вручну.
+
+---
+
+**English.** Path of Exile 2 crafting assistant for Windows 10/11. Download **PoE2-Crafting-Lab-Setup.exe** from the [latest release](https://github.com/2klight/POE2-Crafting-Lab/releases/latest). The installed app updates itself: an "Update to …" button appears when a new version is out; the installer's release signature and checksum are verified before it runs. Unofficial fan tool, not affiliated with Grinding Gear Games.

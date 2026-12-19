@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10110f">
+<title>PoE2 Crafting Lab</title>
+<meta name="claude:search" content="Path of Exile 2 crafting assistant (Ukrainian / English). Paste an item from the game: the app reads mods, Prefix/Suffix and tiers, builds a 6/6 target and a step-by-step plan with currency, Essences, Omens, Abyss and Forgemarks, with an emulator, calculator, simulators, Modifier Explorer and a Best Guides library.">
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div class="brand"><div class="mark"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></div><div><strong>PoE2 Crafting Lab</strong><small><span id="appVer"></span> · <span data-i18n="app.tagline"></span></small></div></div>
+    <div class="topctl">
+      <button class="pricechip unavailable" id="priceChip" data-tool="prices" data-i18n-title="prices.chip"><span class="pcicon" id="pcIcon"></span><span><b id="pcRate">Price unavailable</b><small id="pcMeta"></small></span><i class="dot"></i></button>
+      <label class="live" id="dataBadge"><i></i><span data-i18n="data.label"></span> <select id="dataset" class="select mini" data-i18n-aria="data.aria"></select></label>
+      <label class="langsel"><span class="sr" data-i18n="lang.label"></span><select id="lang" class="select mini" data-i18n-aria="lang.label"><option value="uk">Українська</option><option value="en">English</option></select></label>
+      <button class="btn mini updchip hidden" id="updChip"></button>
+      <button class="btn ghost mini iconbtn round" id="settingsBtn" data-i18n-title="nav.settings" data-i18n-aria="nav.settings"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg></button>
+      <button class="btn ghost mini iconbtn round" id="aboutBtn" data-tool="diag" data-i18n-title="nav.diag" data-i18n-aria="nav.diag"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>
+    </div>
+  </header>
+  <div class="frame">
+  <nav class="toolsnav" id="toolsNav" aria-label="Crafting Tools">
+    <button class="tnbtn home on" id="navHome"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></span><span data-i18n="nav.home"></span></button>
+    <span class="tnlabel" data-i18n="nav.tools"></span>
+    <button class="tnbtn" data-tool="prices"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-coins"/></svg></span><span>Currency Monitor</span></button>
+    <button class="tnbtn" data-tool="coach"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg></span><span>AI Crafting Coach</span></button>
+    <button class="tnbtn" data-tool="whatif"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-branch"/></svg></span><span>What-If Simulator</span></button>
+    <button class="tnbtn" data-tool="batch"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-layers"/></svg></span><span>Batch Simulator</span></button>
+    <button class="tnbtn" data-tool="abyss"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-skull"/></svg></span><span>Abyss Mod Finder</span></button>
+    <button class="tnbtn" data-tool="explorer"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span>Modifier Explorer</span></button>
+    <button class="tnbtn" data-tool="export"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-export"/></svg></span><span>Craft Plan Export</span></button>
+    <button class="tnbtn guidesbtn" id="guidesBtn" data-tool="guides"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-book"/></svg></span><span data-i18n="nav.guides"></span></button>
+    <nav class="flow" id="flow" data-i18n-aria="flow.aria"><span data-s="1" class="on" data-i18n="flow.1"></span><span data-s="2" data-i18n="flow.2"></span><span data-s="3" data-i18n="flow.3"></span><span data-s="4" data-i18n="flow.4"></span><span data-s="5" data-i18n="flow.5"></span></nav>
+  </nav>
+  <div class="mainarea">
+  <section class="workspace hidden" id="workspace" aria-labelledby="wsTitle">
+    <div class="ws-head">
+      <div class="ws-title"><small data-i18n="nav.tools"></small><h2 id="wsTitle">—</h2><span class="subtle" id="wsRev"></span></div>
+      <div class="ws-actions"><button class="btn ghost" id="wsBack" data-i18n="ws.back"></button><button class="btn ghost" id="wsClose" data-i18n="ws.close" data-i18n-aria="ws.closeAria"></button></div>
+    </div>
+    <div class="ws-body">
+      <div class="ws-panel" data-tool="coach" id="tool-coach"></div>
+      <div class="ws-panel" data-tool="whatif" id="tool-whatif"></div>
+      <div class="ws-panel" data-tool="batch" id="tool-batch"></div>
+      <div class="ws-panel" data-tool="abyss" id="tool-abyss"></div>
+      <div class="ws-panel" data-tool="explorer" id="tool-explorer"></div>
+      <div class="ws-panel" data-tool="export" id="tool-export"></div>
+      <div class="ws-panel" data-tool="prices" id="tool-prices"></div>
+      <div class="ws-panel" data-tool="guides" id="tool-guides"></div>
+      <div class="ws-panel" data-tool="diag" id="tool-diag"></div>
+    </div>
+  </section>
+  <main class="appgrid">
+    <section class="col">
+      <div class="card">
+        <div class="card-head"><h2 class="withico" data-i18n="item.title"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-gem"/></svg></h2><span class="subtle" data-i18n="item.hint"></span></div>
+        <div class="pad">
+          <label class="label sr" for="raw" data-i18n="item.label"></label>
+          <textarea class="item-input" id="raw" spellcheck="false" data-i18n-ph="item.placeholder"></textarea>
+          <div class="actions">
+            <button class="btn primary" id="update"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scan"/></svg><span data-i18n="item.analyze">Analyze item</span></button>
+            <button class="btn" id="clipPaste" data-i18n-title="clip.title"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-paste"/></svg><span data-i18n="clip.btn"></span></button>
+            <select class="select" id="example" data-i18n-aria="item.example"></select>
+          </div>
+          <div class="revline" id="revline" data-i18n="item.revNone"></div>
+        </div>
+      </div>
+      <div class="card" id="itemCard"><div class="empty" data-i18n="item.empty"></div></div>
+      <details class="card" id="historyCard"><summary><span data-i18n="item.history"></span> <span class="subtle" id="histCount"></span></summary><div class="pad" id="history"></div></details>
+    </section>
+    <section class="col" id="results">
+      <div class="card" id="welcome"><div class="pad">
+        <div class="sectionlabel" data-i18n="how.title"></div>
+        <p class="muted" data-i18n="how.steps"></p>
+        <p class="muted small" data-i18n="how.weights"></p>
+      </div></div>
+      <div id="banner"></div>
+      <div class="card hidden actioncard" id="progressCard"><div id="nextAction"></div><div class="progress" id="progress"></div><div class="card-foot"><span class="subtle" id="progressNote"></span></div><div id="blockers"></div></div>
+      <div class="card hidden" id="priceCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Trade Price</h2><span class="subtle" id="priceNote"></span></div><div class="pcbody" id="priceBody"></div></div>
+      <div class="card hidden" id="planCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-route"/></svg>Crafting Plan</h2><span class="subtle" id="planNote"></span></div><div class="tabs" id="tabs" role="tablist"></div><div class="totals" id="totals"></div><div class="timeline" id="timeline"></div></div>
+      <details class="card hidden" id="targetCard"><summary class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-target"/></svg>Target Item</h2><span class="subtle" id="targetNote"></span></summary><div class="target" id="target"></div><div id="ilvl"></div></details>
+      <details class="card hidden abyss" id="abyssCard"><summary class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-skull"/></svg>Abyss Crafting</h2><span class="subtle" id="abyssNote"></span></summary><div class="pad" id="abyss"></div></details>
+      <details class="card hidden forgecard" id="forgeCard"><summary class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg>Varric's Reforging Bench</h2><span class="subtle" id="forgeNote"></span></summary><div class="pad" id="forge"></div></details>
+      <div class="card hidden final" id="finalCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Final Result</h2><span class="subtle" id="finalNote"></span></div><div class="pad" id="final"></div></div>
+      <details class="card hidden" id="emuCard"><summary data-i18n="card.emu"></summary><div class="pad" id="emu"></div></details>
+      <details class="card hidden" id="calcCard"><summary data-i18n="card.calc"></summary><div class="pad" id="calc"></div></details>
+      <details class="card hidden" id="simCard"><summary data-i18n="card.sim"></summary><div class="pad" id="sim"></div></details>
+      <details class="card hidden" id="altCard"><summary data-i18n="card.alt"></summary><div class="pad muted" id="altNote"></div><div class="actiongrid" id="actions"></div></details>
+      <details class="card hidden" id="techCard"><summary data-i18n="card.tech"></summary><dl class="kv" id="tech"></dl><div class="pad" id="patch"></div></details>
+      <details class="card"><summary data-i18n="card.sources"></summary><div class="sourcebar" id="sources"></div><div class="notice" data-i18n="card.sourcesNote"></div></details>
+    </section>
+  </main>
+  <div class="footer" id="footer" data-i18n="footer.idle"></div>
+  </div>
+  </div>
+</div>
+<dialog class="sdlg" id="settingsDlg" aria-labelledby="setTitle"><div class="card-head"><h2 id="setTitle">Settings</h2><button class="btn ghost mini" id="setClose" aria-label="Close">✕</button></div><div class="pad" id="settingsBody"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script id="pcl-core">
+/*__CORE__*/
+</script>
+<script>
+/*__UI__*/
+</script>
+<script>
+/*__TOOLSUI__*/
+</script>
+<script>
+/*__SETTINGSUI__*/
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

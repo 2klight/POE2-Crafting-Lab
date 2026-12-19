@@ -1,0 +1,1850 @@
+{
+ "Нужные моды на нужных сторонах → следующий шаг плана.": [
+  "Потрібні моди на потрібних сторонах → наступний крок плану.",
+  "Target mods on the right sides → next plan step."
+ ],
+ "Нецелевой мод на стороне с запасным слотом (": [
+  "Нецільовий мод на стороні із запасним слотом (",
+  "Off-target mod on a side with a spare slot ("
+ ],
+ ") → цель ещё помещается: вставьте предмет и пересчитайте.": [
+  ") → ціль ще вміщується: вставте предмет і перерахуйте.",
+  ") → the target still fits: paste the item and recalculate."
+ ],
+ ") → цель там возможна только через замену; пересчитайте и решите, стоит ли риск.": [
+  ") → ціль там можлива лише через заміну; перерахуйте й вирішіть, чи вартий ризик.",
+  ") → the target there needs a replacement; recalculate and decide whether the risk is worth it."
+ ],
+ "Все свободные слоты заняты нецелевыми модами → добавлением цель недостижима: замена мода или новая база.": [
+  "Усі вільні слоти зайняті нецільовими модами → додаванням ціль недосяжна: заміна мода або нова база.",
+  "All free slots took off-target mods → the target cannot be reached by adding: replace a mod or start a new base."
+ ],
+ "Annulment + Exalted с Omen стороны": [
+  "Annulment + Exalted з Omen сторони",
+  "Annulment + Exalted with a side Omen"
+ ],
+ "удаляет именно «": [
+  "видаляє саме «",
+  "removes exactly «"
+ ],
+ "удаляет случайный мод стороны (1 из ": [
+  "видаляє випадковий мод сторони (1 з ",
+  "removes a random mod of the side (1 of "
+ ],
+ "новый мод случайный и становится Fractured — навсегда, даже если он не нужен": [
+  "новий мод випадковий і стає Fractured — назавжди, навіть якщо він не потрібен",
+  "the new mod is random and becomes Fractured — permanently, even if it is not wanted"
+ ],
+ "выбор 1 из 3 случайных модов": [
+  "вибір 1 з 3 випадкових модів",
+  "choice of 1 of 3 random mods"
+ ],
+ "добавляет известный мод": [
+  "додає відомий мод",
+  "adds a known mod"
+ ],
+ "новый мод случайный": [
+  "новий мод випадковий",
+  "the new mod is random"
+ ],
+ "может снять ценный мод (KEEP): ": [
+  "може зняти цінний мод (KEEP): ",
+  "can remove a valuable mod (KEEP): "
+ ],
+ "механика 1.0 — только если обычные способы не подходят": [
+  "механіка 1.0 — лише якщо звичайні способи не підходять",
+  "1.0 mechanic — only if ordinary methods do not fit"
+ ],
+ "Попытка: +2 случайных мода → цели ": [
+  "Спроба: +2 випадкові моди → цілі ",
+  "Attempt: +2 random mods → targets "
+ ],
+ "Попытка: +1 случайный мод → цель ": [
+  "Спроба: +1 випадковий мод → ціль ",
+  "Attempt: +1 random mod → target "
+ ],
+ " Оба мода могут лечь на одну сторону: тогда цель другой стороны не получит слот, а лишний мод займёт место.": [
+  " Обидва моди можуть лягти на одну сторону: тоді ціль іншої сторони не отримає слот, а зайвий мод займе місце.",
+  " Both mods can land on the same side: the other side's target then gets no slot and the extra mod takes a place."
+ ],
+ "Случайно; оба мода могут лечь на одну сторону": [
+  "Випадково; обидва моди можуть лягти на одну сторону",
+  "Random; both mods can land on one side"
+ ],
+ "Случайный мод; цель не гарантирована": [
+  "Випадковий мод; ціль не гарантована",
+  "Random mod; target not guaranteed"
+ ],
+ "Вероятность точной комбинации неизвестна: веса появления модов в данных отсутствуют.": [
+  "Ймовірність точної комбінації невідома: ваг появи модів у даних немає.",
+  "Probability of the exact combination is unknown: the data has no spawn weights."
+ ],
+ " — лишний мод на стороне без цели": [
+  " — зайвий мод на стороні без цілі",
+  " — extra mod on a side with no target"
+ ],
+ "Выпал нецелевой мод: слот занят. Вставьте предмет — план пересчитает варианты замены (они не выполняются автоматически).": [
+  "Випав нецільовий мод: слот зайнятий. Вставте предмет — план перерахує варіанти заміни (вони не виконуються автоматично).",
+  "An off-target mod rolled: the slot is taken. Paste the item — the plan recalculates replacement options (they are never run automatically)."
+ ],
+ "Необязательно: ": [
+  "Необов'язково: ",
+  "Optional: "
+ ],
+ "заменить ": [
+  "замінити ",
+  "replace "
+ ],
+ "Выберите один способ ниже — или оставьте предмет как есть. Ничего не выполняется автоматически.": [
+  "Оберіть один спосіб нижче — або залиште предмет як є. Нічого не виконується автоматично.",
+  "Pick one method below — or keep the item as it is. Nothing runs automatically."
+ ],
+ " заполнена. Мод «": [
+  " заповнена. Мод «",
+  " is full. Mod «"
+ ],
+ "» помечен как заменяемый (низкий приоритет для этого предмета). ": [
+  "» позначено як замінний (низький пріоритет для цього предмета). ",
+  "» is marked replaceable (low priority for this item). "
+ ],
+ "На этой стороне есть ценные моды (KEEP): ": [
+  "На цій стороні є цінні моди (KEEP): ",
+  "This side has valuable mods (KEEP): "
+ ],
+ " — способ со случайным удалением может снять их.": [
+  " — спосіб із випадковим видаленням може їх зняти.",
+  " — a method with random removal can remove them."
+ ],
+ "Других ценных модов на этой стороне нет.": [
+  "Інших цінних модів на цій стороні немає.",
+  "No other valuable mods on this side."
+ ],
+ "Если замена удастся: ": [
+  "Якщо заміна вдасться: ",
+  "If the replacement succeeds: "
+ ],
+ " на месте ": [
+  " на місці ",
+  " in place of "
+ ],
+ "Новый мод всегда случайный; ни один способ не гарантирует нужный мод.": [
+  "Новий мод завжди випадковий; жоден спосіб не гарантує потрібний мод.",
+  "The new mod is always random; no method guarantees the wanted mod."
+ ],
+ "Решение за вами; результат случайный": [
+  "Рішення за вами; результат випадковий",
+  "Your decision; the result is random"
+ ],
+ "Если риск неприемлем — оставьте предмет: текущие моды сохраняются.": [
+  "Якщо ризик неприйнятний — залиште предмет: поточні моди зберігаються.",
+  "If the risk is not acceptable, keep the item: the current mods stay."
+ ],
+ "После выбранного действия вставьте предмет и пересчитайте.": [
+  "Після обраної дії вставте предмет і перерахуйте.",
+  "After the chosen action, paste the item and recalculate."
+ ],
+ "Высокий риск": [
+  "Високий ризик",
+  "High risk"
+ ],
+ "Предсказуемый результат": [
+  "Передбачуваний результат",
+  "Predictable result"
+ ],
+ "Только если предыдущий случайный шаг дал нужный результат — иначе пересчёт.": [
+  "Лише якщо попередній випадковий крок дав потрібний результат — інакше перерахунок.",
+  "Only if the previous random step gave the wanted result — otherwise recalculate."
+ ],
+ "Только добавление модов обычными Orbs, Essences и Omens стороны. При неудаче — Best Available вместо рискованных замен.": [
+  "Лише додавання модів звичайними Orbs, Essences і Omens сторони. У разі невдачі — Best Available замість ризикованих замін.",
+  "Adds mods only, with ordinary Orbs, Essences and side Omens. On failure — Best Available instead of risky replacements."
+ ],
+ "Обычные Orbs, Essences и Omens; замена слабого мода — только как ваш выбор с показанным риском. Forgemark и Abyss — варианты, не обязательные шаги.": [
+  "Звичайні Orbs, Essences і Omens; заміна слабкого мода — лише як ваш вибір із показаним ризиком. Forgemark і Abyss — варіанти, не обов'язкові кроки.",
+  "Ordinary Orbs, Essences and Omens; replacing a weak mod is only your choice with the risk shown. Forgemark and Abyss are options, not required steps."
+ ],
+ "<details class=\"fieldmore\"><summary>Все поля предмета</summary><div class=\"fieldgrid\">": [
+  "<details class=\"fieldmore\"><summary>Усі поля предмета</summary><div class=\"fieldgrid\">",
+  "<details class=\"fieldmore\"><summary>All item fields</summary><div class=\"fieldgrid\">"
+ ],
+ "<span class=\"badge rnd\">Случайно</span>": [
+  "<span class=\"badge rnd\">Випадково</span>",
+  "<span class=\"badge rnd\">Random</span>"
+ ],
+ "<span class=\"badge dec\">Выбор</span>": [
+  "<span class=\"badge dec\">Вибір</span>",
+  "<span class=\"badge dec\">Choice</span>"
+ ],
+ "<span class=\"badge opt\">Необязательно</span>": [
+  "<span class=\"badge opt\">Необов'язково</span>",
+  "<span class=\"badge opt\">Optional</span>"
+ ],
+ "<span class=\"badge cond\">Если повезёт</span>": [
+  "<span class=\"badge cond\">Якщо пощастить</span>",
+  "<span class=\"badge cond\">If it lands</span>"
+ ],
+ "Перед применением: результат случайный и не гарантирован.": [
+  "Перед застосуванням: результат випадковий і не гарантований.",
+  "Before you apply it: the result is random and not guaranteed."
+ ],
+ "<div class=\"sectionlabel\">Куда могут лечь моды</div><ul class=\"plain\">": [
+  "<div class=\"sectionlabel\">Куди можуть лягти моди</div><ul class=\"plain\">",
+  "<div class=\"sectionlabel\">Where the mods can land</div><ul class=\"plain\">"
+ ],
+ "<div class=\"sectionlabel\">Исходы и следующий безопасный шаг</div><ul class=\"branches\">": [
+  "<div class=\"sectionlabel\">Результати й наступний безпечний крок</div><ul class=\"branches\">",
+  "<div class=\"sectionlabel\">Outcomes and the next safe step</div><ul class=\"branches\">"
+ ],
+ "Нужный": [
+  "Потрібний",
+  "Desired"
+ ],
+ "Частичный": [
+  "Частковий",
+  "Partial"
+ ],
+ "Плохой": [
+  "Поганий",
+  "Bad"
+ ],
+ "Тупик": [
+  "Глухий кут",
+  "Dead end"
+ ],
+ "<div class=\"sectionlabel\">Способы замены (сравнение)</div><ol class=\"options\">": [
+  "<div class=\"sectionlabel\">Способи заміни (порівняння)</div><ol class=\"options\">",
+  "<div class=\"sectionlabel\">Replacement methods (comparison)</div><ol class=\"options\">"
+ ],
+ "<details class=\"stepmore\"><summary>Почему? / Детали</summary>": [
+  "<details class=\"stepmore\"><summary>Чому? / Деталі</summary>",
+  "<details class=\"stepmore\"><summary>Why? / Details</summary>"
+ ],
+ "могут лечь на одну сторону": [
+  "можуть лягти на одну сторону",
+  "can land on one side"
+ ],
+ "</div><table><tr><th>Вариант</th><th>Omens</th><th>Orbs</th><th>Применений</th><th>Добавит</th><th>Стороны</th></tr>": [
+  "</div><table><tr><th>Варіант</th><th>Omens</th><th>Orbs</th><th>Застосувань</th><th>Додасть</th><th>Сторони</th></tr>",
+  "</div><table><tr><th>Route</th><th>Omens</th><th>Orbs</th><th>Uses</th><th>Adds</th><th>Sides</th></tr>"
+ ],
+ "</table><p class=\"muted\">Вероятность точной комбинации неизвестна (нет весов появления). Сравнение — по контролю сторон и ресурсам. ": [
+  "</table><p class=\"muted\">Ймовірність точної комбінації невідома (немає ваг появи). Порівняння — за контролем сторін і ресурсами. ",
+  "</table><p class=\"muted\">Probability of the exact combination is unknown (no spawn weights). Compared by side control and resources. "
+ ],
+ " — все моды на стороны с целями": [
+  " — усі моди на сторони з цілями",
+  " — every mod lands on a side with a target"
+ ],
+ "Нецелевой мод занял слот, нужный для цели (": [
+  "Нецільовий мод зайняв слот, потрібний для цілі (",
+  "An off-target mod took a slot a target needs ("
+ ],
+ "Цель среди 3 вариантов → выберите её; следующий шаг плана.": [
+  "Ціль серед 3 варіантів → оберіть її; наступний крок плану.",
+  "The target is among the 3 options → pick it; next plan step."
+ ],
+ "Цели нет среди вариантов → выберите лучший доступный и пересчитайте.": [
+  "Цілі немає серед варіантів → оберіть найкращий доступний і перерахуйте.",
+  "No target among the options → pick the best available and recalculate."
+ ],
+ "Нужный мод → следующий шаг плана.": [
+  "Потрібний мод → наступний крок плану.",
+  "Wanted mod → next plan step."
+ ],
+ "Нецелевой мод → вставьте предмет: план пересчитает следующий безопасный шаг.": [
+  "Нецільовий мод → вставте предмет: план перерахує наступний безпечний крок.",
+  "Off-target mod → paste the item: the plan recalculates the next safe step."
+ ],
+ "Ресурсы и попытки": [
+  "Ресурси та спроби",
+  "Resources and attempts"
+ ],
+ "Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.": [
+  "Предмет 6/6 — Best Available. Заміна слабкого мода вище — лише за вашим рішенням.",
+  "Item is 6/6 — Best Available. Replacing the weak mod above is only your decision."
+ ],
+ "Новые базы": [
+  "Нові бази",
+  "New bases"
+ ],
+ "Удалённые базы": [
+  "Видалені бази",
+  "Removed bases"
+ ],
+ "Новые моды": [
+  "Нові моди",
+  "New mods"
+ ],
+ "Удалённые моды": [
+  "Видалені моди",
+  "Removed mods"
+ ],
+ "Изменены тиры/уровни": [
+  "Змінено тири/рівні",
+  "Changed tiers/levels"
+ ],
+ "Новая валюта/материалы": [
+  "Нова валюта/матеріали",
+  "New currency/materials"
+ ],
+ "Удалённая валюта/материалы": [
+  "Видалена валюта/матеріали",
+  "Removed currency/materials"
+ ],
+ "Пулов модов: ": [
+  "Пулів модів: ",
+  "Modifier pools: "
+ ],
+ "Изменений в базах, модах и валюте нет (изменились только служебные данные).": [
+  "Змін у базах, модах і валюті немає (змінилися лише службові дані).",
+  "No changes to bases, mods or currency (only technical data changed)."
+ ],
+ "нет обязательного файла ": [
+  "немає обов'язкового файлу ",
+  "missing required file "
+ ],
+ "необязательный файл отсутствует: ": [
+  "необов'язковий файл відсутній: ",
+  "optional file missing: "
+ ],
+ "контрольная сумма не совпала: ": [
+  "контрольна сума не збіглася: ",
+  "checksum mismatch: "
+ ],
+ ": некорректный JSON": [
+  ": некоректний JSON",
+  ": invalid JSON"
+ ],
+ "Исходы Essences: ": [
+  "Результати Essences: ",
+  "Essence outcomes: "
+ ],
+ " исходов без мода в новой базе — помечены, их нужно перепроверить по PoE2DB": [
+  " результатів без мода в новій базі — позначено, їх треба перевірити за PoE2DB",
+  " outcomes have no mod in the new data — marked; re-check them on PoE2DB"
+ ],
+ "Лига": [
+  "Ліга",
+  "League"
+ ],
+ " (текущая)": [
+  " (поточна)",
+  " (current)"
+ ],
+ "Обновить": [
+  "Оновити",
+  "Refresh"
+ ],
+ "Поиск": [
+  "Пошук",
+  "Search"
+ ],
+ "Курсы загружаются через локальный сервис desktop-версии (PoE2-Crafting-Lab .exe). Здесь цен нет — показывается «Price unavailable», а не 0.": [
+  "Курси завантажуються через локальний сервіс desktop-версії (PoE2-Crafting-Lab .exe). Тут цін немає — показується «Price unavailable», а не 0.",
+  "Rates are loaded through the local service of the desktop version (PoE2-Crafting-Lab .exe). There are no prices here — “Price unavailable” is shown, not 0."
+ ],
+ "Загрузка…": [
+  "Завантаження…",
+  "Loading…"
+ ],
+ "Цен этой категории ещё нет. Нажмите «Обновить».": [
+  "Цін цієї категорії ще немає. Натисніть «Оновити».",
+  "No prices for this category yet. Press “Refresh”."
+ ],
+ "Название": [
+  "Назва",
+  "Name"
+ ],
+ "Объём, c": [
+  "Обсяг, c",
+  "Volume, c"
+ ],
+ "Тренд (источник)": [
+  "Тренд (джерело)",
+  "Trend (source)"
+ ],
+ "Источник: ": [
+  "Джерело: ",
+  "Source: "
+ ],
+ "лига ": [
+  "ліга ",
+  "league "
+ ],
+ " · из сохранённой копии": [
+  " · зі збереженої копії",
+  " · from the saved copy"
+ ],
+ "Тренд — данные источника за последние дни для пары с наибольшим объёмом (указана после /). Цены — ориентир рынка, не гарантированная сумма.": [
+  "Тренд — дані джерела за останні дні для пари з найбільшим обсягом (вказана після /). Ціни — орієнтир ринку, не гарантована сума.",
+  "Trend — the source's data for recent days for the pair with the highest volume (shown after /). Prices are a market guide, not a guaranteed amount."
+ ],
+ "poe.ninja обновляет данные PoE 2 примерно раз в час; приложение спрашивает не чаще раза в 15 минут, локальный сервис кэширует ответы и использует ETag.": [
+  "poe.ninja оновлює дані PoE 2 приблизно раз на годину; застосунок запитує не частіше ніж раз на 15 хвилин, локальний сервіс кешує відповіді й використовує ETag.",
+  "poe.ninja refreshes PoE 2 data about once an hour; the app asks at most every 15 minutes, and the local service caches responses and uses ETag."
+ ],
+ "сервис отклонил снимок: ": [
+  "сервіс відхилив знімок: ",
+  "the service rejected the snapshot: "
+ ],
+ "База переключена — страница перезагружается": [
+  "Базу перемкнено — сторінка перезавантажується",
+  "Database switched — reloading the page"
+ ],
+ "обновлённая": [
+  "оновлена",
+  "updated"
+ ],
+ "встроенная": [
+  "вбудована",
+  "built-in"
+ ],
+ "Активная база: ": [
+  "Активна база: ",
+  "Active database: "
+ ],
+ "предыдущая для отката: ": [
+  "попередня для відкату: ",
+  "previous for rollback: "
+ ],
+ "Автообновление базы работает в desktop-версии (через локальный сервис). Здесь используется последняя проверенная встроенная база; крафт без интернета работает.": [
+  "Автооновлення бази працює в desktop-версії (через локальний сервіс). Тут використовується остання перевірена вбудована база; крафт без інтернету працює.",
+  "Automatic database updates work in the desktop version (through the local service). Here the last verified built-in database is used; crafting works offline."
+ ],
+ "Проверить обновление": [
+  "Перевірити оновлення",
+  "Check for update"
+ ],
+ "Скачать и проверить": [
+  "Завантажити й перевірити",
+  "Download and verify"
+ ],
+ "Активировать проверенную базу": [
+  "Активувати перевірену базу",
+  "Activate the verified database"
+ ],
+ "Откатить": [
+  "Відкотити",
+  "Roll back"
+ ],
+ "Вернуть встроенную": [
+  "Повернути вбудовану",
+  "Use built-in"
+ ],
+ "Проверка источника…": [
+  "Перевірка джерела…",
+  "Checking the source…"
+ ],
+ "Есть новая версия данных RePoE — изменены: ": [
+  "Є нова версія даних RePoE — змінено: ",
+  "New RePoE data available — changed: "
+ ],
+ "База актуальна: файлы RePoE совпадают с активной базой.": [
+  "База актуальна: файли RePoE збігаються з активною базою.",
+  "Database is up to date: the RePoE files match the active database."
+ ],
+ "источник недоступен, показана сохранённая копия": [
+  "джерело недоступне, показано збережену копію",
+  "source unavailable, showing the saved copy"
+ ],
+ "Загрузка в staging: ": [
+  "Завантаження в staging: ",
+  "Downloading to staging: "
+ ],
+ "Компиляция и проверка…": [
+  "Компіляція й перевірка…",
+  "Compiling and verifying…"
+ ],
+ "Баз с пулом: ": [
+  "Баз із пулом: ",
+  "Bases with a pool: "
+ ],
+ "модов: ": [
+  "модів: ",
+  "mods: "
+ ],
+ "пулов: ": [
+  "пулів: ",
+  "pools: "
+ ],
+ "Изменения": [
+  "Зміни",
+  "Changes"
+ ],
+ "Обновление не принято — рабочая база не изменена. ": [
+  "Оновлення не прийнято — робочу базу не змінено. ",
+  "Update not accepted — the working database is unchanged. "
+ ],
+ "Новая база проверена и лежит в staging. Активация перезагрузит страницу; история предметов будет переоценена по новой базе. Предыдущая база остаётся для отката.": [
+  "Нову базу перевірено, вона лежить у staging. Активація перезавантажить сторінку; історію предметів буде переоцінено за новою базою. Попередня база залишається для відкату.",
+  "The new database is verified and staged. Activation reloads the page; item history is re-evaluated with the new data. The previous database stays for rollback."
+ ],
+ "Источник данных: RePoE (публичный экспорт). Ручная сверка механик и названий: ": [
+  "Джерело даних: RePoE (публічний експорт). Ручна звірка механік і назв: ",
+  "Data source: RePoE (public export). Manual check of mechanics and names: "
+ ],
+ "Эти сайты не опрашиваются автоматически: у них нет документированного API для этого.": [
+  "Ці сайти не опитуються автоматично: у них немає документованого API для цього.",
+  "These sites are not queried automatically: they have no documented API for it."
+ ],
+ "Обновление игровой базы": [
+  "Оновлення ігрової бази",
+  "Game database update"
+ ],
+ "Доступна проверенная новая игровая база — активируйте в разделе «О приложении»": [
+  "Доступна перевірена нова ігрова база — активуйте в розділі «Про програму»",
+  "A verified new game database is available — activate it under “About”"
+ ],
+ "попытка: ": [
+  "спроба: ",
+  "attempt: "
+ ],
+ "цена неизвестна: ": [
+  "ціна невідома: ",
+  "price unknown: "
+ ],
+ "<div class=\"sectionlabel\">Стоимость шага (Chaos)</div><table class=\"costtable\">": [
+  "<div class=\"sectionlabel\">Вартість кроку (Chaos)</div><table class=\"costtable\">",
+  "<div class=\"sectionlabel\">Step cost (Chaos)</div><table class=\"costtable\">"
+ ],
+ "ваша цена": [
+  "ваша ціна",
+  "your price"
+ ],
+ "Это цена одной попытки. Expected cost unavailable — probability data missing (веса появления модов не опубликованы).": [
+  "Це ціна однієї спроби. Expected cost unavailable — probability data missing (ваги появи модів не опубліковано).",
+  "This is the cost of one attempt. Expected cost unavailable — probability data missing (mod spawn weights are not published)."
+ ],
+ "Стоимость плана: ": [
+  "Вартість плану: ",
+  "Plan cost: "
+ ],
+ "без цены: ": [
+  "без ціни: ",
+  "no price: "
+ ],
+ "сверх бюджета на ": [
+  "понад бюджет на ",
+  "over budget by "
+ ],
+ "бюджет: нельзя подтвердить": [
+  "бюджет: неможливо підтвердити",
+  "budget: cannot confirm"
+ ],
+ "в бюджете, остаток ": [
+  "у бюджеті, залишок ",
+  "within budget, left "
+ ],
+ "есть у вас: ": [
+  "є у вас: ",
+  "you have: "
+ ],
+ "Маршруты в пределах бюджета (цели не меняются автоматически)": [
+  "Маршрути в межах бюджету (цілі не змінюються автоматично)",
+  "Routes within budget (targets are not changed automatically)"
+ ],
+ "потеряете: ": [
+  "втратите: ",
+  "you lose: "
+ ],
+ "те же цели": [
+  "ті самі цілі",
+  "same targets"
+ ],
+ "не до 6/6": [
+  "не до 6/6",
+  "not to 6/6"
+ ],
+ "Нет маршрута, который укладывается в бюджет с известными ценами.": [
+  "Немає маршруту, що вкладається в бюджет із відомими цінами.",
+  "No route fits the budget with known prices."
+ ],
+ "Бюджет и запасы": [
+  "Бюджет і запаси",
+  "Budget and inventory"
+ ],
+ "Общий лимит (Chaos)": [
+  "Загальний ліміт (Chaos)",
+  "Total limit (Chaos)"
+ ],
+ "Лимит на предмет / маршрут (Chaos)": [
+  "Ліміт на предмет / маршрут (Chaos)",
+  "Limit per item / route (Chaos)"
+ ],
+ "Нужно": [
+  "Потрібно",
+  "Needed"
+ ],
+ "Есть": [
+  "Є",
+  "Have"
+ ],
+ "Цена, c": [
+  "Ціна, c",
+  "Price, c"
+ ],
+ "Стоимость, c": [
+  "Вартість, c",
+  "Value, c"
+ ],
+ "Докупить, c": [
+  "Докупити, c",
+  "To buy, c"
+ ],
+ "Рыночная стоимость расходуемого: ": [
+  "Ринкова вартість витрачених ресурсів: ",
+  "Market value of what is spent: "
+ ],
+ " · докупить с учётом запасов: ": [
+  " · докупити з урахуванням запасів: ",
+  " · additional purchase with your inventory: "
+ ],
+ "Основные затраты: ": [
+  "Основні витрати: ",
+  "Main costs: "
+ ],
+ "Сумма — по ценам выбранной лиги для успешных исходов. Ваши запасы не бесплатны: они считаются по рыночной цене. ": [
+  "Сума — за цінами обраної ліги для вдалих результатів. Ваші запаси не безкоштовні: вони рахуються за ринковою ціною. ",
+  "The total uses the selected league's prices for successful outcomes. Your own stock is not free: it is counted at market price. "
+ ],
+ "Случайных шагов: ": [
+  "Випадкових кроків: ",
+  "Random steps: "
+ ],
+ " — Expected cost unavailable — probability data missing; это не гарантированная сумма.": [
+  " — Expected cost unavailable — probability data missing; це не гарантована сума.",
+  " — Expected cost unavailable — probability data missing; this is not a guaranteed amount."
+ ],
+ "Рыночных цен нет — используются только ваши цены.": [
+  "Ринкових цін немає — використовуються лише ваші ціни.",
+  "No market prices — only your own prices are used."
+ ],
+ "% за 24 ч": [
+  "% за 24 год",
+  "% in 24 h"
+ ],
+ "загрузка цен…": [
+  "завантаження цін…",
+  "loading prices…"
+ ],
+ "источник недоступен": [
+  "джерело недоступне",
+  "source unavailable"
+ ],
+ "цены — в desktop-версии": [
+  "ціни — у desktop-версії",
+  "prices in the desktop version"
+ ],
+ "Файлы RePoE те же, но активная база собрана старой версией импорта — рекомендуется пересобрать.": [
+  "Файли RePoE ті самі, але активну базу зібрано старішою версією імпорту — рекомендується перебудувати.",
+  "Same RePoE files, but the active database was built by an older importer — rebuilding is recommended."
+ ],
+ ": минимальный уровень мода ": [
+  ": мінімальний рівень мода ",
+  ": minimum modifier level "
+ ],
+ "; целевых модов в пуле ": [
+  "; цільових модів у пулі ",
+  "; target mods in the pool "
+ ],
+ " (у обычной версии ": [
+  " (у звичайної версії ",
+  " (normal version "
+ ],
+ ") — низкие тиры исключены, ни одна цель не теряется.": [
+  ") — низькі тири виключено, жодна ціль не втрачається.",
+  ") — low tiers excluded, no target is lost."
+ ],
+ ": целей для этого слота нет — более высокий минимальный уровень даёт более сильный мод-заполнитель.": [
+  ": цілей для цього слота немає — вищий мінімальний рівень дає сильніший мод-заповнювач.",
+  ": no target for this slot — a higher minimum level gives a stronger filler mod."
+ ],
+ "Обычная версия: Item Level ": [
+  "Звичайна версія: Item Level ",
+  "Normal version: Item Level "
+ ],
+ " ниже минимального уровня мода у ": [
+  " нижчий за мінімальний рівень мода в ",
+  " is below the minimum modifier level of "
+ ],
+ "Обычная версия: ": [
+  "Звичайна версія: ",
+  "Normal version: "
+ ],
+ " убрал бы из пула нужные моды: ": [
+  " прибрав би з пулу потрібні моди: ",
+  " would remove needed mods from the pool: "
+ ],
+ "Обычная версия: у ": [
+  "Звичайна версія: у ",
+  "Normal version: "
+ ],
+ " доля целевых модов в пуле ниже (": [
+  " частка цільових модів у пулі нижча (",
+  " has a lower share of target mods in the pool ("
+ ],
+ " против ": [
+  " проти ",
+  " vs "
+ ],
+ "Обычная версия: пул модов базы не загружен — эффект Greater / Perfect проверить нельзя.": [
+  "Звичайна версія: пул модів бази не завантажено — ефект Greater / Perfect перевірити неможливо.",
+  "Normal version: the base's mod pool is not loaded — Greater / Perfect cannot be checked."
+ ],
+ "Обычная версия: Greater / Perfect для этого действия не дают преимущества.": [
+  "Звичайна версія: Greater / Perfect для цієї дії не дають переваги.",
+  "Normal version: Greater / Perfect give no advantage for this action."
+ ],
+ "Abyss используется: Reveal даёт выбор 1 из 3 среди модов, где есть цели; слот свободен — имеющиеся моды не рискуют.": [
+  "Abyss використано: Reveal дає вибір 1 з 3 серед модів, де є цілі; слот вільний — наявні моди не ризикують.",
+  "Abyss used: Reveal gives a choice of 1 of 3 among mods that include targets; the slot is free — existing mods are not at risk."
+ ],
+ "Abyss отклонён: маршрут рискует KEEP-модами.": [
+  "Abyss відхилено: маршрут ризикує KEEP-модами.",
+  "Abyss rejected: the route risks KEEP mods."
+ ],
+ "Abyss отклонён: маршрут может заблокировать нужную сторону.": [
+  "Abyss відхилено: маршрут може заблокувати потрібну сторону.",
+  "Abyss rejected: the route can block a needed side."
+ ],
+ "Abyss отклонён: маршрут даёт меньше целевых модов.": [
+  "Abyss відхилено: маршрут дає менше цільових модів.",
+  "Abyss rejected: the route gives fewer target mods."
+ ],
+ "Abyss отклонён: в пуле одного из шагов нет целевых модов.": [
+  "Abyss відхилено: у пулі одного з кроків немає цільових модів.",
+  "Abyss rejected: one step's pool has no target mods."
+ ],
+ "Abyss отклонён: дороже обычного маршрута без выигрыша в качестве.": [
+  "Abyss відхилено: дорожче за звичайний маршрут без виграшу в якості.",
+  "Abyss rejected: more expensive than the ordinary route with no gain in quality."
+ ],
+ "Abyss отклонён: преимущества над обычным маршрутом нет.": [
+  "Abyss відхилено: переваги над звичайним маршрутом немає.",
+  "Abyss rejected: no advantage over the ordinary route."
+ ],
+ "Abyss недоступен: Abyssal Bones не подходят к этому классу предметов.": [
+  "Abyss недоступний: Abyssal Bones не підходять до цього класу предметів.",
+  "Abyss unavailable: Abyssal Bones do not fit this item class."
+ ],
+ "Abyss недоступен: Item Level выше допустимого для подходящих Bones.": [
+  "Abyss недоступний: Item Level вищий за допустимий для відповідних Bones.",
+  "Abyss unavailable: Item Level is above the limit of the fitting Bones."
+ ],
+ "Abyss недоступен: предмет Corrupted.": [
+  "Abyss недоступний: предмет Corrupted.",
+  "Abyss unavailable: the item is Corrupted."
+ ],
+ "Abyss недоступен: на предмете уже есть Desecrated-мод (Omen of Light + Annulment может его снять).": [
+  "Abyss недоступний: на предметі вже є Desecrated-мод (Omen of Light + Annulment може його зняти).",
+  "Abyss unavailable: the item already has a Desecrated mod (Omen of Light + Annulment can remove it)."
+ ],
+ "Abyss не на свободный слот: слоты заполнены — Bone удалил бы случайный мод (см. способы замены).": [
+  "Abyss не на вільний слот: слоти заповнені — Bone видалив би випадковий мод (див. способи заміни).",
+  "Abyss not on a free slot: slots are full — a Bone would remove a random mod (see replacement methods)."
+ ],
+ "Abyss отклонён: в Desecrated-пуле нет нужных модов для свободных слотов.": [
+  "Abyss відхилено: у Desecrated-пулі немає потрібних модів для вільних слотів.",
+  "Abyss rejected: the Desecrated pool has no needed mods for the free slots."
+ ],
+ "Abyss станет доступен после Regal: Desecration работает только на Rare.": [
+  "Abyss стане доступним після Regal: Desecration працює лише на Rare.",
+  "Abyss becomes available after Regal: Desecration works on Rare items only."
+ ],
+ "Abyss в этом маршруте не применим.": [
+  "Abyss у цьому маршруті не застосовний.",
+  "Abyss does not apply on this route."
+ ],
+ "Обычные Orbs / Essences / Omens": [
+  "Звичайні Orbs / Essences / Omens",
+  "Ordinary Orbs / Essences / Omens"
+ ],
+ "С Abyss на сторону с последним свободным слотом": [
+  "З Abyss на сторону з останнім вільним слотом",
+  "With Abyss on the side with its last free slot"
+ ],
+ "С Abyss на последний слот": [
+  "З Abyss на останній слот",
+  "With Abyss on the last slot"
+ ],
+ "не 6/6": [
+  "не 6/6",
+  "not 6/6"
+ ],
+ "целей: ": [
+  "цілей: ",
+  "targets: "
+ ],
+ "случайных шагов: ": [
+  "випадкових кроків: ",
+  "random steps: "
+ ],
+ "выбор 1 из 3: ": [
+  "вибір 1 з 3: ",
+  "choice of 1 of 3: "
+ ],
+ "риск блокировки стороны": [
+  "ризик блокування сторони",
+  "side blocking risk"
+ ],
+ "KEEP под риском: ": [
+  "KEEP під ризиком: ",
+  "KEEP at risk: "
+ ],
+ "ресурсов: ": [
+  "ресурсів: ",
+  "resources: "
+ ],
+ "свободно ": [
+  "вільно ",
+  "free "
+ ],
+ ", кандидатов ": [
+  ", кандидатів ",
+  ", candidates "
+ ],
+ ", целевых ": [
+  ", цільових ",
+  ", targets "
+ ],
+ " · Bone удалит случайный мод (KEEP под риском: ": [
+  " · Bone видалить випадковий мод (KEEP під ризиком: ",
+  " · a Bone removes a random mod (KEEP at risk: "
+ ],
+ " В Desecrated-пуле этой стороны есть целевые моды: ": [
+  " У Desecrated-пулі цієї сторони є цільові моди: ",
+  " The Desecrated pool of this side has target mods: "
+ ],
+ ". Маршрут выбран сравнением полных последовательностей.": [
+  ". Маршрут обрано порівнянням повних послідовностей.",
+  ". The route was chosen by comparing complete sequences."
+ ],
+ "Минимальный уровень модификатора Greater / Perfect валюты": [
+  "Мінімальний рівень модифікатора Greater / Perfect валюти",
+  "Minimum modifier level of Greater / Perfect currency"
+ ],
+ "Тот же эффект, что у обычной версии; минимальный уровень модификатора 70.": [
+  "Той самий ефект, що в звичайної версії; мінімальний рівень модифікатора 70.",
+  "Same effect as the normal version; minimum modifier level 70."
+ ],
+ "Тот же эффект, что у обычной версии; минимальный уровень модификатора 44.": [
+  "Той самий ефект, що в звичайної версії; мінімальний рівень модифікатора 44.",
+  "Same effect as the normal version; minimum modifier level 44."
+ ],
+ "Тот же эффект, что у обычной версии; минимальный уровень модификатора 35.": [
+  "Той самий ефект, що в звичайної версії; мінімальний рівень модифікатора 35.",
+  "Same effect as the normal version; minimum modifier level 35."
+ ],
+ "Тот же эффект, что у обычной версии; минимальный уровень модификатора 50.": [
+  "Той самий ефект, що в звичайної версії; мінімальний рівень модифікатора 50.",
+  "Same effect as the normal version; minimum modifier level 50."
+ ],
+ "Вариант": [
+  "Варіант",
+  "Option"
+ ],
+ "Мин. уровень мода": [
+  "Мін. рівень мода",
+  "Min. mod level"
+ ],
+ "Целевых в пуле": [
+  "Цільових у пулі",
+  "Targets in pool"
+ ],
+ "Итог": [
+  "Підсумок",
+  "Result"
+ ],
+ "выбрано": [
+  "обрано",
+  "chosen"
+ ],
+ "можно": [
+  "можна",
+  "possible"
+ ],
+ "Item Level ниже": [
+  "Item Level нижчий",
+  "Item Level too low"
+ ],
+ "теряет цели": [
+  "втрачає цілі",
+  "loses targets"
+ ],
+ "хуже доля целей": [
+  "гірша частка цілей",
+  "lower target share"
+ ],
+ "пул пуст": [
+  "пул порожній",
+  "empty pool"
+ ],
+ "нет пула": [
+  "немає пулу",
+  "no pool"
+ ],
+ "Greater / Perfect не гарантируют тир или конкретный мод: они только отсекают моды ниже минимального уровня.": [
+  "Greater / Perfect не гарантують тир чи конкретний мод: вони лише відсікають моди нижче мінімального рівня.",
+  "Greater / Perfect do not guarantee a tier or a specific mod: they only cut off mods below the minimum level."
+ ],
+ "Сравнение маршрутов": [
+  "Порівняння маршрутів",
+  "Route comparison"
+ ],
+ "запасной: ": [
+  "запасний: ",
+  "fallback: "
+ ],
+ " — выбран": [
+  " — обрано",
+  " — chosen"
+ ],
+ "Сравниваются полные последовательности: риск для KEEP-модов → блокировка стороны → 6/6 и число целей → шаги без целей в пуле → выбор 1 из 3 → стоимость. Если основной маршрут не удался — вставьте предмет: план пересчитается по факту.": [
+  "Порівнюються повні послідовності: ризик для KEEP-модів → блокування сторони → 6/6 і кількість цілей → кроки без цілей у пулі → вибір 1 з 3 → вартість. Якщо основний маршрут не вдався — вставте предмет: план перерахується за фактом.",
+  "Complete sequences are compared: risk to KEEP mods → side blocking → 6/6 and number of targets → steps with no target in the pool → choice of 1 of 3 → cost. If the main route fails, paste the item: the plan is recalculated from the actual result."
+ ],
+ "Сравнивает полные маршруты: Orbs (Normal / Greater / Perfect), Essences, Omens и Abyss. Abyss — только если выигрывает сравнение; замена слабого мода и Forgemark — только ваш выбор с показанным риском.": [
+  "Порівнює повні маршрути: Orbs (Normal / Greater / Perfect), Essences, Omens і Abyss. Abyss — лише якщо виграє порівняння; заміна слабкого мода й Forgemark — лише ваш вибір із показаним ризиком.",
+  "Compares complete routes: Orbs (Normal / Greater / Perfect), Essences, Omens and Abyss. Abyss only when it wins the comparison; replacing a weak mod and Forgemark only as your choice with the risk shown."
+ ],
+ "удаляет один из модов с наименьшим уровнем (": [
+  "видаляє один із модів із найменшим рівнем (",
+  "removes one of the mods with the lowest level ("
+ ],
+ " шт., уровень ": [
+  " шт., рівень ",
+  " mods, level "
+ ],
+ "Обычная версия: Greater / Perfect стоит брать для уже хорошего предмета (большинство ценных модов T1–T3); здесь это не так.": [
+  "Звичайна версія: Greater / Perfect варто брати для вже доброго предмета (більшість цінних модів T1–T3); тут це не так.",
+  "Normal version: Greater / Perfect are worth it on an already good item (most valuable mods T1–T3); this item is not there yet."
+ ],
+ "Обычная версия: по текущим ценам Greater / Perfect дороже на одну цель в пуле.": [
+  "Звичайна версія: за поточними цінами Greater / Perfect дорожчі на одну ціль у пулі.",
+  "Normal version: at current prices Greater / Perfect cost more per target in the pool."
+ ],
+ "убрать «": [
+  "прибрати «",
+  "remove «"
+ ],
+ "» → случайный мод": [
+  "» → випадковий мод",
+  "» → random mod"
+ ],
+ " (цель ": [
+  " (ціль ",
+  " (target "
+ ],
+ " не гарантирована)": [
+  " не гарантована)",
+  " not guaranteed)"
+ ],
+ "Omen of Whittling: следующий Chaos Orb удаляет мод с наименьшим требованием Item Level (уровень мода ": [
+  "Omen of Whittling: наступний Chaos Orb видаляє мод із найменшою вимогою Item Level (рівень мода ",
+  "Omen of Whittling: the next Chaos Orb removes the mod with the lowest Item Level requirement (modifier level "
+ ],
+ ") — это не обязательно самый низкий тир. ": [
+  ") — це не обов'язково найнижчий тир. ",
+  ") — not necessarily the lowest tier. "
+ ],
+ "Таких модов несколько, удалится один из них: ": [
+  "Таких модів кілька, видалиться один із них: ",
+  "There are several such mods; one of them is removed: "
+ ],
+ "Такой мод один: «": [
+  "Такий мод один: «",
+  "There is one such mod: «"
+ ],
+ "Затем Chaos добавляет случайный мод из допустимого пула.": [
+  "Потім Chaos додає випадковий мод із допустимого пулу.",
+  "Then Chaos adds a random mod from the allowed pool."
+ ],
+ "Удаляется «": [
+  "Видаляється «",
+  "Removed: «"
+ ],
+ "»; добавляется случайный мод": [
+  "»; додається випадковий мод",
+  "»; a random mod is added"
+ ],
+ " не гарантирован": [
+  " не гарантовано",
+  " not guaranteed"
+ ],
+ "Quality: усиливает моды с тегом ": [
+  "Quality: посилює моди з тегом ",
+  "Quality: enhances mods tagged "
+ ],
+ " (заменяет текущий тип quality)": [
+  " (замінює поточний тип quality)",
+  " (replaces the current quality type)"
+ ],
+ "Rarity of Items found — целевой Suffix (Boots, Gloves, Helmets, Rings, Amulets).": [
+  "Rarity of Items found — цільовий Suffix (Boots, Gloves, Helmets, Rings, Amulets).",
+  "Rarity of Items found is a target Suffix (Boots, Gloves, Helmets, Rings, Amulets)."
+ ],
+ "Проверка": [
+  "Перевірка",
+  "Check"
+ ],
+ "Ещё не запускались.": [
+  "Ще не запускалися.",
+  "Not run yet."
+ ],
+ "Классы / базы / пулы": [
+  "Класи / бази / пули",
+  "Classes / bases / pools"
+ ],
+ "Семейства модов / тиры": [
+  "Сімейства модів / тири",
+  "Mod families / tiers"
+ ],
+ "Без тега / категории / группы / уровня": [
+  "Без тегу / категорії / групи / рівня",
+  "No tag / category / group / level"
+ ],
+ " шт., исходов ": [
+  " шт., результатів ",
+  " items, outcomes "
+ ],
+ ", не сопоставлено ": [
+  ", не зіставлено ",
+  ", unmatched "
+ ],
+ "Действий в реестре": [
+  "Дій у реєстрі",
+  "Actions in the registry"
+ ],
+ "Без обработчика": [
+  "Без обробника",
+  "Without a handler"
+ ],
+ "Omens без правил совместимости": [
+  "Omens без правил сумісності",
+  "Omens without compatibility rules"
+ ],
+ "Без иконки": [
+  "Без іконки",
+  "Without an icon"
+ ],
+ "Цены": [
+  "Ціни",
+  "Prices"
+ ],
+ " позиций": [
+  " позицій",
+  " items"
+ ],
+ "Запустить регрессионные проверки": [
+  "Запустити регресійні перевірки",
+  "Run regression checks"
+ ],
+ " шагов, рассмотрено ": [
+  " кроків, розглянуто ",
+  " steps, considered "
+ ],
+ " действий": [
+  " дій",
+  " actions"
+ ],
+ "Вставьте предмет — здесь появится трассировка решения.": [
+  "Вставте предмет — тут з'явиться трасування рішення.",
+  "Paste an item — the decision trace appears here."
+ ],
+ "только Rare": [
+  "лише Rare",
+  "Rare only"
+ ],
+ "уже есть crafted-мод": [
+  "вже є crafted-мод",
+  "crafted mod already present"
+ ],
+ "мод уже есть / запланирован": [
+  "мод уже є / заплановано",
+  "mod already present / planned"
+ ],
+ "сторона заполнена": [
+  "сторона заповнена",
+  "side is full"
+ ],
+ "мало пользы для цели": [
+  "мало користі для цілі",
+  "little use for the goal"
+ ],
+ "цель уже закрыта": [
+  "ціль уже закрита",
+  "target already covered"
+ ],
+ "Сравнение Essences": [
+  "Порівняння Essences",
+  "Essence comparison"
+ ],
+ "Гарантированный мод": [
+  "Гарантований мод",
+  "Guaranteed mod"
+ ],
+ "Польза": [
+  "Користь",
+  "Value"
+ ],
+ "не крафтить": [
+  "не крафтити",
+  "do not craft"
+ ],
+ "дешевле купить готовый аналог": [
+  "дешевше купити готовий аналог",
+  "cheaper to buy a ready item"
+ ],
+ "прибыль только если случайные шаги удадутся с первой попытки": [
+  "прибуток лише якщо випадкові кроки вдадуться з першої спроби",
+  "profit only if random steps succeed on the first try"
+ ],
+ "нет цен ресурсов": [
+  "немає цін ресурсів",
+  "no resource prices"
+ ],
+ "аналоги: ": [
+  "аналоги: ",
+  "analogues: "
+ ],
+ "медиана ": [
+  "медіана ",
+  "median "
+ ],
+ "уверенность: ": [
+  "впевненість: ",
+  "confidence: "
+ ],
+ "итог (минимум): ": [
+  "підсумок (мінімум): ",
+  "net (minimum): "
+ ],
+ "нет цен готовых аналогов — откройте «Рыночная оценка»": [
+  "немає цін готових аналогів — відкрийте «Ринкова оцінка»",
+  "no prices of ready analogues — open “Market value”"
+ ],
+ "Рыночная оценка результата": [
+  "Ринкова оцінка результату",
+  "Market value of the result"
+ ],
+ "Цена базы (Chaos)": [
+  "Ціна бази (Chaos)",
+  "Base price (Chaos)"
+ ],
+ "Цены аналогов (Chaos, через запятую)": [
+  "Ціни аналогів (Chaos, через кому)",
+  "Analogue prices (Chaos, comma-separated)"
+ ],
+ "Дата": [
+  "Дата",
+  "Date"
+ ],
+ "poe.ninja не оценивает Rare-предметы. Найдите похожие предметы на официальном Trade (та же база, ключевые моды и тиры, состояние) и введите их цены. Это цены выставления, а не продажи. Минимальная стоимость = база + ресурсы при удачных исходах; ожидаемая стоимость неизвестна без вероятностей.": [
+  "poe.ninja не оцінює Rare-предмети. Знайдіть схожі предмети на офіційному Trade (та сама база, ключові моди й тири, стан) і введіть їхні ціни. Це ціни виставлення, а не продажу. Мінімальна вартість = база + ресурси за вдалих результатів; очікувана вартість невідома без імовірностей.",
+  "poe.ninja does not price Rare items. Find similar items on the official Trade site (same base, key mods and tiers, state) and enter their prices. These are asking prices, not sales. Minimum cost = base + resources for successful outcomes; the expected cost is unknown without probabilities."
+ ],
+ "Для финального усиления: ": [
+  "Для фінального посилення: ",
+  "For the final enhancement: "
+ ],
+ " (моды с тегом ": [
+  " (моди з тегом ",
+  " (mods tagged "
+ ],
+ "Ни один Catalyst не усиливает ценные моды этого предмета.": [
+  "Жоден Catalyst не посилює цінні моди цього предмета.",
+  "No Catalyst enhances this item's valuable mods."
+ ],
+ "Сейчас: Quality (": [
+  "Зараз: Quality (",
+  "Now: Quality ("
+ ],
+ "%. Новый Catalyst заменит этот тип quality, а не добавится к нему.": [
+  "%. Новий Catalyst замінить цей тип quality, а не додасться до нього.",
+  "%. A new Catalyst replaces this quality type; it does not add to it."
+ ],
+ "Тег": [
+  "Тег",
+  "Tag"
+ ],
+ "Моды / ценные": [
+  "Моди / цінні",
+  "Mods / valuable"
+ ],
+ "Маршрут Catalyst + Omen of Catalysing Exaltation + Exalted: Omen расходует всё Catalyst quality и повышает шанс мода этого типа. Коэффициент неизвестен (не публиковался) — точный шанс не показывается. С Greater Exaltation влияние на оба мода тоже не подтверждено. После расхода quality для финального усиления Catalyst нужно нанести снова.": [
+  "Маршрут Catalyst + Omen of Catalysing Exaltation + Exalted: Omen витрачає все Catalyst quality і підвищує шанс мода цього типу. Коефіцієнт невідомий (не публікувався) — точний шанс не показується. З Greater Exaltation вплив на обидва моди теж не підтверджено. Після витрати quality для фінального посилення Catalyst треба нанести знову.",
+  "Route Catalyst + Omen of Catalysing Exaltation + Exalted: the Omen consumes all Catalyst quality and raises the chance of a mod of that type. The coefficient is unknown (not published), so no exact chance is shown. With Greater Exaltation, the effect on both mods is not confirmed either. After the quality is consumed, apply the Catalyst again for the final enhancement."
+ ],
+ "У ": [
+  "У ",
+  "For "
+ ],
+ " модов теги неизвестны (нет семьи в данных).": [
+  " модів теги невідомі (немає сімейства в даних).",
+  " mods the tags are unknown (no family in the data)."
+ ],
+ "В буфере нет предмета PoE2 — нажмите Ctrl+C над предметом в игре.": [
+  "У буфері немає предмета PoE2 — натисніть Ctrl+C над предметом у грі.",
+  "No PoE2 item in the clipboard — press Ctrl+C over the item in the game."
+ ],
+ "Браузер не дал прочитать буфер — вставьте предмет в поле (Ctrl+V).": [
+  "Браузер не дозволив прочитати буфер — вставте предмет у поле (Ctrl+V).",
+  "The browser did not allow reading the clipboard — paste the item into the box (Ctrl+V)."
+ ],
+ "Эта комбинация занята системой или игрой (копирование предмета, вставка, закрытие окна).": [
+  "Цю комбінацію використовує система або гра (копіювання предмета, вставлення, закриття вікна).",
+  "This combination is used by Windows or the game (item copy, paste, closing a window)."
+ ],
+ "Нужен модификатор: Ctrl, Alt или Win (F1–F24 можно без него).": [
+  "Потрібен модифікатор: Ctrl, Alt або Win (F1–F24 можна без нього).",
+  "Add a modifier: Ctrl, Alt or Win (F1–F24 may be used alone)."
+ ],
+ "Нажмите клавишу вместе с модификатором.": [
+  "Натисніть клавішу разом із модифікатором.",
+  "Press a key together with a modifier."
+ ],
+ "Комбинация уже занята другой программой — выберите другую.": [
+  "Комбінацію вже зайняла інша програма — оберіть іншу.",
+  "Another program already uses this combination — choose another."
+ ],
+ "Эту клавишу назначить нельзя.": [
+  "Цю клавішу призначити не можна.",
+  "This key cannot be assigned."
+ ],
+ "работает во всех окнах, даже когда приложение свёрнуто": [
+  "працює в усіх вікнах, навіть коли застосунок згорнуто",
+  "works in every window, even with the app minimised"
+ ],
+ "занята другой программой": [
+  "зайнята іншою програмою",
+  "used by another program"
+ ],
+ "Windows не зарегистрировал комбинацию": [
+  "Windows не зареєстрував комбінацію",
+  "Windows did not register the combination"
+ ],
+ "глобальная клавиша — только в desktop-версии; здесь работает, пока окно приложения активно": [
+  "глобальна клавіша — лише в desktop-версії; тут працює, поки вікно застосунку активне",
+  "global hotkeys need the desktop version; here it works while this window is active"
+ ],
+ "Текст не распознан как предмет — предыдущий предмет остаётся текущим.": [
+  "Текст не розпізнано як предмет — попередній предмет лишається поточним.",
+  "Text not recognised as an item — the previous item stays current."
+ ],
+ "Тот же предмет — изменений нет.": [
+  "Той самий предмет — змін немає.",
+  "Same item — no changes."
+ ],
+ "Предмет распознан (изменения без влияния на крафт).": [
+  "Предмет розпізнано (зміни не впливають на крафт).",
+  "Item recognised (changes do not affect crafting)."
+ ],
+ "Предмет распознан · ревизия #": [
+  "Предмет розпізнано · ревізія #",
+  "Item recognised · revision #"
+ ],
+ "Предмет распознан": [
+  "Предмет розпізнано",
+  "Item recognised"
+ ],
+ "Буфер обмена пуст — скопируйте предмет в игре (Ctrl+C) и нажмите клавишу снова.": [
+  "Буфер обміну порожній — скопіюйте предмет у грі (Ctrl+C) і натисніть клавішу знову.",
+  "Clipboard is empty — copy the item in the game (Ctrl+C) and press the hotkey again."
+ ],
+ "В буфере не предмет PoE 2 — наведите на предмет в игре и нажмите Ctrl+C.": [
+  "У буфері не предмет PoE 2 — наведіть на предмет у грі й натисніть Ctrl+C.",
+  "The clipboard holds no PoE 2 item — hover the item in the game and press Ctrl+C."
+ ],
+ "Буфер обмена занят — нажмите клавишу ещё раз.": [
+  "Буфер обміну зайнятий — натисніть клавішу ще раз.",
+  "The clipboard is busy — press the hotkey again."
+ ],
+ "Буфер обмена пуст": [
+  "Буфер обміну порожній",
+  "Clipboard is empty"
+ ],
+ "Горячая клавиша сканирования": [
+  "Гаряча клавіша сканування",
+  "Scan hotkey"
+ ],
+ "Скопируйте предмет в игре (Ctrl+C) и нажмите эту комбинацию: приложение прочитает буфер обмена и пересчитает план.": [
+  "Скопіюйте предмет у грі (Ctrl+C) і натисніть цю комбінацію: застосунок прочитає буфер обміну й перерахує план.",
+  "Copy the item in the game (Ctrl+C) and press this combination: the app reads the clipboard and recalculates the plan."
+ ],
+ "Сейчас": [
+  "Зараз",
+  "Current"
+ ],
+ "Новая": [
+  "Нова",
+  "New"
+ ],
+ "нажмите комбинацию…": [
+  "натисніть комбінацію…",
+  "press the combination…"
+ ],
+ "Отмена записи": [
+  "Скасувати запис",
+  "Stop recording"
+ ],
+ "Назначить": [
+  "Призначити",
+  "Assign"
+ ],
+ "Показывать окно приложения после сканирования": [
+  "Показувати вікно застосунку після сканування",
+  "Bring the app window to the front after a scan"
+ ],
+ "Ручная вставка Ctrl+V в поле предмета работает всегда. Приложение не читает память игры и не вмешивается в её процесс — только текст из буфера обмена.": [
+  "Ручне вставлення Ctrl+V у поле предмета працює завжди. Застосунок не читає пам'ять гри й не втручається в її процес — лише текст із буфера обміну.",
+  "Manual Ctrl+V into the item field always works. The app never reads game memory or touches the game process — only the clipboard text."
+ ],
+ "Цветовая палитра": [
+  "Колірна палітра",
+  "Colour palette"
+ ],
+ "по умолчанию": [
+  "за замовчуванням",
+  "default"
+ ],
+ "Сервис приложения не отвечает — настройки сохранены только в этом окне.": [
+  "Сервіс застосунку не відповідає — налаштування збережено лише в цьому вікні.",
+  "The app service does not answer — settings were saved in this window only."
+ ],
+ "Настройки сохранены": [
+  "Налаштування збережено",
+  "Settings saved"
+ ],
+ "Сбросить все настройки (клавиша, палитра) к значениям по умолчанию?": [
+  "Скинути всі налаштування (клавіша, палітра) до типових?",
+  "Reset all settings (hotkey, palette) to defaults?"
+ ],
+ "Настройки сброшены": [
+  "Налаштування скинуто",
+  "Settings reset"
+ ],
+ "Скрыть причины": [
+  "Сховати причини",
+  "Hide reasons"
+ ],
+ "Почему?": [
+  "Чому?",
+  "Why?"
+ ],
+ "Подробнее: стратегия, маршруты, Omens": [
+  "Докладніше: стратегія, маршрути, Omens",
+  "More: strategy, routes, Omens"
+ ],
+ "Если нужно — поставьте Forgemark и на другие слабые моды (их можно накопить), затем — Varric's Reforging Bench (лига Conquerors of Wraeclast).": [
+  "За потреби поставте Forgemark і на інші слабкі моди (їх можна накопичити), потім — Varric's Reforging Bench (ліга Conquerors of Wraeclast).",
+  "If needed, put Forgemarks on other weak mods too (they can accumulate), then use Varric's Reforging Bench (Conquerors of Wraeclast)."
+ ],
+ "Поместите предмет в Varric's Reforging Bench (лига Conquerors of Wraeclast) и выполните Reforging.": [
+  "Помістіть предмет у Varric's Reforging Bench (ліга Conquerors of Wraeclast) і виконайте Reforging.",
+  "Place the item in Varric's Reforging Bench (Conquerors of Wraeclast) and perform the Reforging."
+ ],
+ "», затем выполните Reforging в Varric's Reforging Bench.": [
+  "», потім виконайте Reforging у Varric's Reforging Bench.",
+  "», then perform the Reforging at Varric's Reforging Bench."
+ ],
+ "<p>Reforging в Varric's Reforging Bench — результат Forgemark случайный и становится Fractured.</p>": [
+  "<p>Reforging у Varric's Reforging Bench — результат Forgemark випадковий і стає Fractured.</p>",
+  "<p>Reforging at Varric's Reforging Bench — the Forgemark result is random and becomes Fractured.</p>"
+ ],
+ "Следующий Exalted Orb расходует всё качество Catalyst и повышает шанс мода этого типа (множитель неизвестен).": [
+  "Наступна Exalted Orb витрачає всю якість Catalyst і підвищує шанс мода цього типу (множник невідомий).",
+  "The next Exalted Orb consumes all Catalyst quality and raises the chance of a modifier of that type (multiplier unknown)."
+ ],
+ "Omen of Catalysing Exaltation: на предмете нет качества Catalyst.": [
+  "Omen of Catalysing Exaltation: на предметі немає якості Catalyst.",
+  "Omen of Catalysing Exaltation: the item has no Catalyst quality."
+ ],
+ "В конце: примените ": [
+  "Наприкінці: застосуйте ",
+  "At the end: apply "
+ ],
+ " до максимального качества (": [
+  " до максимальної якості (",
+  " up to maximum quality ("
+ ],
+ "Усиливает моды с тегом ": [
+  "Посилює моди з тегом ",
+  "Enhances modifiers tagged "
+ ],
+ ". +1% к значению за 1% качества.": [
+  ". +1% до значення за 1% якості.",
+  ". +1% to the value per 1% quality."
+ ],
+ " Заменит текущее качество: ": [
+  " Замінить поточну якість: ",
+  " Replaces the current quality: "
+ ],
+ " (округление вниз — оценка).": [
+  " (округлення вниз — оцінка).",
+  " (rounded down — estimate)."
+ ],
+ "Без случайности. Сколько качества даёт один Catalyst — в данных нет; применяйте, пока качество не перестанет расти.": [
+  "Без випадковості. Скільки якості дає один Catalyst — у даних немає; застосовуйте, доки якість не перестане рости.",
+  "No randomness. How much quality one Catalyst adds is not in the data; apply until quality stops increasing."
+ ],
+ "Нет. Не используйте после этого Exalted Orb с Omen of Catalysing Exaltation — он израсходует всё качество.": [
+  "Немає. Не використовуйте після цього Exalted Orb з Omen of Catalysing Exaltation — він витратить усю якість.",
+  "None. Do not use an Exalted Orb with Omen of Catalysing Exaltation after this — it would consume all the quality."
+ ],
+ "Необязательно: финальное усиление.": [
+  "Необов'язково: фінальне посилення.",
+  "Optional: final enhancement."
+ ],
+ "Catalyst не подходит к этому классу": [
+  "Catalyst не підходить до цього класу",
+  "No Catalyst fits this item class"
+ ],
+ "При ": [
+  "При ",
+  "At "
+ ],
+ "% качества (": [
+  "% якості (",
+  "% quality ("
+ ],
+ "Максимум качества: ": [
+  "Максимум якості: ",
+  "Maximum quality: "
+ ],
+ "текст предмета не разобран.": [
+  "текст предмета не розібрано.",
+  "the item text could not be parsed."
+ ],
+ "стороны модов неоднозначны — скопируйте предмет через Ctrl+Alt+C.": [
+  "сторони модів неоднозначні — скопіюйте предмет через Ctrl+Alt+C.",
+  "affix sides are ambiguous — copy the item with Ctrl+Alt+C."
+ ],
+ "уникальные предметы не крафтятся в обычном режиме.": [
+  "унікальні предмети не крафтяться у звичайному режимі.",
+  "unique items are not crafted in the normal workflow."
+ ],
+ "Corrupted-предмет нельзя модифицировать.": [
+  "Corrupted-предмет не можна модифікувати.",
+  "a Corrupted item cannot be modified."
+ ],
+ "для этого класса нет профиля крафта.": [
+  "для цього класу немає профілю крафту.",
+  "there is no crafting profile for this item class."
+ ],
+ "пул модов этой базы не загружен в активные данные.": [
+  "пул модів цієї бази не завантажено в активні дані.",
+  "the modifier pool for this base is not in the active data."
+ ],
+ "предмет уже соответствует цели.": [
+  "предмет уже відповідає цілі.",
+  "the item already meets the target."
+ ],
+ "ни один маршрут не прошёл проверку.": [
+  "жоден маршрут не пройшов перевірку.",
+  "no route passed validation."
+ ],
+ "состояние предмета": [
+  "стан предмета",
+  "item state"
+ ],
+ "допустимость действий": [
+  "допустимість дій",
+  "action legality"
+ ],
+ "слоты и стороны": [
+  "слоти й сторони",
+  "slots and sides"
+ ],
+ "доступность модов": [
+  "доступність модів",
+  "modifier eligibility"
+ ],
+ "доказательность правил": [
+  "доказовість правил",
+  "rule evidence"
+ ],
+ "запрещённые рецепты": [
+  "заборонені рецепти",
+  "negative recipes"
+ ],
+ "Причина: ": [
+  "Причина: ",
+  "Reason: "
+ ],
+ "рекомендация заменена: исходный маршрут не прошёл проверку": [
+  "рекомендацію замінено: початковий маршрут не пройшов перевірку",
+  "recommendation replaced: the original route failed validation"
+ ],
+ "Проверка маршрута (A–F): ": [
+  "Перевірка маршруту (A–F): ",
+  "Route validation (A–F): "
+ ],
+ "Доказательность шагов: ": [
+  "Доказовість кроків: ",
+  "Step evidence: "
+ ],
+ "Perfect Essences для этого предмета": [
+  "Perfect Essences для цього предмета",
+  "Perfect Essences for this item"
+ ],
+ "Мод": [
+  "Мод",
+  "Modifier"
+ ],
+ "Под риском": [
+  "Під ризиком",
+  "At risk"
+ ],
+ "группа уже есть": [
+  "група вже є",
+  "group already present"
+ ],
+ "нечего удалять": [
+  "немає що видаляти",
+  "nothing removable"
+ ],
+ "Perfect Essence удаляет один случайный модификатор (Removes one random modifier) — это не безопасное улучшение. Talismans для Perfect Essence of Battle: источники расходятся — автоматически не предлагается.": [
+  "Perfect Essence видаляє один випадковий модифікатор (Removes one random modifier) — це не безпечне покращення. Talismans для Perfect Essence of Battle: джерела розходяться — автоматично не пропонується.",
+  "A Perfect Essence removes one random modifier — it is not a safe upgrade. Talismans for Perfect Essence of Battle: sources disagree — not offered automatically."
+ ],
+ " — сильный тир. Профилю класса не нужен, но полезен для отдельных билдов; удалять стоит только если слот понадобится для цели.": [
+  " — сильний тир. Профілю класу не потрібен, але корисний для окремих білдів; видаляти варто лише якщо слот знадобиться для цілі.",
+  " — strong tier. Not needed by the class profile, but useful for some builds; remove it only if the slot is needed for a target."
+ ],
+ "Предмет хороший — автоматически ничего не удаляется.": [
+  "Предмет добрий — автоматично нічого не видаляється.",
+  "The item is good — nothing is removed automatically."
+ ],
+ "Если какой-то мод вам не нужен (например ": [
+  "Якщо якийсь мод вам не потрібен (наприклад ",
+  "If you don't need a particular mod (for example "
+ ],
+ "), замените его сами: ": [
+  "), замініть його самі: ",
+  "), replace it yourself: "
+ ],
+ " Forgemark — вы сами выбираете мод → Varric's Reforging Bench → случайный Fractured-мод той же стороны (результат не гарантирован).": [
+  " Forgemark — ви самі обираєте мод → Varric's Reforging Bench → випадковий Fractured-мод тієї ж сторони (результат не гарантовано).",
+  " Forgemark — you choose the mod → Varric's Reforging Bench → a random Fractured mod of the same side (result not guaranteed)."
+ ],
+ " Upgrading Forgemark поднимет тир на 1: ": [
+  " Upgrading Forgemark підніме тир на 1: ",
+  " An Upgrading Forgemark raises the tier by 1: "
+ ],
+ "Мод, который должен остаться навсегда, отметьте LOCKED в карточке предмета.": [
+  "Мод, який має залишитися назавжди, позначте LOCKED у картці предмета.",
+  "Mark a mod that must stay as LOCKED in the item card."
+ ],
+ " — сильный тир, это не мусор. Удаляется только по вашему решению: если мод вам не нужен, замените его сами через Forgemark (вы выбираете мод).": [
+  " — сильний тир, це не сміття. Видаляється лише за вашим рішенням: якщо мод вам не потрібен, замініть його самі через Forgemark (ви обираєте мод).",
+  " — strong tier, not junk. Removed only if you decide so: if you don't need it, replace it yourself with a Forgemark (you choose the mod)."
+ ],
+ "сильный тир, вне профиля класса": [
+  "сильний тир, поза профілем класу",
+  "strong tier, outside the class profile"
+ ],
+ "До Reforging: ": [
+  "До Reforging: ",
+  "Before Reforging: "
+ ],
+ "На предмете уже есть Forgemark. Меток можно поставить сколько угодно, но Reforging — один раз на предмет, и после него (Fractured-мод) новые Forgemark невозможны. Поэтому ненужный мод отмечается сейчас, а не убирается потом дорогими Omen.": [
+  "На предметі вже є Forgemark. Міток можна поставити скільки завгодно, але Reforging — один раз на предмет, і після нього (Fractured-мод) нові Forgemark неможливі. Тому непотрібний мод позначається зараз, а не прибирається потім дорогими Omen.",
+  "The item already has a Forgemark. You can place any number of marks, but Reforging happens once per item, and afterwards (Fractured mod) no new Forgemark is possible. So the unwanted mod is marked now instead of being removed later with expensive Omens."
+ ],
+ "На предмете уже есть Forgemark: добавьте остальные метки ДО Reforging. ": [
+  "На предметі вже є Forgemark: додайте інші мітки ДО Reforging. ",
+  "The item already has a Forgemark: add the other marks BEFORE Reforging. "
+ ],
+ "Меток можно поставить сколько угодно, Reforging — один раз; после него новые Forgemark невозможны.": [
+  "Міток можна поставити скільки завгодно, Reforging — один раз; після нього нові Forgemark неможливі.",
+  "Any number of marks, one Reforging; after it no new Forgemark is possible."
+ ],
+ " Обычные материалы (Scarlet Hide и т. п.) выше iLvl 64 могут не сработать — источники расходятся.": [
+  " Звичайні матеріали (Scarlet Hide тощо) вище iLvl 64 можуть не спрацювати — джерела розходяться.",
+  " Basic materials (Scarlet Hide etc.) may not work above iLvl 64 — sources disagree."
+ ],
+ "Astrid's Creativity — второй crafted-мод": [
+  "Astrid's Creativity — другий crafted-мод",
+  "Astrid's Creativity — a second crafted mod"
+ ],
+ "Добавьте гнездо Artificer's Orb, затем вставьте Astrid's Creativity в пустое гнездо.": [
+  "Додайте гніздо Artificer's Orb, потім вставте Astrid's Creativity у порожнє гніздо.",
+  "Add a socket with an Artificer's Orb, then put Astrid's Creativity into the empty socket."
+ ],
+ "Вставьте Astrid's Creativity в пустое гнездо.": [
+  "Вставте Astrid's Creativity у порожнє гніздо.",
+  "Put Astrid's Creativity into an empty socket."
+ ],
+ "Essence-моды — crafted, на предмете может быть только один. Первый слот уже занят Essence (Magic → Rare); Astrid's Creativity разрешает ещё один — под Perfect Essence of Battle.": [
+  "Essence-моди — crafted, на предметі може бути лише один. Перший слот уже зайнятий Essence (Magic → Rare); Astrid's Creativity дозволяє ще один — під Perfect Essence of Battle.",
+  "Essence mods are crafted and an item can have only one. The first slot is taken by the Magic → Rare Essence; Astrid's Creativity allows one more — for Perfect Essence of Battle."
+ ],
+ "Лимит crafted-модов: 2. Модификаторы не меняются.": [
+  "Ліміт crafted-модів: 2. Модифікатори не змінюються.",
+  "Crafted-mod limit: 2. Modifiers do not change."
+ ],
+ "Без случайности.": [
+  "Без випадковості.",
+  "No randomness."
+ ],
+ "Руну нельзя достать обратно — её можно только заменить другой.": [
+  "Руну не можна дістати назад — її можна лише замінити іншою.",
+  "The rune cannot be taken out again — it can only be replaced by another."
+ ],
+ "Затем Perfect Essence of Battle.": [
+  "Потім Perfect Essence of Battle.",
+  "Then Perfect Essence of Battle."
+ ],
+ "Активируйте Omen of Dextral Crystallisation, затем примените ": [
+  "Активуйте Omen of Dextral Crystallisation, потім застосуйте ",
+  "Activate Omen of Dextral Crystallisation, then apply "
+ ],
+ "Лучший Suffix атакующего оружия: +": [
+  "Найкращий Suffix атакувальної зброї: +",
+  "The best Suffix of an attack weapon: +"
+ ],
+ " к уровню всех умений атаки. Perfect Essence удаляет один случайный мод (Removes one random modifier); Omen ограничивает удаление Suffix, поэтому Prefix (физ. урон) защищены.": [
+  " до рівня всіх умінь атаки. Perfect Essence видаляє один випадковий мод (Removes one random modifier); Omen обмежує видалення Suffix, тому Prefix (фіз. урон) захищені.",
+  " to Level of all Attack Skills. A Perfect Essence removes one random modifier; the Omen limits the removal to Suffixes, so the Prefixes (physical damage) are safe."
+ ],
+ " Suffix сейчас один — удалится именно ": [
+  " Suffix зараз один — видалиться саме ",
+  " There is only one Suffix now, so the removed mod is "
+ ],
+ " Suffix несколько — удалится случайный из ": [
+  " Suffix кілька — видалиться випадковий із ",
+  " There are several Suffixes, so the removed one is random among "
+ ],
+ "Удаление предсказуемо: Suffix один.": [
+  "Видалення передбачуване: Suffix один.",
+  "The removal is predictable: one Suffix."
+ ],
+ "Какой Suffix удалится — случайно.": [
+  "Який Suffix видалиться — випадково.",
+  "Which Suffix is removed is random."
+ ],
+ "Без Omen of Dextral Crystallisation Essence может удалить Prefix с физическим уроном.": [
+  "Без Omen of Dextral Crystallisation Essence може видалити Prefix з фізичним уроном.",
+  "Without Omen of Dextral Crystallisation the Essence may remove a physical-damage Prefix."
+ ],
+ "Дальше — Prefix через Abyss / Exalted.": [
+  "Далі — Prefix через Abyss / Exalted.",
+  "Next: Prefix via Abyss / Exalted."
+ ],
+ "Прайс-чек на официальном трейде работает только в приложении для Windows (EXE): браузер не может обращаться к трейду напрямую.": [
+  "Прайс-чек на офіційному трейді працює лише в застосунку для Windows (EXE): браузер не може звертатися до трейду напряму.",
+  "The price check on the official trade site works only in the Windows app (EXE): a browser cannot query the trade site directly."
+ ],
+ "Ищу похожие предметы на официальном трейде…": [
+  "Шукаю схожі предмети на офіційному трейді…",
+  "Searching the official trade site for similar items…"
+ ],
+ "(курс этой валюты не загружен)": [
+  "(курс цієї валюти не завантажено)",
+  "(no rate loaded for this currency)"
+ ],
+ "Медиана ": [
+  "Медіана ",
+  "Median of the "
+ ],
+ " самых дешёвых из ": [
+  " найдешевших із ",
+  " cheapest of "
+ ],
+ " похожих лотов": [
+  " схожих лотів",
+  " similar listings"
+ ],
+ "Похожих лотов на трейде не найдено — цену оценить нельзя.": [
+  "Схожих лотів на трейді не знайдено — ціну оцінити неможливо.",
+  "No similar listings on the trade site — no price estimate."
+ ],
+ "Точных совпадений нет: в поиске один мод мог отличаться.": [
+  "Точних збігів немає: у пошуку один мод міг відрізнятися.",
+  "No exact matches: one modifier was allowed to differ in the search."
+ ],
+ "Учтено модов: ": [
+  "Враховано модів: ",
+  "Modifiers searched: "
+ ],
+ "; не найдено среди статов трейда: ": [
+  "; не знайдено серед статів трейду: ",
+  "; not found among trade stats: "
+ ],
+ ". Значения — от 90% ваших.": [
+  ". Значення — від 90% ваших.",
+  ". Values from 90% of yours."
+ ],
+ "Руна в оценке не учтена: после финального шага (Artificer's Orb + Greater Iron Rune) предмет стоит дороже.": [
+  "Руну в оцінці не враховано: після фінального кроку (Artificer's Orb + Greater Iron Rune) предмет коштує дорожче.",
+  "The rune is not in this estimate: after the final step (Artificer's Orb + Greater Iron Rune) the item is worth more."
+ ],
+ "Это запрашиваемые цены продавцов на ": [
+  "Це запитувані ціни продавців на ",
+  "These are sellers' asking prices as of "
+ ],
+ " (повтор из кэша)": [
+  " (повтор із кешу)",
+  " (repeated from cache)"
+ ],
+ " — ориентир, а не гарантия продажи.": [
+  " — орієнтир, а не гарантія продажу.",
+  " — a guide, not a guaranteed sale."
+ ],
+ "Открыть поиск на трейде": [
+  "Відкрити пошук на трейді",
+  "Open the search on the trade site"
+ ],
+ "Проверить снова": [
+  "Перевірити знову",
+  "Check again"
+ ],
+ "Трейд ограничил частоту запросов. Повторите через ": [
+  "Трейд обмежив частоту запитів. Повторіть через ",
+  "The trade site rate-limited requests. Try again in "
+ ],
+ " с — приложение до этого времени не обращается к трейду.": [
+  " с — до того часу застосунок не звертається до трейду.",
+  " s — until then the app does not contact the trade site."
+ ],
+ "Моды предмета не удалось сопоставить со статами трейда — оценки нет.": [
+  "Моди предмета не вдалося зіставити зі статами трейду — оцінки немає.",
+  "The item's modifiers could not be matched to trade stats — no estimate."
+ ],
+ "Трейд не вернул список лиг — оценки нет.": [
+  "Трейд не повернув список ліг — оцінки немає.",
+  "The trade site returned no league list — no estimate."
+ ],
+ "Локальный сервис приложения недоступен.": [
+  "Локальний сервіс застосунку недоступний.",
+  "The app's local service is unavailable."
+ ],
+ "<span class=\"badge fin\">Финал</span>": [
+  "<span class=\"badge fin\">Фінал</span>",
+  "<span class=\"badge fin\">Final</span>"
+ ],
+ "Финал: Artificer's Orb + Greater Iron Rune": [
+  "Фінал: Artificer's Orb + Greater Iron Rune",
+  "Final: Artificer's Orb + Greater Iron Rune"
+ ],
+ "Финал: Greater Iron Rune в свободное гнездо": [
+  "Фінал: Greater Iron Rune у вільне гніздо",
+  "Final: Greater Iron Rune into the free socket"
+ ],
+ "Добавьте гнездо Artificer's Orb, затем вставьте Greater Iron Rune.": [
+  "Додайте гніздо Artificer's Orb, потім вставте Greater Iron Rune.",
+  "Add a socket with Artificer's Orb, then socket Greater Iron Rune."
+ ],
+ "Вставьте Greater Iron Rune в свободное гнездо.": [
+  "Вставте Greater Iron Rune у вільне гніздо.",
+  "Socket Greater Iron Rune into the free socket."
+ ],
+ " Это второе гнездо: первое займёт Astrid's Creativity. Если основа не допускает второе гнездо, шаг пропускается.": [
+  " Це друге гніздо: перше займе Astrid's Creativity. Якщо основа не допускає другого гнізда, крок пропускається.",
+  " This is a second socket: Astrid's Creativity takes the first. If the base allows no second socket, skip this step."
+ ],
+ "Последним действием — когда моды уже окончательные. Руна даёт ": [
+  "Останньою дією — коли моди вже остаточні. Руна дає ",
+  "As the very last action, once the modifiers are final. The rune gives "
+ ],
+ " (данные игры) и заметно поднимает цену брони и оружия.": [
+  " (дані гри) і помітно підіймає ціну броні та зброї.",
+  " (game data) and noticeably raises the price of armour and weapons."
+ ],
+ " (rune). Модификаторы не меняются.": [
+  " (rune). Модифікатори не змінюються.",
+  " (rune). Modifiers do not change."
+ ],
+ "Руну нельзя достать обратно — только заменить другой. Поэтому — в самом конце.": [
+  "Руну не можна дістати назад — лише замінити іншою. Тому — в самому кінці.",
+  "A rune cannot be taken out — only replaced by another. Hence the very end."
+ ],
+ "Готово. Проверьте цену предмета.": [
+  "Готово. Перевірте ціну предмета.",
+  "Done. Check the item's price."
+ ],
+ "Трейд ответил ошибкой: ": [
+  "Трейд відповів помилкою: ",
+  "The trade site answered with an error: "
+ ],
+ "Открыть такой же поиск на трейде": [
+  "Відкрити такий самий пошук на трейді",
+  "Open the same search on the trade site"
+ ],
+ "Скачиваю и проверяю подпись обновления…": [
+  "Завантажую й перевіряю підпис оновлення…",
+  "Downloading the update and checking its signature…"
+ ],
+ "Устанавливаю версию ": [
+  "Встановлюю версію ",
+  "Installing version "
+ ],
+ "… Окно перезагрузится само, ваши данные сохранятся.": [
+  "… Вікно перезавантажиться саме, ваші дані збережуться.",
+  "… The window reloads by itself; your data is kept."
+ ],
+ "Обновление не подтвердилось за 3 минуты. Закройте окно и запустите приложение заново.": [
+  "Оновлення не підтвердилося за 3 хвилини. Закрийте вікно й запустіть застосунок знову.",
+  "The update was not confirmed within 3 minutes. Close the window and start the app again."
+ ],
+ "Обновления": [
+  "Оновлення",
+  "Updates"
+ ],
+ "Автообновление работает в приложении для Windows. Новые версии: ": [
+  "Автооновлення працює в застосунку для Windows. Нові версії: ",
+  "Automatic updates work in the Windows app. New versions: "
+ ],
+ "Проверяю наличие новой версии…": [
+  "Перевіряю, чи є нова версія…",
+  "Checking for a new version…"
+ ],
+ "Доступна версия ": [
+  "Доступна версія ",
+  "Version available: "
+ ],
+ "Обновить до ": [
+  "Оновити до ",
+  "Update to "
+ ],
+ "Скачает установщик, проверит подпись и установит; окно перезагрузится.": [
+  "Завантажить інсталятор, перевірить підпис і встановить; вікно перезавантажиться.",
+  "Downloads the installer, checks its signature and installs it; the window reloads."
+ ],
+ "Скачать новую версию": [
+  "Завантажити нову версію",
+  "Download the new version"
+ ],
+ "Портативную копию обновите вручную (или установите через Setup — тогда обновления будут автоматическими).": [
+  "Портативну копію оновіть вручну (або встановіть через Setup — тоді оновлення будуть автоматичними).",
+  "Update the portable copy by hand (or install with Setup — then updates are automatic)."
+ ],
+ "У вас последняя версия.": [
+  "У вас остання версія.",
+  "You have the latest version."
+ ],
+ "Релизов пока нет — проверка повторится позже.": [
+  "Релізів поки немає — перевірка повториться пізніше.",
+  "No releases yet — the check runs again later."
+ ],
+ "Не удалось проверить обновления: ": [
+  "Не вдалося перевірити оновлення: ",
+  "Could not check for updates: "
+ ],
+ "Установлена версия ": [
+  "Встановлена версія ",
+  "Installed version "
+ ],
+ "проверено ": [
+  "перевірено ",
+  "checked "
+ ],
+ "Проверить обновления": [
+  "Перевірити оновлення",
+  "Check for updates"
+ ],
+ "Обновление… ": [
+  "Оновлення… ",
+  "Updating… "
+ ]
+}

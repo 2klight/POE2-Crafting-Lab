@@ -1,0 +1,3 @@
+5.5.0 — Оновлений інтерфейс: іконки Lucide на бічній панелі, у шапці, заголовках карток і кнопках; вбудовані шрифти Fira Sans та IBM Plex Mono (кирилиця, працюють офлайн); підписи без капсу, щільніші панелі з чіткою рамкою, акцент лише на активному інструменті, головній дії та наступному кроці. Код на GitHub: github.com/2klight/POE2-Crafting-Lab.
+
+5.5.0 — Refreshed interface: Lucide icons in the sidebar, header, card titles and buttons; embedded Fira Sans and IBM Plex Mono (Cyrillic, offline); sentence-case labels, firmer panels, the accent kept for the active tool, the main action and the next step. Source on GitHub: github.com/2klight/POE2-Crafting-Lab.

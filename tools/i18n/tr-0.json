@@ -1,0 +1,910 @@
+[
+ [
+  "будь-який мод",
+  "any mod"
+ ],
+ [
+  "випадкову сторону",
+  "a random side"
+ ],
+ [
+  "Normal · 0 модів",
+  "Normal · 0 mods"
+ ],
+ [
+  "Ймовірність: Unknown — spawn weights PoE 2 не опубліковано.",
+  "Probability: Unknown — PoE 2 spawn weights are not published."
+ ],
+ [
+  "на стороні",
+  "on side"
+ ],
+ [
+  "у пулі",
+  "in the pool"
+ ],
+ [
+  "(рівень мода ≥",
+  "(mod level ≥"
+ ],
+ [
+  "Кандидатів",
+  "Candidates"
+ ],
+ [
+  "сімейств, цільових —",
+  "families, targeted —"
+ ],
+ [
+  "Це рівень T",
+  "This is tier T"
+ ],
+ [
+  "); найкращий тир на iLvl",
+  "); best tier at iLvl"
+ ],
+ [
+  "Вставте оновлений предмет і натисніть UPDATE ITEM & RECALCULATE.",
+  "Paste the updated item and press UPDATE ITEM & RECALCULATE."
+ ],
+ [
+  "Застосуйте",
+  "Apply"
+ ],
+ [
+  "до Normal-бази.",
+  "to a Normal base."
+ ],
+ [
+  "Шукаємо ключовий мод профілю —",
+  "Looking for the profile's key mod —"
+ ],
+ [
+  ". Transmutation додає 1 випадковий модифікатор.",
+  ". Transmutation adds 1 random modifier."
+ ],
+ [
+  "Переведення в Magic з одним випадковим модифікатором.",
+  "Turns the item Magic with one random modifier."
+ ],
+ [
+  "Greater-версія прибирає тири нижче рівня 44 (Craftman 1.0).",
+  "The Greater version removes tiers below level 44 (Craftman 1.0)."
+ ],
+ [
+  "Magic 1/2: один випадковий мод.",
+  "Magic 1/2: one random mod."
+ ],
+ [
+  "Мод випадковий, потрібний не гарантовано.",
+  "The mod is random; the one you want is not guaranteed."
+ ],
+ [
+  "Ні",
+  "No"
+ ],
+ [
+  ": якщо друга сторона вільна, Augmentation дасть ще одну спробу; якщо після цього",
+  ": if the other side is free, Augmentation gives one more try; if after that"
+ ],
+ [
+  "немає — візьміть нову базу (дешевше, ніж виправляти).",
+  "is still missing — take a new base (cheaper than fixing)."
+ ],
+ [
+  "Нецільовий мод: продовжуйте, план перерахується.",
+  "Off-target mod: continue, the plan will be recalculated."
+ ],
+ [
+  "Другий Magic-мод",
+  "Second Magic mod"
+ ],
+ [
+  "Вільна лише сторона",
+  "Only this side is free:"
+ ],
+ [
+  "— новий мод обов'язково стане",
+  "— the new mod will be a"
+ ],
+ [
+  "Є вільний слот Magic.",
+  "There is a free Magic slot."
+ ],
+ [
+  "Бажано:",
+  "Preferably:"
+ ],
+ [
+  "Мод випадковий.",
+  "The mod is random."
+ ],
+ [
+  "Нецільовий мод — не страшно: його сторону можна замінити пізніше, а",
+  "An off-target mod is fine: its side can be replaced later, and the"
+ ],
+ [
+  "цінний мод",
+  "valuable mod"
+ ],
+ [
+  "збережеться при переході в Rare.",
+  "is kept when the item becomes Rare."
+ ],
+ [
+  "Magic → Rare з гарантованим модом",
+  "Magic → Rare with a guaranteed mod"
+ ],
+ [
+  "до Magic-предмета.",
+  "to the Magic item."
+ ],
+ [
+  "Essence переводить предмет у Rare, зберігає поточні моди й гарантовано додає",
+  "The Essence makes the item Rare, keeps the current mods and is guaranteed to add"
+ ],
+ [
+  "Обрано за профілем",
+  "Chosen by profile"
+ ],
+ [
+  "— один з головних відсутніх модів. Regal додав би випадковий мод.",
+  "— one of the main missing mods. A Regal would add a random mod."
+ ],
+ [
+  "Rare 3/6: поточні моди +",
+  "Rare 3/6: current mods +"
+ ],
+ [
+  "Детермінований результат; випадкове лише число в діапазоні.",
+  "Deterministic result; only the number within the range is random."
+ ],
+ [
+  "Невдалого результату за складом немає. Якщо Essence недоступна — Regal Orb (+ Omen of",
+  "No bad outcome in terms of mods. If the Essence is unavailable, a Regal Orb (+ Omen of"
+ ],
+ [
+  "Coronation) дасть випадковий",
+  "Coronation) gives a random"
+ ],
+ [
+  "Активуйте",
+  "Activate"
+ ],
+ [
+  ", потім застосуйте",
+  ", then apply"
+ ],
+ [
+  "Відповідної Essence для цього класу немає в базі даних. Regal зберігає поточні моди й додає 1 випадковий",
+  "No matching Essence for this class in the database. A Regal keeps the current mods and adds 1 random"
+ ],
+ [
+  "Доданий мод випадковий.",
+  "The added mod is random."
+ ],
+ [
+  "Нецільовий мод: план перерахує заповнення решти слотів.",
+  "Off-target mod: the plan will recalculate how to fill the remaining slots."
+ ],
+ [
+  "Prefix або Suffix",
+  "Prefix or Suffix"
+ ],
+ [
+  "Заповнити",
+  "Fill"
+ ],
+ [
+  "Додати 2 моди (",
+  "Add 2 mods ("
+ ],
+ [
+  "Додати",
+  "Add"
+ ],
+ [
+  "Покладіть в інвентар",
+  "Put in your inventory"
+ ],
+ [
+  ", потім застосуйте один",
+  ", then apply one"
+ ],
+ [
+  "Omen of Greater Exaltation додає два моди,",
+  "Omen of Greater Exaltation adds two mods,"
+ ],
+ [
+  "Exaltation спрямовує обидва в",
+  "Exaltation sends both to"
+ ],
+ [
+  "— одним Exalted Orb заповнюються обидва потрібні слоти.",
+  "— one Exalted Orb fills both needed slots."
+ ],
+ [
+  "Omen of Greater Exaltation додає два моди; вільні слоти є лише там, де потрібні цілі, тому Omen сторони не потрібен.",
+  "Omen of Greater Exaltation adds two mods; free slots exist only where targets are needed, so no side Omen is required."
+ ],
+ [
+  "Omen of Greater Exaltation додає два моди; цілі є на обох сторонах, тому Omen сторони не потрібен.",
+  "Omen of Greater Exaltation adds two mods; there are targets on both sides, so no side Omen is required."
+ ],
+ [
+  "Вільні обидві сторони; Omen спрямовує мод у",
+  "Both sides are free; the Omen sends the mod to"
+ ],
+ [
+  ", де бракує цілі.",
+  ", where a target is missing."
+ ],
+ [
+  "Вільні обидві сторони й на обох бракує цілей — Omen сторони не потрібен, Exalted може потрапити на будь-яку.",
+  "Both sides are free and both lack targets — no side Omen needed, the Exalted can land on either."
+ ],
+ [
+  "— Exalted може додати мод лише туди, Omen не потрібен.",
+  "— the Exalted can only add a mod there, no Omen needed."
+ ],
+ [
+  "виключає моди нижче рівня",
+  "excludes mods below level"
+ ],
+ [
+  "— менше слабких тирів.",
+  "— fewer weak tiers."
+ ],
+ [
+  "Цільових модів для цієї сторони не лишилося — слот заповнюється найкращим доступним, щоб дійти до 6/6.",
+  "No target mods left for this side — the slot is filled with the best available to reach 6/6."
+ ],
+ [
+  "Порівняно",
+  "Compared"
+ ],
+ [
+  "комбінацій Omens",
+  "Omen combinations"
+ ],
+ [
+  "за введеними цінами",
+  "by the prices entered"
+ ],
+ [
+  "за кількістю ресурсів і застосувань",
+  "by resource count and uses"
+ ],
+ [
+  "ресурс(и),",
+  "resource(s),"
+ ],
+ [
+  "застосуван",
+  "use"
+ ],
+ [
+  "ня",
+  ""
+ ],
+ [
+  "ня",
+  "s"
+ ],
+ [
+  ", сторону не гарантовано",
+  ", side not guaranteed"
+ ],
+ [
+  "(+2 моди).",
+  "(+2 mods)."
+ ],
+ [
+  "мод",
+  "mod"
+ ],
+ [
+  "Який саме мод з'явиться — випадково.",
+  "Which mod appears is random."
+ ],
+ [
+  "Обидва моди випадкові — можуть випасти два нецільові.",
+  "Both mods are random — two off-target mods can appear."
+ ],
+ [
+  "Випав нецільовий мод: слот зайнято. Після вставки план запропонує заміну (Whittling / Forgemark / Abyss / Erasure) або зафіксує Best Available 6/6.",
+  "An off-target mod appeared: the slot is taken. After pasting, the plan will offer a replacement (Whittling / Forgemark / Abyss / Erasure) or settle on Best Available 6/6."
+ ],
+ [
+  "Abyss: Abyssal Bone (+ Necromancy-Omen сторони) → Reveal у Well of Souls — вибір 1 з 3 замість одного випадкового мода. Лише один раз на предмет.",
+  "Abyss: Abyssal Bone (+ side Necromancy Omen) → Reveal at the Well of Souls — pick 1 of 3 instead of one random mod. Only once per item."
+ ],
+ [
+  "Заміна слабкого",
+  "Replace a weak"
+ ],
+ [
+  "Заміна нецільового",
+  "Replace an off-target"
+ ],
+ [
+  "Активуйте Omen of Whittling, потім застосуйте Chaos Orb.",
+  "Activate Omen of Whittling, then apply a Chaos Orb."
+ ],
+ [
+  "Whittling змушує Chaos видалити мод найнижчого рівня. Це «",
+  "Whittling makes the Chaos remove the lowest-level mod. That is «"
+ ],
+ [
+  "» (рівень",
+  "» (level"
+ ],
+ [
+  ") — у всіх інших модів рівень вищий, тому видалення передбачуване. Після видалення вільною буде лише сторона",
+  ") — every other mod has a higher level, so the removal is predictable. Afterwards only this side will be free:"
+ ],
+ [
+  ", туди й стане новий мод.",
+  ", and the new mod goes there."
+ ],
+ [
+  "Видалення передбачуване, новий мод випадковий.",
+  "The removal is predictable, the new mod is random."
+ ],
+ [
+  "Новий мод знову нецільовий — повторіть, лише якщо він знову буде найнижчим за рівнем; інакше план перемкнеться на Erasure.",
+  "The new mod is off-target again — repeat only if it is again the lowest level; otherwise the plan switches to Erasure."
+ ],
+ [
+  "Активуйте Omen of Sinistral Crystallisation, потім застосуйте Essence of Hysteria.",
+  "Activate Omen of Sinistral Crystallisation, then apply Essence of Hysteria."
+ ],
+ [
+  "Видаляє випадковий Prefix і гарантовано додає 30% Movement Speed.",
+  "Removes a random Prefix and is guaranteed to add 30% Movement Speed."
+ ],
+ [
+  "Під загрозою Prefix:",
+  "Prefix at risk:"
+ ],
+ [
+  "Видалено цінний Prefix — план перерахує, як повернути його через Exalted.",
+  "A valuable Prefix was removed — the plan will work out how to get it back with an Exalted."
+ ],
+ [
+  ", потім застосуйте Chaos Orb.",
+  ", then apply a Chaos Orb."
+ ],
+ [
+  "Ціль — «",
+  "Target — «"
+ ],
+ [
+  "». Omen обмежує видалення стороною",
+  "». The Omen limits the removal to the side"
+ ],
+ [
+  ", але конкретний мод обирається випадково з",
+  ", but the exact mod is chosen at random from"
+ ],
+ [
+  "Може видалити цінний мод:",
+  "Can remove a valuable mod:"
+ ],
+ [
+  "Цінних модів на цій стороні немає.",
+  "No valuable mods on this side."
+ ],
+ [
+  "Видалено цінний мод — після вставки план покаже, як його повернути.",
+  "A valuable mod was removed — after pasting, the plan will show how to get it back."
+ ],
+ [
+  "Новий мод нецільовий — оцініть Best Available.",
+  "The new mod is off-target — consider Best Available."
+ ],
+ [
+  "— слабкий мод замінено.",
+  "— weak mod replaced."
+ ],
+ [
+  "Точкове видалення",
+  "Targeted removal"
+ ],
+ [
+  ", потім застосуйте Orb of Annulment.",
+  ", then apply an Orb of Annulment."
+ ],
+ [
+  "На стороні",
+  "On side"
+ ],
+ [
+  "лише один мод — «",
+  "there is only one mod — «"
+ ],
+ [
+  "». Omen обмежує Annulment цією стороною, тому видалиться саме він.",
+  "». The Omen limits Annulment to this side, so exactly that mod is removed."
+ ],
+ [
+  "Детерміновано.",
+  "Deterministic."
+ ],
+ [
+  "Ні.",
+  "No."
+ ],
+ [
+  "Нова база замість виправлення",
+  "A new base instead of fixing"
+ ],
+ [
+  "Не витрачайте валюту на цей предмет. Візьміть нову Normal-базу того ж типу (iLvl",
+  "Do not spend currency on this item. Take a new Normal base of the same type (iLvl"
+ ],
+ [
+  "той самий або вищий",
+  "the same or higher"
+ ],
+ [
+  "Жоден поточний мод не входить до цілей профілю. Annulment і Chaos тут лише витрачають валюту, а Normal-база дешевша.",
+  "None of the current mods are profile targets. Annulment and Chaos only waste currency here; a Normal base is cheaper."
+ ],
+ [
+  "Normal-база.",
+  "A Normal base."
+ ],
+ [
+  "Зафіксувати ключовий мод",
+  "Lock in the key mod"
+ ],
+ [
+  "Застосуйте Fracturing Orb.",
+  "Apply a Fracturing Orb."
+ ],
+ [
+  "Перед ризикованою заміною варто захистити «",
+  "Before a risky replacement, protect «"
+ ],
+ [
+  "». Правило 1.0: потрібно щонайменше 4 модів, які можна зафіксувати.",
+  "». 1.0 rule: at least 4 fracturable mods are needed."
+ ],
+ [
+  "Один мод стане Fractured.",
+  "One mod becomes Fractured."
+ ],
+ [
+  "Мод для фіксації обирається випадково з",
+  "The mod to fracture is chosen at random from"
+ ],
+ [
+  "Зафіксовано не той мод — він стане невидаляємим; план перерахує цілі.",
+  "The wrong mod was fractured — it can no longer be removed; the plan will recalculate the targets."
+ ],
+ [
+  "Desecration: замінити Mark of the Abyssal Lord",
+  "Desecration: replace the Mark of the Abyssal Lord"
+ ],
+ [
+  "до Rare-предмета.",
+  "to the Rare item."
+ ],
+ [
+  "Desecration замінює Mark на Unrevealed Desecrated-мод рівня ≥",
+  "Desecration replaces the Mark with an Unrevealed Desecrated mod of level ≥"
+ ],
+ [
+  ". Інших модів це не зачіпає.",
+  ". Other mods are not affected."
+ ],
+ [
+  "— Desecrated-мод ляже туди без Omen.",
+  "— the Desecrated mod goes there without an Omen."
+ ],
+ [
+  "Вільні обидві сторони; Omen of",
+  "Both sides are free; Omen of"
+ ],
+ [
+  "Necromancy спрямовує Desecration у",
+  "Necromancy sends the Desecration to"
+ ],
+ [
+  "Abyss дає вибір 1 з 3 варіантів у Well of Souls замість одного випадкового мода від Exalted — це більше контролю над останнім слотом.",
+  "Abyss gives a choice of 1 of 3 at the Well of Souls instead of one random mod from an Exalted — more control over the last slot."
+ ],
+ [
+  "гарантує рівень мода ≥",
+  "guarantees mod level ≥"
+ ],
+ [
+  "На предметі з'явиться Unrevealed Desecrated",
+  "The item gets an Unrevealed Desecrated"
+ ],
+ [
+  ". Desecration ще НЕ завершена — наступний крок Reveal.",
+  ". The Desecration is NOT finished yet — the next step is Reveal."
+ ],
+ [
+  "Наявні моди не видаляються (є вільне місце).",
+  "Existing mods are not removed (there is free space)."
+ ],
+ [
+  "Невдалого результату на цьому етапі немає: результат обирається на кроці Reveal.",
+  "No bad outcome at this stage: the result is chosen at the Reveal step."
+ ],
+ [
+  "Віднесіть предмет у Well of Souls (Акт 2) — крок Reveal.",
+  "Take the item to the Well of Souls (Act 2) — the Reveal step."
+ ],
+ [
+  "Abyss-заміна",
+  "Abyss replacement"
+ ],
+ [
+  ": прибрати «",
+  ": remove «"
+ ],
+ [
+  "Предмет заповнений: кістка ВИДАЛИТЬ ВИПАДКОВИЙ мод і додасть Unrevealed Desecrated тієї ж сторони. Necromancy обмежує сторону",
+  "The item is full: the bone REMOVES A RANDOM mod and adds an Unrevealed Desecrated mod on the same side. Necromancy restricts the side to"
+ ],
+ [
+  ", тому видаляється один із",
+  ", so one of the"
+ ],
+ [
+  "модів цієї сторони. Потім у Well of Souls можна обрати 1 з 3 варіантів.",
+  "mods on that side is removed. Then at the Well of Souls you can pick 1 of 3 options."
+ ],
+ [
+  "Може видалитися цінний мод:",
+  "A valuable mod may be removed:"
+ ],
+ [
+  ". Ціль видалення — «",
+  ". The removal target is «"
+ ],
+ [
+  "», але вибір випадковий.",
+  "», but the choice is random."
+ ],
+ [
+  "Цінних модів на стороні",
+  "Valuable mods on side"
+ ],
+ [
+  "немає.",
+  "none."
+ ],
+ [
+  "Та сама кількість модів, один",
+  "Same mod count, one"
+ ],
+ [
+  "замінено на Unrevealed Desecrated.",
+  "replaced with an Unrevealed Desecrated mod."
+ ],
+ [
+  "Видалено цінний мод — після Reveal вставте предмет: план покаже, як його повернути (Exalted зі стороною).",
+  "A valuable mod was removed — paste the item after Reveal: the plan will show how to get it back (Exalted with a side)."
+ ],
+ [
+  "Поведінку Necromancy на заповненому предметі виведено з правила «видаляється мод тієї ж сторони» (ConquestCapped 1.0) — перевірте результат.",
+  "Necromancy's behaviour on a full item is inferred from the rule «a mod on the same side is removed» (ConquestCapped 1.0) — check the result."
+ ],
+ [
+  "Крок Reveal у Well of Souls.",
+  "Reveal step at the Well of Souls."
+ ],
+ [
+  "Помістіть предмет у Well of Souls і натисніть Reveal.",
+  "Place the item in the Well of Souls and press Reveal."
+ ],
+ [
+  "Перед цим активуйте Omen of Abyssal Echoes: якщо всі 3 варіанти погані, перекиньте набір один раз — обирати можна з обох наборів.",
+  "Before that, activate Omen of Abyssal Echoes: if all 3 options are bad, reroll the set once — you can choose from both sets."
+ ],
+ [
+  "Оберіть ОДИН варіант.",
+  "Choose ONE option."
+ ],
+ [
+  "Desecration не завершена, доки не обрано варіант.",
+  "The Desecration is not finished until an option is chosen."
+ ],
+ [
+  "Обирайте в порядку пріоритету:",
+  "Choose in order of priority:"
+ ],
+ [
+  "Обирайте варіант з найбільшою користю для профілю.",
+  "Choose the option most useful for the profile."
+ ],
+ [
+  "Предмет Corrupted: Reveal дозволено, інші зміни — ні.",
+  "Corrupted item: Reveal is allowed, other changes are not."
+ ],
+ [
+  "Unrevealed-мод стане обраним Desecrated",
+  "The Unrevealed mod becomes the chosen Desecrated"
+ ],
+ [
+  "Варіанти випадкові; потрібного може не бути.",
+  "Options are random; the one you want may not appear."
+ ],
+ [
+  "У базі лише звичайний пул: ексклюзивні варіанти Amanamu/Kurgal/Ulaman можуть трапитися в грі, але тут не перелічені.",
+  "Only the ordinary pool is in the database: exclusive Amanamu/Kurgal/Ulaman options can appear in the game but are not listed here."
+ ],
+ [
+  "Усі 3 варіанти погані →",
+  "All 3 options are bad →"
+ ],
+ [
+  "Omen of Abyssal Echoes: другий набір.",
+  "Omen of Abyssal Echoes: a second set."
+ ],
+ [
+  "Omen of Abyssal Echoes (якщо є) дає другий набір.",
+  "Omen of Abyssal Echoes (if you have one) gives a second set."
+ ],
+ [
+  "Інакше оберіть найменш шкідливий; пізніше його можна зняти Omen of Light + Orb of Annulment.",
+  "Otherwise pick the least harmful; it can be removed later with Omen of Light + Orb of Annulment."
+ ],
+ [
+  "Вставте предмет після вибору — застосунок позначить Reveal виконаним.",
+  "Paste the item after choosing — the app will mark Reveal as done."
+ ],
+ [
+  "Forgemark замість «",
+  "Forgemark instead of «"
+ ],
+ [
+  "і оберіть мод «",
+  "and choose the mod «"
+ ],
+ [
+  "». Його одразу замінено на",
+  "». It is immediately replaced with"
+ ],
+ [
+  "Forgemark прибирає САМЕ обраний мод — цінні моди не ризикують (на відміну від Chaos/Annul/Abyss з випадковим видаленням). Після Reforging на його місці з'явиться випадковий Fractured-мод зі звичайного пулу",
+  "A Forgemark removes EXACTLY the chosen mod — valuable mods are not at risk (unlike Chaos/Annul/Abyss with random removal). After Reforging a random Fractured mod from the ordinary pool appears in its place"
+ ],
+ [
+  "рівня ≥",
+  "of level ≥"
+ ],
+ [
+  ". Це завершальний крок: Fractured-мод не можна змінити, а на предмет із Fractured-модом більше не можна поставити Forgemark; Reforging — один раз на предмет.",
+  ". This is a final step: a Fractured mod cannot be changed, and an item with a Fractured mod can no longer take a Forgemark; Reforging is once per item."
+ ],
+ [
+  "Pending Forgemark на місці «",
+  "Pending Forgemark in place of «"
+ ],
+ [
+  "». Кількість модів не змінюється.",
+  "». The mod count does not change."
+ ],
+ [
+  "Вибір мода — ваш; результат Reforging випадковий і стане незмінним.",
+  "You choose the mod; the Reforging result is random and becomes permanent."
+ ],
+ [
+  "Нецільовий Fractured-мод після Reforging не можна прибрати звичайною валютою — тому Forgemark іде останнім.",
+  "An off-target Fractured mod after Reforging cannot be removed with ordinary currency — that is why the Forgemark comes last."
+ ],
+ [
+  "Forgemark → випадковий Fractured-мод",
+  "Forgemark → a random Fractured mod"
+ ],
+ [
+  "Upgrading Forgemark → той самий мод +1 Tier",
+  "Upgrading Forgemark → the same mod +1 tier"
+ ],
+ [
+  "Маркери:",
+  "Markers:"
+ ],
+ [
+  ". Кожен тип обробляється своїм правилом.",
+  ". Each type follows its own rule."
+ ],
+ [
+  ". Маркери перетворяться на моди; Reforging — один раз на предмет.",
+  ". The markers turn into mods; Reforging is once per item."
+ ],
+ [
+  "Bloodforged-пул у базі не завантажено — результат покаже гра.",
+  "The Bloodforged pool is not loaded in the database — the game will show the result."
+ ],
+ [
+  "Результат Forgemark випадковий (зі звичайного пулу).",
+  "The Forgemark result is random (from the ordinary pool)."
+ ],
+ [
+  "Детерміновано: підвищення Tier.",
+  "Deterministic: tier upgrade."
+ ],
+ [
+  "Нецільовий Fractured-мод: він залишиться назавжди; план покаже Best Available або інші способи для вільних слотів.",
+  "An off-target Fractured mod: it stays forever; the plan will show Best Available or other ways to fill free slots."
+ ],
+ [
+  "Вставте предмет після Reforging — застосунок розпізнає Fractured / Bloodforged моди.",
+  "Paste the item after Reforging — the app will recognise Fractured / Bloodforged mods."
+ ],
+ [
+  "до мода «",
+  "to the mod «"
+ ],
+ [
+  "Upgrading Forgemark не замінює мод випадковим: після Reforging той самий мод стає на 1 Tier кращим (",
+  "An Upgrading Forgemark does not replace the mod with a random one: after Reforging the same mod becomes 1 tier better ("
+ ],
+ [
+  "). Доступно в Актах",
+  "). Available in Acts"
+ ],
+ [
+  "для предметів з Item Level ≤",
+  "for items with Item Level ≤"
+ ],
+ [
+  "Той самий мод, T",
+  "Same mod, T"
+ ],
+ [
+  ". Reforging — один раз на предмет.",
+  ". Reforging is once per item."
+ ],
+ [
+  "Число всередині нового тиру випадкове.",
+  "The number within the new tier is random."
+ ],
+ [
+  "Необов'язково: робіть, якщо інших кроків Reforging не плануєте.",
+  "Optional: do it if you plan no other Reforging steps."
+ ],
+ [
+  "Зняти Desecrated-мод",
+  "Remove the Desecrated mod"
+ ],
+ [
+  "Активуйте Omen of Light, потім застосуйте Orb of Annulment.",
+  "Activate Omen of Light, then apply an Orb of Annulment."
+ ],
+ [
+  "Omen of Light змушує Annulment видалити лише Desecrated-мод. Він один — «",
+  "Omen of Light makes the Annulment remove only the Desecrated mod. There is just one — «"
+ ],
+ [
+  "», тому видалення детерміноване. Після цього предмет знову можна Desecrate.",
+  "», so the removal is deterministic. After that the item can be Desecrated again."
+ ],
+ [
+  "Фінальне перекидання чисел",
+  "Final reroll of the numbers"
+ ],
+ [
+  "Застосуйте Divine Orb лише після того, як склад модів остаточний.",
+  "Apply a Divine Orb only once the set of mods is final."
+ ],
+ [
+  "Низькі ролли:",
+  "Low rolls:"
+ ],
+ [
+  "Нові моди ще невідомі — вирішіть після вставки готового предмета.",
+  "The new mods are not known yet — decide after pasting the finished item."
+ ],
+ [
+  "Низьких роллів немає — крок можна пропустити.",
+  "No low rolls — the step can be skipped."
+ ],
+ [
+  "Ті самі 6 модів, інші числа.",
+  "The same 6 mods, different numbers."
+ ],
+ [
+  "Числа можуть стати гіршими; тир не змінюється.",
+  "The numbers can get worse; the tier does not change."
+ ],
+ [
+  "Ролли погіршилися — це допустимий результат Divine.",
+  "The rolls got worse — an acceptable Divine outcome."
+ ],
+ [
+  "Готово.",
+  "Done."
+ ],
+ [
+  "LOCKED: дія може знищити закріплений мод —",
+  "LOCKED: the action can destroy a locked mod —"
+ ],
+ [
+  ". Потрібне підтвердження.",
+  ". Confirmation required."
+ ],
+ [
+  "Без видалення модів",
+  "No mod removal"
+ ],
+ [
+  "Лише додавання модів (Essence, Exalted, Abyss на вільний слот). При невдачі — Best Available замість ризикованих замін.",
+  "Only adding mods (Essence, Exalted, Abyss into a free slot). On failure — Best Available instead of risky replacements."
+ ],
+ [
+  "Рекомендований баланс",
+  "Recommended balance"
+ ],
+ [
+  "Додавання + Abyss (вибір 1 з 3) для останнього слота + точкові заміни (Whittling / Abyss / Light / Erasure) лише за конкретної цілі.",
+  "Adding + Abyss (pick 1 of 3) for the last slot + targeted replacements (Whittling / Abyss / Light / Erasure) only for a specific target."
+ ],
+ [
+  "Ancient Bone (мод ≥40) з Abyssal Echoes, Greater/Perfect Exalted, Omen of Greater Exaltation, Fracturing перед ризикованими кроками.",
+  "Ancient Bone (mod ≥40) with Abyssal Echoes, Greater/Perfect Exalted, Omen of Greater Exaltation, Fracturing before risky steps."
+ ],
+ [
+  "Вільний слот",
+  "Free slot"
+ ],
+ [
+  "чекає Reveal у Well of Souls",
+  "awaiting Reveal at the Well of Souls"
+ ],
+ [
+  "наступна Desecration замінить його",
+  "the next Desecration will replace it"
+ ],
+ [
+  ") потребує iLvl",
+  ") requires iLvl"
+ ],
+ [
+  "— на iLvl",
+  "— at iLvl"
+ ],
+ [
+  "максимум T",
+  "max T"
+ ],
+ [
+  "ключовий",
+  "key"
+ ],
+ [
+  "цільовий",
+  "target"
+ ],
+ [
+  "допустимий",
+  "acceptable"
+ ],
+ [
+  "слабкий",
+  "weak"
+ ],
+ [
+  "замінити",
+  "replace"
+ ],
+ [
+  "не розпізнано",
+  "not recognised"
+ ],
+ [
+  "очікує Reveal / Desecration",
+  "awaiting Reveal / Desecration"
+ ],
+ [
+  "QUALITY 6/6 — усі моди цільові",
+  "QUALITY 6/6 — all mods on target"
+ ]
+]

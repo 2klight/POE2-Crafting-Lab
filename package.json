@@ -1,0 +1,104 @@
+{
+  "name": "poe2-crafting-lab",
+  "version": "5.5.0",
+  "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/engine.test.cjs && node tests/v53.test.cjs && node tests/v2.test.cjs && node tests/v3.test.cjs && node tests/v4.test.cjs && node tests/importer.test.cjs && node tests/methods.test.cjs && node tests/i18n.test.cjs && node tests/final.test.cjs && node tests/prices.test.cjs && node tests/dbupdate.test.cjs && node tests/tz47.test.cjs && node tests/optimal.test.cjs && node tests/master.test.cjs && node tests/v33.test.cjs && node tests/ui51.test.cjs",
+    "test:e2e": "node build.mjs && node tests/e2e.mjs && node tests/e2e-crafted.mjs && node tests/e2e-tools.mjs && node tests/e2e-i18n.mjs && node tests/e2e-prices-db.mjs && node tests/e2e-settings.mjs && node tests/e2e-ui-buttons.mjs && node tests/e2e-update.mjs",
+    "import:data": "node scripts/import-poe2-data.mjs",
+    "test:real-data": "PCL_SNAPSHOT=./src/data-snapshot.js node tests/engine.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v53.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v2.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v3.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v4.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/methods.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/i18n.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/final.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/prices.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/tz47.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/optimal.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/master.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v33.test.cjs && node tests/invariants.test.cjs && node tests/ui51.test.cjs",
+    "test:go": "cd windows && go test ./internal/service/",
+    "reports": "node tools/reports.cjs"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.50.0"
+  },
+  "releaseNotes": [
+    {
+      "uk": "5.5.0 — Оновлений інтерфейс: іконки Lucide на бічній панелі, у шапці, заголовках карток і кнопках; вбудовані шрифти Fira Sans та IBM Plex Mono (кирилиця, працюють офлайн); підписи без капсу, щільніші панелі з чіткою рамкою, акцент лише на активному інструменті, головній дії та наступному кроці. Код на GitHub: github.com/2klight/POE2-Crafting-Lab.",
+      "en": "5.5.0 — Refreshed interface: Lucide icons in the sidebar, header, card titles and buttons; embedded Fira Sans and IBM Plex Mono (Cyrillic, offline); sentence-case labels, firmer panels, the accent kept for the active tool, the main action and the next step. Source on GitHub: github.com/2klight/POE2-Crafting-Lab."
+    },
+    {
+      "uk": "5.4.0 — Автооновлення: застосунок сам перевіряє нові версії на GitHub (2klight/POE2-Crafting-Lab), показує кнопку «Оновити до …», завантажує інсталятор, перевіряє цифровий підпис релізу й SHA-256, встановлює й перезавантажує вікно; дані зберігаються. Посилання (трейд, гайди, джерела) відкриваються в основному браузері комп'ютера.",
+      "en": "5.4.0 — Automatic updates: the app checks GitHub (2klight/POE2-Crafting-Lab) for new versions, shows an \"Update to …\" button, downloads the installer, verifies the release signature and SHA-256, installs it and reloads the window; your data is kept. Links (trade, guides, sources) open in the computer's default browser."
+    },
+    {
+      "uk": "5.3.1 — Прайс-чек: пошук на трейді зі статусом Instant Buyout (securable), а якщо трейд його відхилить — один повтор з online; відповідь пошуку розбирається терпиміше; редиректи не виконуються; додано Referer сторінки пошуку. Якщо ціни немає, картка показує, що саме відповів трейд, і кнопку «Відкрити такий самий пошук на трейді»; остання дивна відповідь зберігається у trade-last-error.json.",
+      "en": "5.3.1 — Price check: trade search with the Instant Buyout status (securable), one retry with online if the site refuses it; the search answer is parsed leniently; redirects are not followed; the search page is sent as Referer. Without a price the card shows what the trade site answered and an \"Open the same search on the trade site\" button; the last odd answer is kept in trade-last-error.json."
+    },
+    {
+      "uk": "5.3.0 — Фінальний крок для броні та зброї: якщо гнізд немає — Artificer's Orb + Greater Iron Rune (броня: +18% Armour/Evasion/ES; зброя ближнього/дальнього бою: +18% фізичного урону; жезли й посохи: +50% урону чарами — дані гри); вільне гніздо — лише руна; зайняте — нічого. Прайс-чек готового предмета на офіційному трейді PoE 2 (лише EXE): один пошук і найдешевші лоти, оцінка в Chaos / Divine за курсом poe.ninja тієї ж ліги, посилання на пошук; ліміти GGG дотримуються, без входу й cookies.",
+      "en": "5.3.0 — Final step for armour and weapons: with no socket — Artificer's Orb + Greater Iron Rune (armour: +18% Armour/Evasion/ES; martial weapons: +18% Physical Damage; wands and staves: +50% Spell Damage — game data); a free socket — the rune only; a filled one — nothing. Price check of a finished item on the official PoE 2 trade site (EXE only): one search and the cheapest listings, estimate in Chaos / Divine at the poe.ninja rate of the same league, link to the search; GGG rate limits obeyed, no login or cookies."
+    },
+    {
+      "uk": "5.2.5 — Перегляд крафтів за довідником 1.0. Броня, чоботи, пояси, щити, амулети: Essence іде в життя, поки його немає (резисти добирає Dextral Exaltation). Жезли / посохи / фокуси: «+рівні заклинань» — префікс і головна ціль, сильний старт (+4 посох) більше не відправляється «на нову базу». Фізична зброя: лише фізична Essence (Abrasion), а не стихійна; луки й арбалети отримують Astrid's Creativity + Perfect Essence of Battle. У «Найкращі гайди» — 10 карток довідника з кроками, таймкодами й стоп-умовами. Загальна перевірка — 16 правил.",
+      "en": "5.2.5 — Crafts reviewed against the 1.0 reference. Armour, boots, belts, shields, amulets: the Essence goes to Life while it is missing (resistances come from Dextral Exaltation). Wands / staves / foci: \"+spell levels\" is a Prefix and the main target; a strong start (+4 staff) is no longer sent to \"a new base\". Physical weapons: only the physical Essence (Abrasion), never an elemental one; bows and crossbows get Astrid's Creativity + Perfect Essence of Battle. Best Guides: 10 reference cards with steps, timecodes and stop conditions. The general check now has 16 rules."
+    },
+    {
+      "uk": "5.2.4 — Атакувальна зброя: Essence на Magic-предметі — фізичний урон (Greater Essence of Abrasion), а не Haste; план враховує ліміт crafted-модів і додає Astrid's Creativity перед Omen of Dextral Crystallisation + Perfect Essence of Battle (+3 до рівня умінь атаки). Рядок «+3 to Level of all Attack Skills» тепер розпізнається. У «Найкращі гайди» додано покроковий крафт фізичного дворучного меча (Diztoh).",
+      "en": "5.2.4 — Attack weapons: the Magic Essence is physical damage (Greater Essence of Abrasion), not Haste; the plan respects the crafted-mod limit and adds Astrid's Creativity before Omen of Dextral Crystallisation + Perfect Essence of Battle (+3 to Level of all Attack Skills). The line “+3 to Level of all Attack Skills” is now recognised. Best Guides gets a step-by-step physical two-hand sword craft (Diztoh)."
+    },
+    {
+      "uk": "5.2.3 — Forgemark за правилами 1.0: міток на предмет — скільки завгодно, Reforging — один раз, після нього нові Forgemark неможливі. Якщо на предметі вже є Forgemark, план спершу пропонує позначити й інші непотрібні моди і лише потім іти на Varric's Reforging Bench — замість дорогих Omen після нього. Розпізнаються Desecrated-моди з простого Ctrl+C (напр. «+15% to Fire and Chaos Resistances»). Звичайні матеріали вище iLvl 64 позначено як спірні. Загальна перевірка розширена до 10 правил (190 предметів з Forgemark, 95 з Fractured).",
+      "en": "5.2.3 — Forgemarks follow the 1.0 rules: any number of marks per item, one Reforging, no new Forgemark after it. With a Forgemark already on the item, the plan first marks the other unwanted mods and only then sends the item to Varric's Reforging Bench — instead of expensive Omens afterwards. Desecrated mods are recognised from a plain Ctrl+C (e.g. “+15% to Fire and Chaos Resistances”). Basic materials above iLvl 64 are flagged as disputed. The general check now has 10 rules (190 items with a Forgemark, 95 with a Fractured mod)."
+    },
+    {
+      "uk": "5.2.2 — Сильний тир більше не «сміття»: мод з тиром у верхній чверті для свого рівня предмета (або T1/T2 з тексту гри) не видаляється автоматично — ні обов'язковим, ні необов'язковим кроком. Мод, що випав на цій базі, не буває «не для цього класу» (наприклад, урон атакам на рукавицях). Якщо всі моди добрі, план показує підказку: замініть непотрібний мод самі через Forgemark (ви обираєте мод) → Varric's Reforging Bench, а Upgrading Forgemark підніме тир. Нова перевірка: 8 правил на тисячах згенерованих предметів 19 класів.",
+      "en": "5.2.2 — A strong tier is no longer “junk”: a mod in the top quarter of tiers for its item level (or T1/T2 from the game text) is never removed automatically — neither as a mandatory nor as an optional step. A mod that rolled on this base is never “wrong for the class” (e.g. attack damage on gloves). When all mods are good, the plan shows a hint: replace a mod you don't want yourself with a Forgemark (you choose the mod) → Varric's Reforging Bench; an Upgrading Forgemark raises a tier. New check: 8 rules on thousands of generated items across 19 classes."
+    },
+    {
+      "uk": "5.2.1 — Magic-предмети: застосунок більше не пропонує Omen of Dextral/Sinistral Annulment перед Essence для модів, які просто не є пріоритетом профілю (наприклад, T1 Rarity на рукавицях). Конкуренція за слот рахується за місткістю Rare (3+3), сильний тир — CONDITIONAL, а не «мусор». Нове правило перевірки NEG-15.",
+      "en": "5.2.1 — Magic items: no more Omen of Dextral/Sinistral Annulment before the Essence for mods that are merely not a profile priority (e.g. T1 Rarity on gloves). Slot competition uses the Rare capacity (3+3); a strong tier is CONDITIONAL, not junk. New validation rule NEG-15."
+    },
+    {
+      "uk": "5.2.0 — Стабілізація (Master Spec v3.3). Парсер зберігає діапазони crafted-модів із буфера; ревізії показують ADDED / REMOVED / CHANGED / PRESERVED; кеш прив'язаний до ревізії й версії даних. Каталізатори: 26 штук і Omen of Catalysing Exaltation як дані з доказами (класи, теги, заміна якості, максимум якості Breach Ring, витрата якості), необов'язковий фінальний крок Catalyst, жодних вигаданих множників. Перевірка маршрутів A–F з класом маршруту (VALID / VALID WITH RANDOM RISK / CONDITIONAL / ESTIMATED / BLOCKED / REJECTED) і точною причиною, коли плану немає. Perfect Essences на Rare: ризик випадкового видалення, моди під ризиком, Crystallisation. Varric's Reforging Bench замість помилкового Forgemaster's Bench для Forgemark / Bloodmark. Виправлено категорію «% of Armour also applies to Elemental Damage» (більше не «шкода»). Кнопки інформації й «Крафт» вирівняно на 100/125/150 %.",
+      "en": "5.2.0 — Stabilisation (Master Spec v3.3). The parser keeps crafted-mod ranges from the clipboard; revisions show ADDED / REMOVED / CHANGED / PRESERVED; the cache is keyed by revision and data version. Catalysts: all 26 and Omen of Catalysing Exaltation as evidence-backed data (classes, tags, quality replacement, Breach Ring maximum quality, quality consumption), optional final Catalyst step, no invented multipliers. Route validation A–F with a route class (VALID / VALID WITH RANDOM RISK / CONDITIONAL / ESTIMATED / BLOCKED / REJECTED) and the exact reason when no plan exists. Perfect Essences on Rares: random-removal risk, at-risk mods, Crystallisation. Varric's Reforging Bench instead of the wrong Forgemaster's Bench for Forgemarks / Bloodmarks. Fixed the category of “% of Armour also applies to Elemental Damage” (no longer “damage”). Info and “Crafting” buttons aligned at 100/125/150 %."
+    },
+    {
+      "uk": "5.1.0 — Модуль Market Valuation видалено. Глобальна гаряча клавіша сканування предмета з буфера обміну (налаштовується, працює, коли застосунок згорнуто). Нова розкладка Workshop: компактна шапка, бічна панель інструментів, дві робочі колонки. Вікно Settings: гаряча клавіша (статус Active / Conflict / Not Registered), палітри Workshop Green / Dark Amber / Dark Blue, скидання. Менше тексту на головному екрані: пояснення — за кнопками «Чому?» і «Докладніше».",
+      "en": "5.1.0 — Market Valuation removed. Global hotkey that scans the item from the clipboard (configurable, works while the app is minimised). New Workshop layout: compact header, tool sidebar, two working columns. Settings window: hotkey (Active / Conflict / Not Registered status), Workshop Green / Dark Amber / Dark Blue palettes, reset. Less text on the main screen: explanations behind “Why?” and “More”."
+    },
+    {
+      "uk": "4.9.0 — Decision Trace і Developer Diagnostics (експорт звіту, регресійні перевірки в застосунку), єдиний реєстр дій, Whittling за найменшим рівнем мода (з кандидатами), Greater/Perfect лише для доброго предмета й з урахуванням ціни, порівняння всіх Essences (зокрема Opulence, ціль Magic Find), Catalyst Optimizer (26 каталізаторів), ринкова оцінка результату (PROFITABLE / NOT PROFITABLE / MARKET DATA MISSING), теги модів у базі, вставка з буфера",
+      "en": "4.9.0 — Decision Trace and Developer Diagnostics (report export, in-app regression checks), unified action registry, Whittling by lowest modifier level (with candidates), Greater/Perfect only on a good item and price-aware, every Essence compared (incl. Opulence, Magic Find goal), Catalyst Optimizer (26 catalysts), market value of the result (PROFITABLE / NOT PROFITABLE / MARKET DATA MISSING), modifier tags in the data, paste from clipboard"
+    },
+    {
+      "uk": "4.8.0 — Optimal Craft порівнює повні маршрути: Normal / Greater / Perfect перевіряються перед кожною дією (мінімальний рівень мода з даних гри), Abyss аналізується для кожного сумісного предмета й використовується лише коли виграє порівняння, у плані видно причини вибору й запасний маршрут",
+      "en": "4.8.0 — Optimal Craft compares complete routes: Normal / Greater / Perfect are checked before every action (minimum modifier level from the game data), Abyss is analysed for every compatible item and used only when it wins the comparison; the plan shows the reasons and a fallback route"
+    },
+    {
+      "uk": "4.7.0 — курси валют поточної ліги (poe.ninja через локальний сервіс із кешем), 1 Divine = X Chaos у шапці, Currency Monitor, вартість кожного кроку й усього плану в Chaos, Budget Manager із запасами, автооновлення ігрової бази з перевіркою, staging і відкатом; виправлено оцінку Armour на броні (була «damage»)",
+      "en": "4.7.0 — current-league currency rates (poe.ninja through a local caching service), 1 Divine = X Chaos in the header, Currency Monitor, Chaos cost of every step and the whole plan, Budget Manager with inventory, automatic game-data updates with validation, staging and rollback; fixed Armour mods on armour being rated as damage"
+    },
+    {
+      "uk": "4.6.0 — чесні випадкові результати: Greater Exaltation може покласти обидва моди на одну сторону, план показує розклад сторін, гілки результатів і «ймовірність невідома»; Forgemark/Abyss більше не підставляються автоматично — заміна слабкого мода лише як ваш вибір із порівнянням способів; короткі картки плану з «Чому? / Деталі»; версія для Windows (.exe)",
+      "en": "4.6.0 — honest random outcomes: Greater Exaltation can put both mods on one side, the plan shows side layouts, outcome branches and 'probability unknown'; Forgemark/Abyss are no longer inserted automatically — replacing a weak mod is your choice with methods compared; short plan cards with 'Why? / Details'; Windows build (.exe)"
+    },
+    {
+      "uk": "4.5.0 — інтерфейс українською та англійською з миттєвим перемиканням, компактний екран «спочатку дія», бібліотека «Найкращі гайди», перейменування матеріалів 1.0.0c (Sanguar), усі іконки методів локально",
+      "en": "4.5.0 — Ukrainian and English interface with instant switching, compact action-first screen, Best Guides library, 1.0.0c material renames (Sanguar), all method icons local"
+    },
+    {
+      "uk": "4.4.0 — результати Essences і Alloys зі сторінки PoE2DB, зіставлені з модами гри; локальні іконки з гри",
+      "en": "4.4.0 — Essence and Alloy outcomes from the PoE2DB page, matched to game mods; local in-game icons"
+    },
+    {
+      "uk": "4.3.0 — реєстр методів крафту і звіт про покриття, версія застосунку окремо від версії даних, вікно діагностики",
+      "en": "4.3.0 — crafting method registry and coverage report, app version separate from data version, diagnostics window"
+    },
+    {
+      "uk": "4.2.0 — імпортовано дані PoE2 з клієнта (RePoE): 1941 база, 542 пули",
+      "en": "4.2.0 — PoE2 client data imported (RePoE): 1941 bases, 542 pools"
+    },
+    {
+      "uk": "4.1.0 — офлайн-імпорт даних",
+      "en": "4.1.0 — offline data import"
+    },
+    {
+      "uk": "4.0.0 — Omen Optimizer, Quality Analyzer, шість інструментів",
+      "en": "4.0.0 — Omen Optimizer, Quality Analyzer, six tools"
+    }
+  ]
+}

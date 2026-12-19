@@ -1,0 +1,65 @@
+# PoE2 Crafting Lab 5.2.0 — Windows test report
+
+## Done in the build environment (Linux, cross-compiled)
+| Check | Result |
+|---|---|
+| Go 1.24 cross-compile windows/amd64, CGO off, `-H windowsgui` | built |
+| `go vet` (GOOS=windows) | clean |
+| PE header: AMD64, subsystem WINDOWS_GUI (no console window) | ok |
+| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.5.0.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
+| Embedded page is byte-identical to `dist/poe2-crafting-lab.html` | ok |
+| No API keys / passwords / tokens in exe or page | ok |
+| Local service (`internal/service`): price proxy, ETag, intervals, stale copy, token + Host checks, DB staging/activate/rollback, hotkey combos, settings.json, clipboard events | `go test` 9/9 on Linux |
+| Hotkey thread (RegisterHotKey), clipboard reader (CF_UNICODETEXT), window focus | compiled + `go vet` only — needs a Windows run (checklist 17–23) |
+| Same service as `pcl-server` + mock poe.ninja / RePoE + Chromium: rates, league switch, outage, costs, budget, database update and rollback | e2e ALL PASSED |
+| Code signing | **not signed** |
+
+## NOT done here
+The exes were **not run on Windows 10/11**: this environment has no Windows, no Wine and no VM.
+Please run the checklist below on a clean Windows 10 and Windows 11 before you distribute them.
+
+## Checklist for a clean Windows 10 / 11
+1. Download both exes. SmartScreen: "More info" → "Run anyway" (expected, unsigned).
+2. Setup.exe → "Yes": no admin prompt; Start menu + Desktop shortcuts appear.
+3. Start from the shortcut: a separate window opens (Edge app window), no console window, no browser tabs.
+4. Disconnect the internet, restart the app: it works (base-item pictures show short labels).
+5. Paste an item, switch Українська / English, close, reopen: item history and language are kept.
+6. Settings → Apps: "PoE2 Crafting Lab", version 5.2.0, publisher shown.
+7. Run Setup.exe again (also with the app open): "Update from … to 5.2.0"; history is still there afterwards.
+8. Uninstall → "No" (keep data): program folder and shortcuts gone, `%LOCALAPPDATA%\PoE2 Crafting Lab\profile` stays.
+9. Install again: old history is back. Uninstall → "Yes" (delete data): `%LOCALAPPDATA%\PoE2 Crafting Lab` is gone.
+10. Portable.exe from any folder: opens the app, installs nothing.
+11. Explorer → exe → Properties → Details: name, version 5.5.0.0, description, build id.
+12. With internet: header shows "1 Divine = … Chaos", league and time; Currency Monitor lists prices.
+13. Turn the internet off and restart the app: the same rate is shown with STALE; crafting still works.
+14. About → Game database update → "Check for update": "up to date" (or a new RePoE version to download and verify).
+15. Close the window and wait 10 minutes: no "PoE2 Crafting Lab" process left in Task Manager.
+16. In the game press Ctrl+C over an item, switch to the app, press "Paste from clipboard" (or Ctrl+Shift+V): Edge may ask once for clipboard permission; the item appears.
+17. Hotkey (TEST 2): in the game Ctrl+C over an item, then Ctrl+Shift+V (game in front, app minimised): the app window comes up with the item recognised (toast "Item recognised · revision #n"), Plan and Craft Progress updated.
+18. Copy plain text (e.g. in Notepad) and press the hotkey: "not a PoE 2 item" message, the item stays. Empty clipboard: "Clipboard is empty".
+19. Settings → Assign → Ctrl+Alt+V → Save: status Active; the new key scans, the old one no longer does. Assign a key another program owns (e.g. one registered by a screenshot tool): status Conflict, the old key keeps working.
+20. Close the app window, press the hotkey within 10 minutes: a window opens with the copied item.
+21. Settings → Dark Amber → Save, close the app, start it again: palette and hotkey kept. Run Setup.exe over it (update): still kept.
+22. In Task Manager: no elevated (administrator) process; the game keeps working with the hotkey registered.
+23. Windows at 1000 px wide and at 700 px: tool bar turns horizontal, columns stack, no horizontal scroll.
+24. 5.2.0: Display scaling 100 %, 125 % and 150 % (Settings → System → Display): the round "i" button and the gear are the same size and round; the "Крафт / Crafting" button's icon and label are on one line in Ukrainian and English.
+25. 5.2.0: paste a Breach Ring with Life + resistances: the plan ends with an optional "Catalyst: …" step (40 % quality); a Belt gets no Catalyst step.
+26. 5.2.0: paste a Rare two-hand mace with three Suffixes: Advanced → "Perfect Essences" lists Perfect Essence of Battle (+3), the at-risk Suffixes and Omen of Dextral Crystallisation.
+27. 5.2.0: a Forgemark route says "Varric's Reforging Bench" (no "Forgemaster's Bench") in Ukrainian and English.
+
+## 5.3.0 — price check on the live trade site (manual, Windows)
+
+1. Start the EXE, choose the current league in the price chip.
+2. Paste (Ctrl+C in game → hotkey) a finished Rare (all 6 slots used, plan shows only the "Final" socket step or nothing).
+3. Expected: the TRADE PRICE card shows "≈ N Divine (M Chaos)", the number of listings, and "Open the search on the trade site" opens the same search in the browser.
+4. Paste several finished items quickly: after GGG's limit the card says how many seconds to wait; no request is sent meanwhile.
+5. Paste an unfinished item: no TRADE PRICE card.
+6. 5.3.1: if the card says "Price unavailable", it now shows the trade site's own answer; the full answer is in `%LOCALAPPDATA%\PoE2 Crafting Lab\trade-last-error.json` (no personal data: the app sends no login or cookies).
+
+## 5.4.0 — links and self-update (manual, Windows)
+
+1. Click "Відкрити гайд" / "Відкрити пошук на трейді": the page opens in the default browser (not in the app window).
+2. Install 5.4.0 with Setup.exe. Publish a test release v5.4.1 (Setup, Portable, latest.json signed by build.sh) on GitHub.
+3. Start the app: within a few seconds the header shows "Оновити до 5.4.1". About → the same version with notes.
+4. Click it: "Встановлюю версію 5.4.1…" → the window reloads; About shows v5.4.1; item history is still there.
+5. Portable copy: the button opens the release page in the default browser instead.

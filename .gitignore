@@ -1,0 +1,16 @@
+# dependencies and build output
+node_modules/
+dist/
+test-results/
+tests/.out/
+tests/.bin/
+windows/out/
+windows/obj/
+windows/setup/payload/
+windows/launcher/app.html
+windows/**/*.syso
+reports/.*
+# release signing key — NEVER commit
+*.key
+release-keys/
+*release-key*.txt

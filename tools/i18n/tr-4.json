@@ -1,0 +1,798 @@
+[
+ [
+  "сторони гарантовано",
+  "sides guaranteed"
+ ],
+ [
+  "сторона випадкова",
+  "side random"
+ ],
+ [
+  "(найкращий за ресурсами)",
+  "(best by resources)"
+ ],
+ [
+  "рекомендація Omen Optimizer",
+  "Omen Optimizer recommendation"
+ ],
+ [
+  "точкове видалення «",
+  "targeted removal of «"
+ ],
+ [
+  "випадкове видалення на стороні",
+  "random removal on side"
+ ],
+ [
+  "видаляє мод з мінімальним рівнем",
+  "removes the mod with the lowest level"
+ ],
+ [
+  "План",
+  "Plan"
+ ],
+ [
+  "фіксований маршрут стратегії",
+  "fixed strategy route"
+ ],
+ [
+  "Модельна оцінка: найкращий маршрут —",
+  "Model estimate: best route —"
+ ],
+ [
+  "» (потрібний результат",
+  "» (desired result"
+ ],
+ [
+  "). Це Monte Carlo за моделлю рівних ваг, а не ігрова ймовірність.",
+  "). This is Monte Carlo on an equal-weight model, not the in-game probability."
+ ],
+ [
+  "Стратегія недоступна:",
+  "Strategy unavailable:"
+ ],
+ [
+  "Фіксований маршрут",
+  "Fixed route"
+ ],
+ [
+  "Адаптивно (",
+  "Adaptive ("
+ ],
+ [
+  "): план перераховується після кожного кроку",
+  "): the plan is recalculated after every step"
+ ],
+ [
+  "Усі кроки детерміновані — результат точний.",
+  "All steps are deterministic — the result is exact."
+ ],
+ [
+  "Точна ігрова ймовірність недоступна: ваги спавну PoE2 не опубліковано.",
+  "The exact in-game probability is unavailable: PoE2 spawn weights are not published."
+ ],
+ [
+  "Monte Carlo за моделлю рівних ваг (",
+  "Monte Carlo on an equal-weight model ("
+ ],
+ [
+  "спроб, seed",
+  "trials, seed"
+ ],
+ [
+  "Ігрова ймовірність: Unknown.",
+  "In-game probability: Unknown."
+ ],
+ [
+  "Не підходить для",
+  "Does not fit"
+ ],
+ [
+  "(лише",
+  "(only"
+ ],
+ [
+  "Лише для предметів iLvl ≤",
+  "Only for items with iLvl ≤"
+ ],
+ [
+  "Інший грейд.",
+  "A different grade."
+ ],
+ [
+  "Desecration працює лише на Rare (зараз",
+  "Desecration works only on Rare (now"
+ ],
+ [
+  "Corrupted — Desecration неможлива.",
+  "Corrupted — Desecration is impossible."
+ ],
+ [
+  "На предметі вже є Desecrated-мод (один на предмет). Omen of Light + Annulment прибере лише його.",
+  "The item already has a Desecrated mod (one per item). Omen of Light + Annulment removes only that one."
+ ],
+ [
+  "Група вже на предметі",
+  "Group already on the item"
+ ],
+ [
+  "— лише Desecration (",
+  "— Desecration only ("
+ ],
+ [
+  "Потрібний мод недоступний з цією кісткою/iLvl.",
+  "The wanted mod is unavailable with this bone/iLvl."
+ ],
+ [
+  "Потрібен, якщо на іншій стороні теж є вільний слот.",
+  "Needed if the other side also has a free slot."
+ ],
+ [
+  "Обидві сторони відкриті — без Omen мод може піти на іншу сторону.",
+  "Both sides are open — without an Omen the mod can go to the other side."
+ ],
+ [
+  "Інша сторона заповнена — Desecration і так потрапить у",
+  "The other side is full — the Desecration will land on"
+ ],
+ [
+  "; Omen зайвий.",
+  "anyway; the Omen is redundant."
+ ],
+ [
+  "Повторний набір із 3 варіантів: модельно",
+  "A second set of 3 options: model"
+ ],
+ [
+  "Потрібного мода немає в пулі — Echoes не допоможе.",
+  "The wanted mod is not in the pool — Echoes will not help."
+ ],
+ [
+  "На предметі вже є Desecrated-мод: Omen of Light + Annulment видалить лише його, потім можна повторити.",
+  "The item already has a Desecrated mod: Omen of Light + Annulment removes only that one, then you can repeat."
+ ],
+ [
+  "Потрібен лише для повторної спроби, коли Desecrated-мод уже є.",
+  "Needed only for another attempt when a Desecrated mod is already there."
+ ],
+ [
+  "Лише зброя й біжутерія; ексклюзивні моди Лічів не завантажено — не пропонується.",
+  "Weapons and jewellery only; exclusive Lich mods are not loaded — not suggested."
+ ],
+ [
+  "Desecration додає Unrevealed-мод; його треба розкрити у Well of Souls.",
+  "Desecration adds an Unrevealed mod; it must be revealed at the Well of Souls."
+ ],
+ [
+  "Пропонується",
+  "Offers"
+ ],
+ [
+  "варіанти, обирається один. З Omen of Abyssal Echoes — один повторний набір, можна обрати з будь-якого набору.",
+  "options, one is chosen. With Omen of Abyssal Echoes — one extra set, you can choose from either set."
+ ],
+ [
+  "Якщо на предметі 6/6, перед додаванням видаляється випадковий мод тієї ж сторони.",
+  "If the item is 6/6, a random mod of the same side is removed before adding."
+ ],
+ [
+  "Реальні варіанти відомі лише в грі — застосунок їх не вигадує.",
+  "Real options are known only in the game — the app does not invent them."
+ ],
+ [
+  "Включено",
+  "Included"
+ ],
+ [
+  "Desecrated-ексклюзивів (Amanamu / Kurgal / Ulaman) з даних клієнта гри.",
+  "Desecrated exclusives (Amanamu / Kurgal / Ulaman) from the game client data."
+ ],
+ [
+  "Ексклюзивні Desecrated-моди Amanamu / Kurgal / Ulaman не завантажено — показано загальний пул бази.",
+  "Exclusive Amanamu / Kurgal / Ulaman Desecrated mods are not loaded — the general base pool is shown."
+ ],
+ [
+  "Bloodforged-моди (домен conquerors у даних клієнта) — отримуються лише через Bloodvial + Reforging.",
+  "Bloodforged mods (conquerors domain in client data) — obtainable only via Bloodvial + Reforging."
+ ],
+ [
+  "Bloodforged-пулу в завантажених даних немає.",
+  "There is no Bloodforged pool in the loaded data."
+ ],
+ [
+  "Дані RePoE (клієнт гри):",
+  "RePoE data (game client):"
+ ],
+ [
+  "пулів, знімок",
+  "pools, snapshot"
+ ],
+ [
+  "Повні тири завантажено для:",
+  "Full tiers loaded for:"
+ ],
+ [
+  ". Інші класи — лише шаблони розпізнавання (без тирів).",
+  ". Other classes — recognition templates only (no tiers)."
+ ],
+ [
+  "Transmutation / Augmentation / Regal / Alchemy / Exalted / Chaos можуть додати мод випадково. Greater Exalted/Regal (рівень ≥35):",
+  "Transmutation / Augmentation / Regal / Alchemy / Exalted / Chaos can add the mod at random. Greater Exalted/Regal (level ≥35):"
+ ],
+ [
+  "немає тирів",
+  "no tiers"
+ ],
+ [
+  "спрямовують мод у",
+  "send the mod to"
+ ],
+ [
+  "; Omen of Greater Exaltation додає два моди за один Exalted Orb.",
+  "; Omen of Greater Exaltation adds two mods with one Exalted Orb."
+ ],
+ [
+  "Для цього класу немає Essence з цим модом.",
+  "No Essence with this mod for this class."
+ ],
+ [
+  "(рівень ≥",
+  "(level ≥"
+ ],
+ [
+  "→ Reveal у Well of Souls: мод може опинитися серед 3 варіантів (не гарантовано).",
+  "→ Reveal at the Well of Souls: the mod may be among the 3 options (not guaranteed)."
+ ],
+ [
+  "Немає кістки для цього класу.",
+  "No bone for this class."
+ ],
+ [
+  "→ випадковий Fractured-мод тієї ж сторони; цей мод можливий, але не гарантований.",
+  "→ a random Fractured mod of the same side; this mod is possible but not guaranteed."
+ ],
+ [
+  "Немає матеріалу для цього класу.",
+  "No material for this class."
+ ],
+ [
+  "Bloodforged-пул не опубліковано — спосіб не підтверджено.",
+  "The Bloodforged pool is not published — the method is not confirmed."
+ ],
+ [
+  "Пул цього класу не завантажено: тири, вимоги та способи отримання невідомі. Мод лише розпізнається парсером.",
+  "This class's pool is not loaded: tiers, requirements and ways to obtain it are unknown. The mod is only recognised by the parser."
+ ],
+ [
+  "див. джерело",
+  "see source"
+ ],
+ [
+  "Не опубліковано (Unknown)",
+  "Not published (Unknown)"
+ ],
+ [
+  "Шаблон розпізнавання парсера",
+  "Parser recognition template"
+ ],
+ [
+  "Маршрут із What-If Simulator.",
+  "Route from the What-If Simulator."
+ ],
+ [
+  "Випадковий результат",
+  "Random outcome"
+ ],
+ [
+  "Ігрова ймовірність невідома",
+  "In-game probability unknown"
+ ],
+ [
+  "Детермінований крок",
+  "Deterministic step"
+ ],
+ [
+  "комбінацій порівняно",
+  "combinations compared"
+ ],
+ [
+  "Крок",
+  "Step"
+ ],
+ [
+  "Unknown — ваги спавну PoE2 не опубліковано.",
+  "Unknown — PoE2 spawn weights are not published."
+ ],
+ [
+  "Результат випадковий: кроки з випадковим результатом не гарантують потрібний мод. Після кожного кроку вставляйте предмет і перераховуйте план.",
+  "The result is random: random steps do not guarantee the wanted mod. After every step paste the item and recalculate the plan."
+ ],
+ [
+  "Є кроки, які можуть знищити LOCKED-мод — потрібне підтвердження.",
+  "Some steps can destroy a LOCKED mod — confirmation required."
+ ],
+ [
+  "</h1><div class=\"meta\">PoE2 Crafting Lab · база даних PoE2",
+  "</h1><div class=\"meta\">PoE2 Crafting Lab · PoE2 database"
+ ],
+ [
+  "(знімок",
+  "(snapshot"
+ ],
+ [
+  ") · план створено",
+  ") · plan created"
+ ],
+ [
+  "· стратегія:",
+  "· strategy:"
+ ],
+ [
+  "Клас",
+  "Class"
+ ],
+ [
+  "Моди",
+  "Mods"
+ ],
+ [
+  "Мод",
+  "Mod"
+ ],
+ [
+  "Оцінка",
+  "Rating"
+ ],
+ [
+  "(після плану",
+  "(after the plan"
+ ],
+ [
+  "Цілі",
+  "Targets"
+ ],
+ [
+  "<span class=\"tag rnd\">випадковий</span>",
+  "<span class=\"tag rnd\">random</span>"
+ ],
+ [
+  "<span class=\"tag det\">детермінований</span>",
+  "<span class=\"tag det\">deterministic</span>"
+ ],
+ [
+  "<span class=\"tag\">необов'язковий</span>",
+  "<span class=\"tag\">optional</span>"
+ ],
+ [
+  "</div><div class=\"meta\">Навіщо:",
+  "</div><div class=\"meta\">Why:"
+ ],
+ [
+  "</div><div class=\"meta\">Очікування:",
+  "</div><div class=\"meta\">Expected:"
+ ],
+ [
+  "· Ризик:",
+  "· Risk:"
+ ],
+ [
+  "</div><div class=\"meta\">Ймовірність:",
+  "</div><div class=\"meta\">Probability:"
+ ],
+ [
+  "<div class=\"meta\">Альтернативи:",
+  "<div class=\"meta\">Alternatives:"
+ ],
+ [
+  "Ресурс",
+  "Resource"
+ ],
+ [
+  "Тип",
+  "Type"
+ ],
+ [
+  "К-сть",
+  "Qty"
+ ],
+ [
+  "</p><p class=\"meta\">Модель застосунку:",
+  "</p><p class=\"meta\">App model:"
+ ],
+ [
+  "· Дата створення плану:",
+  "· Plan created on:"
+ ],
+ [
+  "· знімок",
+  "· snapshot"
+ ],
+ [
+  "[випадковий]",
+  "[random]"
+ ],
+ [
+  "[детермінований]",
+  "[deterministic]"
+ ],
+ [
+  "Навіщо:",
+  "Why:"
+ ],
+ [
+  "Очікування:",
+  "Expected:"
+ ],
+ [
+  "Ймовірність:",
+  "Probability:"
+ ],
+ [
+  "Альтернативи:",
+  "Alternatives:"
+ ],
+ [
+  "Модель:",
+  "Model:"
+ ],
+ [
+  ") · Дата:",
+  ") · Date:"
+ ],
+ [
+  "→ після Essence (Rare 3/6)",
+  "→ after Essence (Rare 3/6)"
+ ],
+ [
+  "→ після Rib (Unrevealed Desecrated)",
+  "→ after Rib (Unrevealed Desecrated)"
+ ],
+ [
+  "Rare Boots 6/6 зі сміттєвими модами",
+  "Rare Boots 6/6 with junk mods"
+ ],
+ [
+  "Вставку не прийнято: помилка розбору",
+  "Paste rejected: parse error"
+ ],
+ [
+  "Текст змінився, але предмет розпізнано тим самим — перевірте попередження",
+  "The text changed but the item was recognised as the same — check the warning"
+ ],
+ [
+  "Повторна перевірка: предмет не змінився",
+  "Re-check: the item did not change"
+ ],
+ [
+  "Той самий предмет — змін немає",
+  "Same item — no changes"
+ ],
+ [
+  "Помилка розрахунку:",
+  "Calculation error:"
+ ],
+ [
+  "Ревізія <b>#",
+  "Revision <b>#"
+ ],
+ [
+  "не визначено",
+  "not determined"
+ ],
+ [
+  "Стан",
+  "State"
+ ],
+ [
+  "звичайний",
+  "normal"
+ ],
+ [
+  "Сокети",
+  "Sockets"
+ ],
+ [
+  "сторона:",
+  "side:"
+ ],
+ [
+  "\" aria-label=\"Рекомендація для мода\"><option value=\"\">Авто",
+  "\" aria-label=\"Recommendation for the mod\"><option value=\"\">Auto"
+ ],
+ [
+  "<p class=\"muted\">Явних модів немає.</p>",
+  "<p class=\"muted\">No explicit mods.</p>"
+ ],
+ [
+  "<div class=\"sectionlabel\">Implicit (не займають слотів)</div>",
+  "<div class=\"sectionlabel\">Implicit (do not use slots)</div>"
+ ],
+ [
+  "<div class=\"sectionlabel\">Руни / Soul Cores (не займають слотів)</div>",
+  "<div class=\"sectionlabel\">Runes / Soul Cores (do not use slots)</div>"
+ ],
+ [
+  "клас невідомий",
+  "class unknown"
+ ],
+ [
+  "Назва невідома",
+  "Name unknown"
+ ],
+ [
+  "Base Type невідомий",
+  "Base Type unknown"
+ ],
+ [
+  "<div class=\"purposebar\"><label>Призначення предмета <select id=\"purpose\" class=\"select mini\">",
+  "<div class=\"purposebar\"><label>Item purpose <select id=\"purpose\" class=\"select mini\">"
+ ],
+ [
+  "<div class=\"sectionlabel\">Explicit Modifiers — KEEP / REPLACE / CONDITIONAL / NEUTRAL · можна змінити вручну або закріпити (LOCKED)</div>",
+  "<div class=\"sectionlabel\">Explicit Modifiers — KEEP / REPLACE / CONDITIONAL / NEUTRAL · can be changed manually or locked (LOCKED)</div>"
+ ],
+ [
+  "<div class=\"banner unexpected\"><b>Вставку не прийнято — помилка розбору</b>",
+  "<div class=\"banner unexpected\"><b>Paste rejected — parse error</b>"
+ ],
+ [
+  "<br>Поточним залишається попередній стан (ревізія #",
+  "<br>The previous state remains current (revision #"
+ ],
+ [
+  "). Невдалу вставку збережено в історії.</div>",
+  "). The failed paste is saved in the history.</div>"
+ ],
+ [
+  "<div class=\"banner unexpected\"><b>Текст змінився, але модель предмета — ні</b>",
+  "<div class=\"banner unexpected\"><b>The text changed, but the item model did not</b>"
+ ],
+ [
+  "Не розпізнано:",
+  "Not recognised:"
+ ],
+ [
+  "Змінилися лише рядки, що не впливають на крафт (властивості, сокети в іншому форматі тощо).",
+  "Only lines that do not affect crafting changed (properties, sockets in another format, etc.)."
+ ],
+ [
+  "<div class=\"banner same\"><b>Повторну перевірку виконано</b>Вставлено той самий предмет (відбиток збігається): змін немає, аналіз перераховано заново.</div>",
+  "<div class=\"banner same\"><b>Re-check done</b>The same item was pasted (fingerprint matches): no changes, the analysis was recalculated.</div>"
+ ],
+ [
+  "<div class=\"banner same\"><b>Новий предмет</b>Інша база або Item Level — почато нову лінію історії. Попередню історію збережено.</div>",
+  "<div class=\"banner same\"><b>New item</b>A different base or Item Level — a new history line was started. The previous history is kept.</div>"
+ ],
+ [
+  "Предмет оновлено",
+  "Item updated"
+ ],
+ [
+  "Крок виконано, як заплановано — план перебудовано за новим предметом",
+  "Step done as planned — the plan was rebuilt for the new item"
+ ],
+ [
+  "Крок виконано, але випав нецільовий мод — план перебудовано",
+  "Step done, but an off-target mod appeared — the plan was rebuilt"
+ ],
+ [
+  "Результат відрізняється від очікуваного — старий рецепт скасовано, план побудовано заново",
+  "The result differs from the expectation — the old recipe was cancelled and the plan rebuilt"
+ ],
+ [
+  "<div>Рідкість:",
+  "<div>Rarity:"
+ ],
+ [
+  "<div>Змін у модах немає.</div>",
+  "<div>No mod changes.</div>"
+ ],
+ [
+  "</strong><em>вільно в Rare:",
+  "</strong><em>free in Rare:"
+ ],
+ [
+  "чекає Reveal",
+  "awaiting Reveal"
+ ],
+ [
+  "повторно не можна",
+  "cannot repeat"
+ ],
+ [
+  "Abyss доступний:",
+  "Abyss available:"
+ ],
+ [
+  "\"><small>Статус</small><strong>",
+  "\"><small>Status</small><strong>"
+ ],
+ [
+  "Профіль:",
+  "Profile:"
+ ],
+ [
+  "Профіль не знайдено",
+  "Profile not found"
+ ],
+ [
+  "КРАФТ ЗАВЕРШЕНО",
+  "CRAFT COMPLETE"
+ ],
+ [
+  "ДІЙ НЕМАЄ",
+  "NO ACTIONS"
+ ],
+ [
+  "є",
+  "yes"
+ ],
+ [
+  "гарантовано",
+  "guaranteed"
+ ],
+ [
+  "додати",
+  "add"
+ ],
+ [
+  "поза ціллю",
+  "off target"
+ ],
+ [
+  "Ціль:",
+  "Target:"
+ ],
+ [
+  "<div class=\"ilvl\"><b>Обмеження Item Level",
+  "<div class=\"ilvl\"><b>Item Level limits"
+ ],
+ [
+  "<div class=\"ilvl\">Пул модів для цієї бази не завантажено: тири й обмеження iLvl не перевіряються.</div>",
+  "<div class=\"ilvl\">The mod pool for this base is not loaded: tiers and iLvl limits are not checked.</div>"
+ ],
+ [
+  "Без валюти",
+  "No currency"
+ ],
+ [
+  "<p><b>Альтернативи:</b>",
+  "<p><b>Alternatives:</b>"
+ ],
+ [
+  "<div class=\"lockwarn\"><b>Потрібне підтвердження.</b>",
+  "<div class=\"lockwarn\"><b>Confirmation required.</b>"
+ ],
+ [
+  "виконано",
+  "done"
+ ],
+ [
+  "низький ризик",
+  "low risk"
+ ],
+ [
+  "високий ризик",
+  "high risk"
+ ],
+ [
+  "<dl class=\"stepgrid\"><dt>Кількість</dt><dd>",
+  "<dl class=\"stepgrid\"><dt>Quantity</dt><dd>"
+ ],
+ [
+  "</dd><dt>Стан</dt><dd class=\"state\">",
+  "</dd><dt>State</dt><dd class=\"state\">"
+ ],
+ [
+  "</dd><dt>Дія</dt><dd>",
+  "</dd><dt>Action</dt><dd>"
+ ],
+ [
+  "</dd><dt>Причина</dt><dd>",
+  "</dd><dt>Reason</dt><dd>"
+ ],
+ [
+  "</dd><dt>Очікується</dt><dd>",
+  "</dd><dt>Expected</dt><dd>"
+ ],
+ [
+  "</dd><dt>Ризик</dt><dd class=\"riskt\">",
+  "</dd><dt>Risk</dt><dd class=\"riskt\">"
+ ],
+ [
+  "<dt>Якщо невдача</dt><dd>",
+  "<dt>On failure</dt><dd>"
+ ],
+ [
+  "<dt>Наступне</dt><dd class=\"state\">",
+  "<dt>Next</dt><dd class=\"state\">"
+ ],
+ [
+  "</dd><dt>Далі</dt><dd>",
+  "</dd><dt>Then</dt><dd>"
+ ],
+ [
+  "<details class=\"stepmore\"><summary>Кандидати, ймовірність і альтернативи</summary>",
+  "<details class=\"stepmore\"><summary>Candidates, probability and alternatives</summary>"
+ ],
+ [
+  "Cost-Aware (за вашими цінами)",
+  "Cost-Aware (by your prices)"
+ ],
+ [
+  "</div><table><tr><th>Варіант</th><th>Omens</th><th>Orbs</th><th>Застосувань</th><th>Додасть</th><th>Сторони</th><th>Усі корисні*</th><th>Псування слота*</th></tr>",
+  "</div><table><tr><th>Option</th><th>Omens</th><th>Orbs</th><th>Uses</th><th>Adds</th><th>Sides</th><th>All useful*</th><th>Slot spoiled*</th></tr>"
+ ],
+ [
+  "<small>(за симетрією)</small>",
+  "<small>(by symmetry)</small>"
+ ],
+ [
+  "зайвий Omen",
+  "redundant Omen"
+ ],
+ [
+  "гарантовано",
+  "guaranteed"
+ ],
+ [
+  "випадкові",
+  "random"
+ ],
+ [
+  "неможливо",
+  "impossible"
+ ],
+ [
+  "</table><p class=\"muted\">* модель рівних ваг тирів, не ігрова ймовірність.",
+  "</table><p class=\"muted\">* equal-tier-weight model, not the in-game probability."
+ ],
+ [
+  "<div class=\"empty\">План не будується:",
+  "<div class=\"empty\">No plan can be built:"
+ ],
+ [
+  "недостатньо даних.",
+  "not enough data."
+ ],
+ [
+  "Поточна кількість модів — остаточна.",
+  "The current mod count is final."
+ ],
+ [
+  "<span class=\"rec\">· рекомендовано</span>",
+  "<span class=\"rec\">· recommended</span>"
+ ],
+ [
+  "підсумок",
+  "result"
+ ],
+ [
+  "не доходить до 6/6",
+  "does not reach 6/6"
+ ],
+ [
+  "<br>Ресурси за вдалих результатів: <b>",
+  "<br>Resources with successful outcomes: <b>"
+ ],
+ [
+  "</b> · випадкових кроків:",
+  "</b> · random steps:"
+ ],
+ [
+  "· з видаленням:",
+  "· with removal:"
+ ],
+ [
+  "<br>Очікувана кількість спроб у грі: Unknown (ваги PoE 2 не опубліковано). Модельна оцінка — у Симуляторі. Divine Orb до плану не входить.",
+  "<br>Expected attempts in game: Unknown (PoE 2 weights are not published). A model estimate is in the Simulator. Divine Orb is not part of the plan."
+ ],
+ [
+  "нецільовий результат",
+  "off-target outcome"
+ ],
+ [
+  "за планом",
+  "as planned"
+ ]
+]
