@@ -90,3 +90,10 @@ Archetype items for every class of the reference were planned and compared with 
 | 27 | CSS-drawn glyphs (house, "c", "i", dashed boxes) replaced by Lucide icons (ISC) as an inline SVG sprite — sidebar tiles, header, card titles, buttons | `tools/icons/build-icons.cjs` → `src/icons.js` (47 icons, ~10 KB, from react-icons/lu, Lucide v5.1.0); licence in `licenses/lucide-LICENSE.txt`. Names kept apart from the game-icon module (`PCL.UIIcons`, `#pcl-ui-icons`). |
 | 28 | Fonts: Manrope / DM Mono were referenced but never shipped (system fallback) | Fira Sans 400/500/600 and IBM Plex Mono 400 (SIL OFL 1.1), subset to Latin + Cyrillic (incl. ґ і ї є) + symbols, unhinted WOFF embedded (`tools/fonts/build-fonts.py` → `src/fonts.css`, ~200 KB); licences in `licenses/`. |
 | 29 | Visual layer "solid": sentence-case labels instead of tracked capitals, flat panels with firm borders, filled primary button, accent rule on the active tool and the next action; sidebar no longer wraps into a hidden second column when tall | `src/styles.css` (5.5 section). e2e-ui-buttons updated to SVG icons (icon centred, inside its tile, one nav height). Checked visually in the three themes. |
+
+## 5.5.1 — price check root cause (2026-12-19)
+
+| # | Change | Evidence |
+|---|---|---|
+| 30 | "unexpected search response" on every item | The user's 5.3.1 card showed the trade answer: `{"id":"H4sIAAAA…` — the 1.0 trade site returns a long gzip+base64url search id; `searchIDRe` allowed only 64 characters. Now any URL-safe id up to 8192 characters is accepted (Go RE2 repetition limit → separate length check). Test TestParseSearchLongBase64ID with the id from the user's screenshot. |
+| 31 | Card text | Failure: only "Price unavailable" + the same search on the trade site (reason in the tooltip and trade-last-error.json). Success: price, one line, buttons; notes under "Details". |

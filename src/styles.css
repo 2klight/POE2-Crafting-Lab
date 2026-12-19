@@ -615,3 +615,5 @@ details>summary,.budget summary,.stepmore summary{font-family:var(--ui)}
 .routestatus .rc{font:600 11px var(--ui);letter-spacing:.02em}
 .toolsnav{flex-wrap:nowrap}
 @media (max-width:900px){.toolsnav{flex-wrap:nowrap}.toolsnav .tnbtn{padding:4px 8px 4px 4px}.toolsnav .tnbtn.on::before{display:none}}
+.pcline{margin:0 0 10px;font:400 12.5px var(--ui);color:var(--n70)}
+.pcmore{margin-top:10px}.pcmore summary{font:500 12px var(--ui);color:var(--muted);cursor:pointer}.pcmore .pcnotes{margin-top:6px}

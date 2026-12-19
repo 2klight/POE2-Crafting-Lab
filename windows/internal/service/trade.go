@@ -79,7 +79,7 @@ func (e upstreamError) Error() string { return fmt.Sprintf("trade HTTP %d: %s", 
 
 var (
 	leagueRe   = regexp.MustCompile(`^[A-Za-z0-9 '()_\-.]{1,80}$`)
-	searchIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	searchIDRe = regexp.MustCompile(`^[A-Za-z0-9_\-=.~]+$`) // short "K7XZq0MT5" or 1.0 gzip+base64url "H4sI…"
 	itemIDRe   = regexp.MustCompile(`^[A-Za-z0-9]{8,128}$`)
 )
 
@@ -277,7 +277,7 @@ func parseSearch(b []byte) (id string, ids []string, total int, err error) {
 			}
 		}
 	}
-	if !searchIDRe.MatchString(id) {
+	if len(id) > 8192 || !searchIDRe.MatchString(id) {
 		return "", nil, 0, upstreamError{status: 200, msg: "unexpected search response: " + snippet(b)}
 	}
 	var list []json.RawMessage

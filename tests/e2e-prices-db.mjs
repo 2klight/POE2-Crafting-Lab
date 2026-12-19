@@ -41,7 +41,7 @@ try {
   const pb = await txt('#priceBody');
   check('PRICE 1: finished item → estimate from trade listings, converted with the league rate', /≈ 3 Divine/.test(pb) && /60 Chaos/.test(pb), pb.slice(0, 200));
   check('PRICE 2: says how many listings and that prices are asking prices', /23/.test(pb) && /(запитувані|asking)/i.test(pb), pb.slice(0, 300));
-  check('PRICE 3: link opens the same search on the trade site', /\/trade2\/search\/poe2\/Test%20League\/Mock1$/.test(await page.getAttribute('#priceBody a', 'href') || ''));
+  check('PRICE 3: 1.0 long search id accepted; link opens the same search on the trade site', /\/trade2\/search\/poe2\/Test%20League\/H4sIAAAA[A-Za-z0-9_-]+$/.test(await page.getAttribute('#priceBody a', 'href') || ''));
   check('PRICE 4: final socket step shown with its badge and noted in the price', /Greater Iron Rune/.test(await txt('#timeline')) && /(Фінал|Final)/.test(await txt('#timeline')) && /(Руна|rune)/i.test(pb));
   await paste(ITEM); await sleep(1500);
   check('PRICE 5: unfinished item → no price card', await page.$eval('#priceCard', e => e.classList.contains('hidden')));

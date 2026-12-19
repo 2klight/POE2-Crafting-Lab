@@ -237,3 +237,15 @@ func TestTradeSearchErrorBodyReachesThePage(t *testing.T) {
 		t.Fatal("debug file not written")
 	}
 }
+
+// 5.5.1: the 1.0 trade site answers with a long gzip+base64url search id ("H4sI…", user report, Conquerors of Wraeclast).
+func TestParseSearchLongBase64ID(t *testing.T) {
+	long := "H4sIAAAAAAAAA41Q0Q6CMAz8FdNnQkSEAI9-gq-GkAkiNpkDt04IZP_uJjHBxAf71F7vrpfOYFiwNVDNMlxMg4IKDLZWi7NEcBHwNKLHjuJxoQ43B5QM0VvIRaf5sxeq83BPklEvC-o8jM9RUkscB0GTJWW5z4vMMzsy4YLn9ElajOAupMUQ40o-Q1I4F_30SNNdVhTpdpf_4ZLFpXO1q"
+	id, ids, total, err := parseSearch([]byte(`{"id":"` + long + `","complexity":7,"result":["` + itemA + `"],"total":3}`))
+	if err != nil || id != long || len(ids) != 1 || total != 3 {
+		t.Fatalf("long id: %v %q", err, id)
+	}
+	if _, _, _, err := parseSearch([]byte(`{"id":"bad id with spaces","result":[],"total":0}`)); err == nil {
+		t.Fatal("id with spaces accepted")
+	}
+}

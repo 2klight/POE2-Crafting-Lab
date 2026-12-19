@@ -6,7 +6,7 @@
 | Go 1.24 cross-compile windows/amd64, CGO off, `-H windowsgui` | built |
 | `go vet` (GOOS=windows) | clean |
 | PE header: AMD64, subsystem WINDOWS_GUI (no console window) | ok |
-| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.5.0.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
+| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.5.1.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
 | Embedded page is byte-identical to `dist/poe2-crafting-lab.html` | ok |
 | No API keys / passwords / tokens in exe or page | ok |
 | Local service (`internal/service`): price proxy, ETag, intervals, stale copy, token + Host checks, DB staging/activate/rollback, hotkey combos, settings.json, clipboard events | `go test` 9/9 on Linux |
@@ -29,7 +29,7 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 8. Uninstall → "No" (keep data): program folder and shortcuts gone, `%LOCALAPPDATA%\PoE2 Crafting Lab\profile` stays.
 9. Install again: old history is back. Uninstall → "Yes" (delete data): `%LOCALAPPDATA%\PoE2 Crafting Lab` is gone.
 10. Portable.exe from any folder: opens the app, installs nothing.
-11. Explorer → exe → Properties → Details: name, version 5.5.0.0, description, build id.
+11. Explorer → exe → Properties → Details: name, version 5.5.1.0, description, build id.
 12. With internet: header shows "1 Divine = … Chaos", league and time; Currency Monitor lists prices.
 13. Turn the internet off and restart the app: the same rate is shown with STALE; crafting still works.
 14. About → Game database update → "Check for update": "up to date" (or a new RePoE version to download and verify).

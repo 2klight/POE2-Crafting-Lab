@@ -242,26 +242,25 @@
     else if (sm.estimateRaw) head = '≈ ' + fmtNum(sm.estimateRaw.amount) + ' ' + esc(sm.estimateRaw.currency) + ' <small>' + esc(_T('(курс этой валюты не загружен)')) + '</small>';
     else head = 'Price unavailable';
     const n = Math.min(5, sm.converted || (sm.estimateRaw ? sm.estimateRaw.n : 0));
-    const lines = [];
-    if (r.total) lines.push(_T('Медиана ') + n + _T(' самых дешёвых из ') + r.total + _T(' похожих лотов') + (sm.lowChaos !== null ? ' · ' + fmtNum(sm.lowChaos) + '–' + fmtNum(sm.highChaos) + ' Chaos' : '') + '.');
-    else lines.push(_T('Похожих лотов на трейде не найдено — цену оценить нельзя.'));
-    if (r.relaxed) lines.push(_T('Точных совпадений нет: в поиске один мод мог отличаться.'));
-    lines.push(_T('Учтено модов: ') + r.used.length + (r.skipped.length ? _T('; не найдено среди статов трейда: ') + r.skipped.join('; ') : '') + _T('. Значения — от 90% ваших.'));
+    const line = r.total ? _T('Медиана ') + n + _T(' самых дешёвых из ') + r.total + _T(' похожих лотов') + (sm.lowChaos !== null ? ' · ' + fmtNum(sm.lowChaos) + '–' + fmtNum(sm.highChaos) + ' Chaos' : '') : '';
+    const more = [];
+    if (r.relaxed) more.push(_T('Точных совпадений нет: в поиске один мод мог отличаться.'));
+    more.push(_T('Учтено модов: ') + r.used.length + (r.skipped.length ? _T('; не найдено среди статов трейда: ') + r.skipped.join('; ') : '') + _T('. Значения — от 90% ваших.'));
     const plan = an.strategies ? an.strategies[an.recommended] : null;
-    if (plan && plan.steps.some(s => s.kind === 'rune')) lines.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
-    lines.push(_T('Это запрашиваемые цены продавцов на ') + new Date(r.fetchedAt || Date.now()).toLocaleString() + (r.cached ? _T(' (повтор из кэша)') : '') + _T(' — ориентир, а не гарантия продажи.'));
-    return '<div class="pchead">' + head + '</div><ul class="pcnotes">' + lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="pcbtns">' +
-      (r.url ? '<a class="btn mini" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
-      '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>';
+    if (plan && plan.steps.some(s => s.kind === 'rune')) more.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
+    more.push(_T('Это запрашиваемые цены продавцов на ') + new Date(r.fetchedAt || Date.now()).toLocaleString() + (r.cached ? _T(' (повтор из кэша)') : '') + _T(' — ориентир, а не гарантия продажи.'));
+    const link = r.url || r.searchUrl;
+    return '<div class="pchead">' + head + '</div>' + (line ? '<p class="pcline">' + esc(line) + '</p>' : '') +
+      '<div class="pcbtns">' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
+      '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>' +
+      '<details class="pcmore"><summary>' + esc(_T('Подробнее')) + '</summary><ul class="pcnotes">' + more.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
   }
+  // No error text on the card (user request, 5.5.1): just "Price unavailable" and the same search on the trade site;
+  // the reason stays in the tooltip and in trade-last-error.json for a bug report.
   function priceErrHTML(e) {
-    const msg = e.code === 'rate_limited' ? _T('Трейд ограничил частоту запросов. Повторите через ') + (e.retryAfter || 60) + _T(' с — приложение до этого времени не обращается к трейду.')
-      : e.code === 'no-match' ? _T('Моды предмета не удалось сопоставить со статами трейда — оценки нет.')
-      : e.code === 'no-league' ? _T('Трейд не вернул список лиг — оценки нет.')
-      : e.code === 'no-service' ? _T('Локальный сервис приложения недоступен.')
-      : _T('Трейд ответил ошибкой: ') + (e.upstream ? 'HTTP ' + e.upstream + ' · ' : '') + e.message;
-    return '<div class="pchead">Price unavailable</div><p class="muted pcerr">' + esc(msg) + '</p><div class="pcbtns">' +
-      (e.searchUrl ? '<a class="btn mini" href="' + esc(e.searchUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть такой же поиск на трейде')) + '</a>' : '') +
+    const why = e.code === 'rate_limited' ? 'rate limited, retry in ' + (e.retryAfter || 60) + ' s' : (e.upstream ? 'HTTP ' + e.upstream + ' · ' : '') + (e.message || e.code || '');
+    return '<div class="pchead" title="' + esc(String(why).slice(0, 300)) + '">Price unavailable</div><div class="pcbtns">' +
+      (e.searchUrl ? '<a class="btn mini" href="' + esc(e.searchUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
       '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>';
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.id === 'priceAgain' && S.an) runPrice(S.an, true); });
