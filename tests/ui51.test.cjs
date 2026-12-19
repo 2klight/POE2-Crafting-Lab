@@ -7,15 +7,15 @@ let passed = 0, failed = 0; const results = [];
 const test = (n, fn) => { try { fn(); passed++; results.push([n, 'PASS']); console.log('PASS ' + n); } catch (e) { failed++; results.push([n, 'FAIL']); console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
 const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
 
-test('Market Valuation removed: no module, no panel, no buttons, no tests, no build entry', () => {
+test('Market Valuation (5.6.0, re-added at the user\'s request): new module only — the 5.0 market panel (comparables, manual adjustments) stays removed', () => {
   for (const f of ['market.js', 'market-ui.js']) assert.ok(!fs.existsSync(path.join(SRC, f)), f);
-  for (const f of ['market.test.cjs', 'e2e-market.mjs']) assert.ok(!fs.existsSync(path.join(__dirname, f)), f);
+  assert.ok(fs.existsSync(path.join(SRC, 'valuation.js')), 'valuation.js');
   const all = fs.readdirSync(SRC).filter(f => /\.(js|html)$/.test(f) && !/i18n-dict|data-snapshot|data-icons/.test(f)).map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n') + fs.readFileSync(path.join(__dirname, '..', 'build.mjs'), 'utf8');
-  for (const k of ['Market Valuation', 'marketCard', 'MarketUI', 'PCL.Market', 'CALCULATE CRAFT PROFIT', 'ADD COMPARABLE', 'OPEN OFFICIAL TRADE', 'marketAdjust', 'valuation(']) assert.ok(!all.includes(k), 'still present: ' + k);
-  const dist = path.join(__dirname, '..', 'dist', 'poe2-crafting-lab.html');
-  if (fs.existsSync(dist)) { const h = fs.readFileSync(dist, 'utf8'); assert.ok(!/marketCard|marketDlg|ADD COMPARABLE|COPY SEARCH FILTERS/.test(h)); }
+  for (const k of ['marketCard', 'MarketUI', 'PCL.Market', 'CALCULATE CRAFT PROFIT', 'ADD COMPARABLE', 'OPEN OFFICIAL TRADE', 'marketAdjust']) assert.ok(!all.includes(k), 'old 5.0 panel still present: ' + k);
+  const v = fs.readFileSync(path.join(SRC, 'valuation.js'), 'utf8');
+  assert.ok(!/Math\.random|probabilit[a-z]* *=/.test(v), 'valuation must not invent probabilities');
+  assert.ok(all.includes('id="mvCard"') && all.includes('S.tradeClient.available'), 'card exists and needs the desktop service');
 });
-
 test('All colours of the stylesheet come from shared design tokens (no hard-coded colours outside the token blocks)', () => {
   const body = css.replace(/^:root\{[^}]*\}\n|^\[data-theme[^{]*\{[^}]*\}\n|^:root\[data-theme[^{]*\{[^}]*\}\n/gm, '');
   const stray = body.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g) || [];

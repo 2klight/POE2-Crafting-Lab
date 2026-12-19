@@ -25,8 +25,8 @@
   const store = State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
-  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', optMode: p.optMode || 'resource' }; })());
-  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, optMode: S.optMode })); } catch (e) { /* ignore */ } };
+  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', optMode: p.optMode || 'resource' }; })());
+  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, optMode: S.optMode })); } catch (e) { /* ignore */ } };
   const modKey = m => (m.side || '?') + ':' + (m.family || m.text);
 
   // ------------------------------------------------------------------ small helpers
@@ -106,8 +106,8 @@
 
   function analyze(rev, runId, fresh) {
     const pr = prices();
-    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, optMode: S.optMode, prices: S.optMode === 'cost' ? pr : null } };
-    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? pr : null });
+    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, build: S.build, optMode: S.optMode, prices: S.optMode === 'cost' ? pr : null } };
+    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, build: S.build, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? pr : null });
     let an;
     try { an = fresh ? compute() : store.cached(rev, settings, compute); } catch (e) { console.error(e); toast(_T('Ошибка расчёта: ') + e.message); return; }
     if (!store.isLatest(runId)) return; // a newer paste already started — never overwrite it
@@ -125,7 +125,7 @@
     const { an } = S;
     $('#welcome').classList.add('hidden');
     $('#revline').innerHTML = _T('Ревизия <b>#') + esc(S.rev.seq) + '</b> · ' + esc(new Date(S.rev.at).toLocaleTimeString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined))) + _T(' · отпечаток <code>') + esc(S.rev.fingerprint.slice(0, 10)) + '</code>';
-    renderItem(an.item, an); renderBanner(); renderProgress(an); renderTarget(an); renderPlan(an); renderPrice(an); renderAbyss(an); renderForge(an); renderFinal(an);
+    renderItem(an.item, an); renderBanner(); renderProgress(an); renderTarget(an); renderPlan(an); renderPrice(an); renderValuation(an); renderAbyss(an); if (S.compact) renderCompact(an); renderForge(an); renderFinal(an);
     renderEmu(); renderCalc(); renderSim(); renderActions(an); renderTech(an); renderHistory();
     wireIcons(document);
     flow(an.canPlan ? 3 : 2);
@@ -165,10 +165,11 @@
       '<div class="item-name">' + esc(item.name || item.baseType || _T('Название неизвестно')) + '</div><div class="base">' + esc(item.baseType || _T('Base Type неизвестен')) + ' · iLvl ' + esc(item.itemLevel || '—') + '</div>' +
       '<div class="itemsum">' + esc((c.maxPrefixes !== null ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : c.explicit + ' mods') + (item.flags.corrupted ? ' · Corrupted' : '') + (item.desecration.unrevealed.length ? ' · Unrevealed' : '')) + '</div>' +
       _T('<details class="fieldmore"><summary>Все поля предмета</summary><div class="fieldgrid">') + fields.map(([k, v, cf]) => '<div class="field"><small>' + esc(k) + conf(cf) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div></details>' + msgs +
-      _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note) + '</span></div>' +
+      _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><label>' + esc(_T('Билд')) + ' <select id="buildSel" class="select mini">' + Object.entries(Quality.BUILDS).map(([k, b]) => '<option value="' + k + '"' + (S.build === k ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</select></label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note + (S.build !== 'auto' && Quality.BUILDS[S.build] ? ' ' + Quality.BUILDS[S.build].note : '')) + '</span></div>' +
       '<div class="sectionlabel modhead">Explicit Modifiers <button class="btn mini ghost" id="whyToggle" aria-pressed="' + (S.showWhy ? 'true' : 'false') + '">' + esc(S.showWhy ? _T('Скрыть причины') : _T('Почему?')) + '</button></div>' + mods + extra.join('') + '</div>';
     $('#itemCard').querySelectorAll('.modGoal').forEach(sel => sel.addEventListener('change', e => { const k = e.target.dataset.key; if (e.target.value) S.labels[k] = e.target.value; else delete S.labels[k]; recompute(); }));
     const ps = $('#purpose'); if (ps) ps.addEventListener('change', e => { S.purpose = e.target.value; savePrefs(); recompute(); });
+    const bs = $('#buildSel'); if (bs) bs.addEventListener('change', e => { S.build = e.target.value; savePrefs(); recompute(); });
     $('#itemCard').classList.toggle('showwhy', !!S.showWhy);
     const wt = $('#whyToggle'); if (wt) wt.addEventListener('click', () => { S.showWhy = !S.showWhy; renderItem(S.an.item, S.an); });
   }
@@ -229,11 +230,55 @@
     S.tradeView = { key, html: '<p class="muted pcwait">' + esc(_T('Ищу похожие предметы на официальном трейде…')) + '</p>' };
     $('#priceBody').innerHTML = S.tradeView.html;
     S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, force }).then(r => {
-      const html = priceHTML(r, an); if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; }
+      const html = priceHTML(r, an); if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) { $('#priceBody').innerHTML = html; if (S.compact) renderCompact(S.an); } }
     }).catch(e => {
       const html = priceErrHTML(e); if (S.tradeView && S.tradeView.key === key) { S.tradeView = { key: null, html }; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; }
     });
   }
+  // ------------------------------------------------------------------ MARKET VALUATION (unfinished Rare items, desktop app)
+  function renderValuation(an) {
+    const card = $('#mvCard'); if (!card) return;
+    const show = an && an.item && an.item.rarity === 'Rare' && an.strategies && !PCL.PriceCheck.isFinished(an) && !an.item.flags.corrupted;
+    card.classList.toggle('hidden', !show); if (!show) return;
+    const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league + '|' + an.recommended + '|' + (an.build || '');
+    $('#mvNote').textContent = league ? _T('лига ') + league : '';
+    if (!S.tradeClient.available) { $('#mvBody').innerHTML = '<p class="muted">' + esc(_T('Оценка рынка работает в приложении для Windows (EXE): ей нужен поиск на официальном трейде.')) + '</p>'; return; }
+    if (S.mvView && S.mvView.key === key) { $('#mvBody').innerHTML = S.mvView.html; return; }
+    S.mvView = { key, html: '<p class="muted">' + esc(_T('Сравнит цену предмета сейчас, цену готового предмета на трейде и стоимость крафта по плану. Делает 2 поиска на трейде.')) + '</p><div class="pcbtns"><button class="btn mini" id="mvRun">' + esc(_T('Оценить на рынке')) + '</button></div>' };
+    $('#mvBody').innerHTML = S.mvView.html;
+  }
+  async function runValuation() {
+    const an = S.an; if (!an) return;
+    const V = PCL.Valuation, PC = PCL.PriceCheck;
+    const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league + '|' + an.recommended + '|' + (an.build || '');
+    $('#mvBody').innerHTML = '<p class="muted">' + esc(_T('Ищу на трейде: предмет сейчас и готовый предмет…')) + '</p>';
+    const book = S.priceClient.book(), names = null;
+    const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed }; };
+    let now = null, target = null; const errs = [];
+    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league })); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
+    const tItem = V.targetItem(an);
+    if (tItem) { try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; } }
+    const plan = an.strategies[an.recommended];
+    const cost = Prices.planCost(plan, book, manualPrices(), budgetState().inventory);
+    const pass = cost.complete ? cost.marketValue : null;
+    const v = V.verdict({ now: now ? now.chaos : null, target: target ? target.chaos : null, pass, randomSteps: cost.randomSteps });
+    const money = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
+    const row = (label, val, extra, url) => '<div class="mvrow"><span>' + esc(label) + '</span><b>' + esc(val) + '</b>' + (extra ? '<small>' + esc(extra) + '</small>' : '') + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('поиск')) + '</a>' : '') + '</div>';
+    const verdictText = v.code === 'unknown' ? _T('Недостаточно данных для вывода: ') + v.missing.map(m => m === 'target' ? _T('нет цены готового предмета') : _T('неизвестна цена части ресурсов') + (cost.unknown.length ? ' (' + cost.unknown.slice(0, 3).join(', ') + ')' : '')).join('; ') + '.' : v.text;
+    const head = { sell: _T('Продать сейчас'), craft: _T('Крафтить дальше'), buy: _T('Купить готовый'), unknown: _T('Нет вывода') }[v.code];
+    const html = '<div class="mvverdict mv-' + v.code + '"><b>' + esc(head) + '</b><span>' + esc(verdictText) + '</span></div>' +
+      row(_T('Предмет сейчас'), money(now && now.chaos), now && now.total ? now.total + _T(' лотов') : '', now && now.url) +
+      row(_T('Готовый предмет'), tItem ? money(target && target.chaos) : _T('= предмет сейчас'), target && target.total ? target.total + _T(' лотов') : '', target && target.url) +
+      row(_T('Один проход плана'), money(pass), cost.randomSteps ? cost.randomSteps + _T(' случайн. шаг(ов) — могут потребоваться повторы') : _T('без случайных шагов'), null) +
+      '<details class="pcmore"><summary>' + esc(_T('Как считается')) + '</summary><ul class="pcnotes"><li>' + esc(_T('Цены — медиана самых дешёвых запрашиваемых цен на трейде; ресурсы — poe.ninja той же лиги.')) + '</li>' +
+      (tItem ? '<li>' + esc(_T('Готовый предмет: ваши моды без «заменить» + ') + tItem.added.map(a => a.lines.join(' / ') + ' (T' + a.tier + ')').join('; ') + esc(_T(' — нижняя граница хорошего тира для уровня предмета.'))) + '</li>' : '') +
+      '<li>' + esc(_T('Вероятности исходов в данных игры не подтверждены, поэтому вместо «ожидаемой стоимости» — сколько проходов крафт может занять и остаться в плюсе.')) + '</li></ul></details>' +
+      '<div class="pcbtns"><button class="btn mini ghost" id="mvRun">' + esc(_T('Оценить снова')) + '</button></div>';
+    S.mvView = { key, html };
+    if (S.an && S.an.item.fingerprint === fp) $('#mvBody').innerHTML = html;
+  }
+  document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#mvRun')) runValuation(); });
+
   function fmtNum(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
   function priceHTML(r, an) {
     const PC = PCL.PriceCheck, sm = PC.summarize(r.listings, S.priceClient.book(), r.names);
@@ -945,6 +990,51 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
     setInterval(() => { if (!document.hidden) S.priceClient.refresh(); }, Prices.REFRESH_MS);
   }
 
+  // ------------------------------------------------------------------ WHAT'S NEW (first start of a new version)
+  const verOf = t => { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(t || '')); return m ? m.slice(1).map(Number) : null; };
+  const verCmp = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0; };
+  function whatsNew() {
+    const B = root.PCL.BUILD || {}, cur = verOf(B.appVersion), KEY = 'pcl-seen-version';
+    if (!cur) return;
+    let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) { return; }
+    const save = () => { try { localStorage.setItem(KEY, B.appVersion); } catch (e) { /* ignore */ } };
+    if (!seen) { save(); return; } // fresh install: nothing to compare with
+    const sv = verOf(seen); if (!sv || verCmp(sv, cur) >= 0) { if (!sv) save(); return; }
+    const lang = I18N && I18N.lang === 'en' ? 'en' : 'uk';
+    const notes = (B.releaseNotes || []).filter(n => { const v = verOf(n.uk || n.en); return v && verCmp(v, sv) > 0 && verCmp(v, cur) <= 0; }).slice(0, 6);
+    if (!notes.length) { save(); return; }
+    $('#wnList').innerHTML = notes.map(n => { const t = String(n[lang] || n.uk || n.en); const m = /^(\d+\.\d+\.\d+)\s*[—-]\s*/.exec(t); return '<div class="wnitem"><b>' + esc(m ? m[1] : '') + '</b><p>' + esc(m ? t.slice(m[0].length) : t) + '</p></div>'; }).join('');
+    const dlg = $('#wnDlg'); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    $('#wnOk').addEventListener('click', () => { save(); dlg.close ? dlg.close() : dlg.removeAttribute('open'); }, { once: true });
+  }
+
+  // ------------------------------------------------------------------ "ADVICE IS WRONG" report
+  function fbReport() {
+    const B = root.PCL.BUILD || {};
+    return PCL.Feedback.build({ an: S.an, raw: S.rev ? S.rev.raw : '', comment: ($('#fbComment') || {}).value || '', lang: I18N ? I18N.lang : null,
+      app: { version: B.appVersion || null, build: B.build || null, desktop: !!S.svc }, data: { snapshot: Data.SNAPSHOT ? Data.SNAPSHOT.id : null, dataset: $('#dataset') ? $('#dataset').value : null },
+      describe: (st, an) => Advisor.describeStep(st, an) });
+  }
+  function fbRefresh() { const a = $('#fbIssue'); if (a && S.an) a.href = PCL.Feedback.issueUrl(fbReport()); }
+  document.addEventListener('click', ev => {
+    const t = ev.target && ev.target.closest ? ev.target.closest('#fbOpen,#fbClose,#fbSave,#fbCopy,#fbIssue') : null; if (!t) return;
+    const dlg = $('#fbDlg');
+    if (t.id === 'fbOpen') { if (!S.an) return; $('#fbStatus').textContent = ''; fbRefresh(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+    if (t.id === 'fbClose') dlg.close ? dlg.close() : dlg.removeAttribute('open');
+    if (t.id === 'fbIssue') fbRefresh(); // the click itself opens the link (default browser in the desktop app)
+    if (t.id === 'fbSave') {
+      const r = fbReport(); const blob = new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = PCL.Feedback.fileName(r); document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      $('#fbStatus').textContent = _T('Файл сохранён в папку загрузок: ') + a.download;
+    }
+    if (t.id === 'fbCopy') {
+      const txt = JSON.stringify(fbReport(), null, 2);
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { $('#fbStatus').textContent = _T('Отчёт скопирован.'); }, () => { $('#fbStatus').textContent = _T('Не удалось скопировать — сохраните файл.'); });
+    }
+  });
+  document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'fbComment') fbRefresh(); });
+
   // ------------------------------------------------------------------ EXTERNAL LINKS (EXE: the system's default browser)
   function startLinks() {
     if (!S.svc) return; // web version: the browser handles links itself
@@ -1029,8 +1119,29 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
     checkUpdates(false); setInterval(() => checkUpdates(false), 6 * 3600e3);
   }
 
+  // ------------------------------------------------------------------ COMPACT WINDOW (on top of the game, desktop app)
+  S.compact = (() => { try { return new URLSearchParams(location.search).get('view') === 'compact'; } catch (e) { return false; } })();
+  function renderCompact(an) {
+    const box = $('#compactBox'); if (!box) return;
+    if (!an || !an.item) { box.innerHTML = '<p class="muted">' + esc(_T('Скопируйте предмет в игре (Ctrl+C) и нажмите горячую клавишу.')) + '</p>'; return; }
+    const it = an.item, c = an.capacity || {};
+    const plan = an.strategies ? an.strategies[an.recommended] : null;
+    const first = plan && (plan.steps.find(x => !x.optional) || plan.steps.find(x => x.finishing));
+    const d = first ? Advisor.describeStep(first, an) : null;
+    const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
+    box.innerHTML = '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p></div>'
+        : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
+      (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
+    wireIcons(box);
+  }
+  function openOverlay() { if (S.svc) fetch('/api/overlay', { method: 'POST', headers: { 'X-PCL-Token': S.svc.token }, cache: 'no-store' }).catch(() => {}); }
+
   function init() {
-    if (I18N) { I18N.applyDom(document); document.title = I18N.ui('app.title'); const ls = $('#lang'); ls.value = I18N.lang; ls.addEventListener('change', () => I18N.set(ls.value)); }
+    if (I18N) { I18N.applyDom(document); document.title = I18N.ui('app.title'); if (S.compact) document.title = 'PCL Overlay · PoE2 Crafting Lab'; const ls = $('#lang'); ls.value = I18N.lang; ls.addEventListener('change', () => I18N.set(ls.value)); }
+    if (S.compact) { document.body.classList.add('compact'); const m = $('main.appgrid'); if (m) { const b = document.createElement('section'); b.id = 'compactBox'; b.className = 'card compactbox'; m.insertBefore(b, m.firstChild); } }
+    if (S.compact) renderCompact(null);
+    const ob = $('#overlayBtn'); if (ob) { ob.classList.toggle('hidden', !S.svc || S.compact); ob.addEventListener('click', openOverlay); }
     fillDatasets();
     $('#dataset').addEventListener('change', () => { if (S.rev) recompute(); });
     fillExamples();
@@ -1043,7 +1154,7 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
       else setTimeout(() => ingest($('#raw').value, 'paste'), 0);
     });
     $('#raw').addEventListener('drop', () => setTimeout(() => ingest($('#raw').value, 'drop'), 0));
-renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); startUpdates();
+renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); startUpdates(); whatsNew();
     // Resume the last session's current revision (history is never destroyed by a new paste).
     const cur = store.current();
     if (cur && cur.item) { $('#raw').value = cur.raw; S.session = Emulator.createSession(cur.item); analyze(cur, store.beginRun(), true); }
@@ -1051,5 +1162,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { readClipboard, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, readClipboard, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -290,6 +290,29 @@
       return { total, filled, free: total - filled };
     }
   };
+  // ---- augment category → item classes (augments.json categories; explicit "target" lists win)
+  const AUG_ARMOUR = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Foci)$/;
+  const AUG_MARTIAL = /^(One Hand (Swords|Axes|Maces)|Two Hand (Swords|Axes|Maces)|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans)$/;
+  const AUG_CASTER = /^(Wands|Staves)$/;
+  const AUG_WORD = { mace: /Maces$/, maces: /Maces$/, sword: /Swords$/, axe: /Axes$/, bow: /^Bows$/, crossbow: /^Crossbows$/, spear: /^Spears$/, quarterstaff: /^(Quarterstaves|Warstaves)$/,
+    talisman: /^Talismans$/, dagger: /^Daggers$/, claw: /^Claws$/, flail: /^Flails$/, staff: /^Staves$/, wand: /^Wands$/, sceptre: /^Sceptres$/, focus: /^Foci$/, buckler: /^Bucklers$/, targe: /^Targes$/, trap: /^Traps$/ };
+  /** Specificity of an augment category for a class: -1 no match, 0 everything, 1 broad group, 2 named class / target list. */
+  function augmentMatch(e, cls) {
+    if (Array.isArray(e.targets) && e.targets.length) return e.targets.includes(cls) ? 2 : -1;
+    const c = String(e.category || '');
+    if (c === 'All') return (AUG_ARMOUR.test(cls) || AUG_MARTIAL.test(cls) || AUG_CASTER.test(cls) || cls === 'Sceptres') ? 0 : -1;
+    if (c === 'Armour') return AUG_ARMOUR.test(cls) ? 1 : -1;
+    if (c === 'Martial Weapon') return AUG_MARTIAL.test(cls) ? 1 : -1;
+    if (c === 'Wand or Staff' || c === 'Caster Weapon') return AUG_CASTER.test(cls) ? 1 : -1;
+    if (c === 'Martial Or Caster Weapon' || c === 'Martial Weapon Wand or Staff') return (AUG_MARTIAL.test(cls) || AUG_CASTER.test(cls)) ? 1 : -1;
+    if (c === 'Shield') return /^(Shields|Tower Shields|Targes|Crest Shields|Bucklers)$/.test(cls) ? 2 : -1;
+    if (c === 'Non-parrying Shields') return /^(Shields|Tower Shields|Targes|Crest Shields)$/.test(cls) ? 2 : -1;
+    const words = c.toLowerCase().split(/\s+|\bor\b/).filter(w => AUG_WORD[w]);
+    if (!words.length) return -1;
+    if (/^(one|two) hand/i.test(c)) return new RegExp('^' + c.replace(/ or .*/i, '').replace(/s?$/, 's') + '$', 'i').test(cls) || words.some(w => w !== 'mace' && w !== 'sword' && AUG_WORD[w].test(cls)) ? 2 : -1;
+    return words.some(w => AUG_WORD[w].test(cls)) ? 2 : -1;
+  }
+
   const CRAFTED = { limit: 1, sources: ['essence'], source: 'crafted_limit',
     // Astrid's Creativity (augment socketable, base Metadata/Items/SoulCores/RuneWarpingAdditionalCraftedMod): +1 crafted modifier.
     astrid: { id: 'astrid_s_creativity', name: "Astrid's Creativity", artificer: 'artificer_s_orb', extra: 1, status: 'CROSS_CHECKED', sources: ['repoe base id', 'Diztoh 2H sword guide'] },
@@ -460,7 +483,27 @@
       if (hit) return hit;
       // imported game data (e.g. Artificer's Orb, Astrid's Creativity): name + icon path from the snapshot, never invented
       const snap = root.PCL && root.PCL.DataSnapshot; const c = snap && (snap.currencies || []).find(x => x.id === id);
-      return c ? { id: c.id, name: c.name, icon: c.asset && c.asset.path || null, description: c.description || null, fromSnapshot: true } : null;
+      return c ? { id: c.id, name: c.name, icon: c.asset && c.asset.path ? 'https://cdn.poe2db.tw/image/' + c.asset.path : null, description: c.description || null, augment: c.augment || null, fromSnapshot: true } : null;
+    },
+    /**
+     * Socketables (runes, soul cores, idols…) that give an effect on this item class, from the imported game data
+     * (augments.json → snapshot currencies[].augment). The most specific category wins (Body Armour over Armour).
+     * Returns [{ id, name, icon, type, tier, family, requiredLevel, category, text[], stats[] }].
+     */
+    socketablesFor(itemClass) {
+      const cls = this.normalizeClass(itemClass); const snap = root.PCL && root.PCL.DataSnapshot;
+      if (!cls || !snap) return [];
+      const out = [];
+      for (const c of snap.currencies || []) {
+        const a = c.augment; if (!a || !Array.isArray(a.effects)) continue;
+        let best = null, bestSpec = -1;
+        for (const e of a.effects) { const sp = augmentMatch(e, cls); if (sp > bestSpec) { bestSpec = sp; best = e; } }
+        if (!best || bestSpec < 0) continue;
+        const tier = /^Lesser /.test(c.name) ? 1 : /^Greater /.test(c.name) ? 3 : /^Perfect /.test(c.name) ? 4 : 2;
+        out.push({ id: c.id, name: c.name, icon: c.asset && c.asset.path ? 'https://cdn.poe2db.tw/image/' + c.asset.path : null, type: a.type || 'Socketable', tier,
+          family: c.name.replace(/^(Lesser|Greater|Perfect) /, ''), requiredLevel: a.requiredLevel, category: best.category, text: best.text || [], stats: best.stats || [] });
+      }
+      return out;
     },
     omen(id) { return OMENS.find(o => o.id === id) || ABYSS_OMENS.find(o => o.id === id) || null; },
     essence(id) { return ESSENCES.find(e => e.id === id) || null; },

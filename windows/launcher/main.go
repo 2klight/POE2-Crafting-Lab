@@ -114,18 +114,22 @@ func main() {
 	}
 	self, _ := os.Executable()
 	installed := self != "" && strings.EqualFold(filepath.Clean(filepath.Dir(self)), filepath.Clean(win.InstallDir()))
+	appURL := "http://" + l.Addr().String() + "/"
 	s := service.New(service.Config{DataRoot: root, Page: page, Version: version, Build: build, NinjaBase: cfg.NinjaBase, UserAgent: ua,
 		Installed: installed,
 		// the downloaded, verified Setup.exe runs detached; it stops this service (run.json → /api/quit) before replacing files
 		RunInstaller: func(path string, args ...string) error { return win.Start(path, args...) },
 		// links from the page open in the system's default browser, not in the app window's Edge/Chrome profile
-		OpenURL: win.OpenWithShell})
-	appURL := "http://" + l.Addr().String() + "/"
+		OpenURL: win.OpenWithShell, ShowOverlay: func() error { showOverlay(appURL); return nil }})
 	// Global hotkey: the player copies an item in the game (the game's own Ctrl+C), presses the hotkey, and the
 	// clipboard text goes to the open page. With no window open, a new one opens and picks the item up.
 	hk := win.StartHotkeys(func() {
 		text, err := win.ReadClipboardText()
 		pages := s.PushClip(text, err)
+		if s.Settings().Overlay { // compact window on top of the game; the main window stays where it is
+			showOverlay(appURL)
+			return
+		}
 		if s.Settings().BringToFront || pages == 0 {
 			if !win.FocusWindowByTitle("PoE2 Crafting Lab") && pages == 0 {
 				openWindow(appURL)
@@ -141,6 +145,23 @@ func main() {
 	if err := service.Serve(l, s, 10*time.Minute); err != nil {
 		fail(err, l.Addr().String())
 	}
+}
+
+// showOverlay raises the compact window above the game without taking its keyboard focus, or opens it (top-right
+// corner, 460×340) when it is not open; the new page reads the newest item from /api/clip/last.
+func showOverlay(appURL string) {
+	if win.ShowOverlay(false, 0, 0) {
+		return
+	}
+	openWindow(appURL + "?view=compact")
+	go func() {
+		for i := 0; i < 40; i++ {
+			time.Sleep(250 * time.Millisecond)
+			if win.ShowOverlay(true, 460, 340) {
+				return
+			}
+		}
+	}()
 }
 
 func hasArg(flag string) bool {

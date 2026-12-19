@@ -1,9 +1,11 @@
 # PoE2 Crafting Lab
 
-Помічник крафту **Path of Exile 2** для Windows 10/11: вставляєте предмет (Ctrl+C у грі → гаряча клавіша) — застосунок показує покроковий план крафту, ризики, ціни валют (poe.ninja) і оцінку готового предмета на офіційному трейді.
+Помічник крафту **Path of Exile 2** для Windows 10/11: вставляєте предмет (Ctrl+C у грі → гаряча клавіша) — застосунок показує покроковий план крафту під ваш білд, ризики, ціни валют (poe.ninja), оцінку предмета на офіційному трейді (Market Valuation) і компактне вікно з наступним кроком поверх гри.
 Неофіційний фан-інструмент, не пов'язаний із Grinding Gear Games.
 
 ## Завантажити
+
+Покрокова інструкція з картинками: **[docs/INSTALL.md](https://github.com/2klight/POE2-Crafting-Lab/blob/main/docs/INSTALL.md)**.
 
 👉 **[Остання версія](https://github.com/2klight/POE2-Crafting-Lab/releases/latest)** → файл **PoE2-Crafting-Lab-Setup.exe**
 

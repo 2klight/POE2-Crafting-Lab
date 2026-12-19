@@ -63,6 +63,7 @@ type Config struct {
 	Installed       bool                                    // running from the per-user install folder (Setup can update it)
 	RunInstaller    func(path string, args ...string) error // Windows: start the downloaded Setup.exe
 	OpenURL         func(u string) error                    // Windows: ShellExecute → the default browser
+	ShowOverlay     func() error                            // Windows: open / raise the compact window on top of the game
 	UserAgent       string                                  // default "PoE2CraftingLab/<version> (+desktop app; local cache)"; contact from config.json
 	Client          *http.Client
 	Now             func() time.Time
@@ -293,6 +294,16 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/settings" && (r.Method == http.MethodGet || r.Method == http.MethodPost),
 		r.URL.Path == "/api/settings/reset" && r.Method == http.MethodPost:
 		s.settingsAPI(w, r)
+	case r.URL.Path == "/api/clip/last" && r.Method == http.MethodGet:
+		s.clipLast(w)
+	case r.URL.Path == "/api/overlay" && r.Method == http.MethodPost:
+		if s.cfg.ShowOverlay == nil {
+			writeJSON(w, 501, map[string]string{"error": "not available"})
+		} else if err := s.cfg.ShowOverlay(); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
 	case r.URL.Path == "/api/clip/pending" && r.Method == http.MethodGet:
 		s.clipPending(w)
 	case r.URL.Path == "/api/test/hotkey" && r.Method == http.MethodPost && s.cfg.TestHooks:

@@ -6,7 +6,7 @@
 | Go 1.24 cross-compile windows/amd64, CGO off, `-H windowsgui` | built |
 | `go vet` (GOOS=windows) | clean |
 | PE header: AMD64, subsystem WINDOWS_GUI (no console window) | ok |
-| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.5.1.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
+| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.6.0.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
 | Embedded page is byte-identical to `dist/poe2-crafting-lab.html` | ok |
 | No API keys / passwords / tokens in exe or page | ok |
 | Local service (`internal/service`): price proxy, ETag, intervals, stale copy, token + Host checks, DB staging/activate/rollback, hotkey combos, settings.json, clipboard events | `go test` 9/9 on Linux |
@@ -29,7 +29,7 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 8. Uninstall → "No" (keep data): program folder and shortcuts gone, `%LOCALAPPDATA%\PoE2 Crafting Lab\profile` stays.
 9. Install again: old history is back. Uninstall → "Yes" (delete data): `%LOCALAPPDATA%\PoE2 Crafting Lab` is gone.
 10. Portable.exe from any folder: opens the app, installs nothing.
-11. Explorer → exe → Properties → Details: name, version 5.5.1.0, description, build id.
+11. Explorer → exe → Properties → Details: name, version 5.6.0.0, description, build id.
 12. With internet: header shows "1 Divine = … Chaos", league and time; Currency Monitor lists prices.
 13. Turn the internet off and restart the app: the same rate is shown with STALE; crafting still works.
 14. About → Game database update → "Check for update": "up to date" (or a new RePoE version to download and verify).
@@ -63,3 +63,12 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 3. Start the app: within a few seconds the header shows "Оновити до 5.4.1". About → the same version with notes.
 4. Click it: "Встановлюю версію 5.4.1…" → the window reloads; About shows v5.4.1; item history is still there.
 5. Portable copy: the button opens the release page in the default browser instead.
+
+## 5.6.0 — overlay, valuation, runes (manual, Windows)
+
+1. Settings → "Показувати компактне вікно поверх гри" → Save. In the game (windowed / borderless): copy an item, press the hotkey → a small window appears top-right ABOVE the game, the game keeps keyboard focus. Drag it; next hotkey keeps the new place.
+2. Header eye button opens the same compact window.
+3. Unfinished Rare → Market Valuation → "Оцінити на ринку": three rows and a verdict; both "пошук" links open the trade site in the default browser.
+4. Body armour / two-hand sword: the last plan step names a rune with its icon; switching "Білд" to "Атака, шкода стихіями" changes a weapon's rune to the element rune.
+5. "Порада неправильна" → "Відкрити на GitHub" opens the issue form in the default browser with the item text filled.
+6. After updating from 5.5.1 the "Що нового" window lists 5.6.0 once.

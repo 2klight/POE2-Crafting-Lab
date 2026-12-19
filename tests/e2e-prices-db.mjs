@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rmSync, existsSync } from 'node:fs';
+import { readFileSync, rmSync, existsSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = require('/opt/npm-tools/node_modules/playwright'); }
 const here = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,7 @@ if (!existsSync(bin)) execFileSync('/usr/local/go/bin/go', ['build', '-o', bin, 
 const DATA = '/tmp/pcl-e2e-' + process.pid; rmSync(DATA, { recursive: true, force: true });
 const mock = spawn('node', [join(here, 'mock-upstream.mjs'), '47691', REPOE], { stdio: 'ignore' });
 let srv;
-const startServer = () => { srv = spawn(bin, ['-page', join(root, 'dist', 'poe2-crafting-lab.html'), '-data', DATA, '-ninja', 'http://127.0.0.1:47691', '-repoe', 'http://127.0.0.1:47691/repoe/', '-trade', 'http://127.0.0.1:47691', '-addr', '127.0.0.1:47698', '-gap', '1ms', '-ttl', '1s'], { stdio: 'ignore' }); };
+const startServer = () => { srv = spawn(bin, ['-page', join(root, 'dist', 'poe2-crafting-lab.html'), '-data', DATA, '-ninja', 'http://127.0.0.1:47691', '-repoe', 'http://127.0.0.1:47691/repoe/', '-trade', 'http://127.0.0.1:47691', '-addr', '127.0.0.1:47698', '-gap', '1ms', '-ttl', '1s', '-test-hooks'], { stdio: 'ignore' }); };
 startServer();
 await sleep(900);
 const URL0 = 'http://127.0.0.1:47698/';
@@ -45,6 +45,46 @@ try {
   check('PRICE 4: final socket step shown with its badge and noted in the price', /Greater Iron Rune/.test(await txt('#timeline')) && /(Фінал|Final)/.test(await txt('#timeline')) && /(Руна|rune)/i.test(pb));
   await paste(ITEM); await sleep(1500);
   check('PRICE 5: unfinished item → no price card', await page.$eval('#priceCard', e => e.classList.contains('hidden')));
+
+  // 5.6.0: Market Valuation on an unfinished Rare (mock trade answers every search with the same 3 listings)
+  check('VALUE 1: unfinished Rare shows the Market Valuation card with its button', !(await page.$eval('#mvCard', e => e.classList.contains('hidden'))) && !!(await page.$('#mvRun')));
+  const searchesBefore = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
+  await page.click('#mvRun');
+  await page.waitForFunction(() => /(Продати|Крафтити|Купити|Немає висновку|Sell|Keep|Buy|No verdict)/.test((document.querySelector('.mvverdict') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  const mv = await txt('#mvBody');
+  const searchesAfter = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
+  check('VALUE 2: shows the item now, the finished item and one plan pass', (await page.$$('.mvrow')).length === 3 && /3 Divine|60 Chaos/.test(mv), mv.slice(0, 300));
+  check('VALUE 3: two trade searches (item now + finished item), no more', searchesAfter - searchesBefore === 2, String(searchesAfter - searchesBefore));
+  check('VALUE 4: verdict present and explains its basis', !!(await page.$('.mvverdict')) && /(Як рахується|How it is calculated)/.test(mv));
+  // "Advice is wrong" report
+  await page.click('#fbOpen'); await sleep(300);
+  await page.fill('#fbComment', 'Тест: тут має бути Essence of the Body');
+  const issueHref = await page.getAttribute('#fbIssue', 'href');
+  check('FEEDBACK 1: issue link opens the wrong-advice form with the item and the comment', /^https:\/\/github\.com\/2klight\/POE2-Crafting-Lab\/issues\/new\?template=wrong-advice\.yml/.test(issueHref) && /Kraken%20Track|Faithful/.test(issueHref) && /Essence%20of%20the%20Body/.test(issueHref), issueHref.slice(0, 200));
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#fbSave')]);
+  let rep = null; if (dl) { try { rep = JSON.parse(readFileSync(await dl.path(), 'utf8')); } catch (e) { /* none */ } }
+  check('FEEDBACK 2: saved report has versions, build, item text, plan and the comment', !!rep && rep.format === 'poe2-crafting-lab/feedback' && /Kraken Track/.test(rep.item.raw) && rep.plan.length > 0 && /Essence of the Body/.test(rep.comment) && !!rep.app.version, dl ? dl.suggestedFilename() : 'no download');
+  await page.click('#fbClose');
+  // compact window: opens with the newest hotkey item (/api/clip/last)
+  const TOKEN = await page.evaluate(() => document.querySelector('meta[name=pcl-service]').content);
+  await fetch(URL0 + 'api/test/hotkey', { method: 'POST', headers: { 'X-PCL-Token': TOKEN }, body: ITEM });
+  const cp = await browser.newPage({ viewport: { width: 460, height: 340 } }); const cpErr = []; cp.on('pageerror', e => cpErr.push(e.message)); cp.on('console', m => { if (m.type() === 'error') cpErr.push(m.text()); });
+  await cp.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+  await cp.goto(URL0 + '?view=compact');
+  await cp.waitForFunction(() => /Kraken Track/.test((document.querySelector('#compactBox') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  check('COMPACT 1: compact window titled for the overlay finder and shows the newest item with its next step', (await cp.title()).startsWith('PCL Overlay') && /Kraken Track/.test(await cp.textContent('#compactBox')) && /(Наступний крок|Фінальний крок|Крафт завершено)/.test(await cp.textContent('#compactBox')), (await cp.title()) + ' | ' + (await cp.textContent('#compactBox')).slice(0, 160) + ' | ' + cpErr.join(' / ').slice(0, 300));
+  check('COMPACT 2: only the compact panel is visible', await cp.evaluate(() => [...document.querySelectorAll('.top, .toolsnav, #planCard, #itemCard')].every(e => e.getClientRects().length === 0) && document.querySelector('#compactBox').getClientRects().length > 0));
+  await cp.close();
+  check('COMPACT 3: main window offers the overlay button in the desktop app', !(await page.$eval('#overlayBtn', e => e.classList.contains('hidden'))));
+  // what's new: a stored older version shows the notes once
+  const wn = await browser.newPage();
+  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.4.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
+  await wn.goto(URL0); await sleep(1200);
+  const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /5\.5\.1/.test(wnText) && /5\.5\.0/.test(wnText) && !/5\.4\.0/.test(wnText), wnText.slice(0, 120));
+  await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
+  check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
+  await wn.close();
   const cl = await txt('.costline');
   check('TEST 4: plan total in Chaos with Divine equivalent', /\d+(\.\d+)? Chaos/.test(cl) && /Divine/.test(cl), cl);
   const sc = await page.$$eval('.stepcost', e => e.map(x => x.textContent));

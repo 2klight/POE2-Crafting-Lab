@@ -7,6 +7,7 @@
   const _T = s => (globalThis.PCL && globalThis.PCL.I18N ? globalThis.PCL.I18N.T(s) : s);
   const PCL = root.PCL = root.PCL || {};
   const Data = PCL.Data || (typeof require !== 'undefined' ? require('./data.js') : null);
+  const Quality = PCL.Quality || (typeof require !== 'undefined' ? require('./quality.js') : null);
 
   const L = c => Data.CATEGORY_LABELS[c] || c || _T('любой мод');
   const sideRu = s => (s === 'Prefix' ? 'Prefix' : s === 'Suffix' ? 'Suffix' : _T('случайную сторону'));
@@ -355,12 +356,15 @@
         break;
       }
       case 'rune': {
-        d.title = step.needsSocket ? _T("Финал: Artificer's Orb + Greater Iron Rune") : _T('Финал: Greater Iron Rune в свободное гнездо');
-        d.action = (step.needsSocket ? _T("Добавьте гнездо Artificer's Orb, затем вставьте Greater Iron Rune.") : _T('Вставьте Greater Iron Rune в свободное гнездо.')) +
+        const rn = (step.rune && step.rune.name) || 'Greater Iron Rune';
+        d.title = step.needsSocket ? _T("Финал: Artificer's Orb + ") + rn : _T('Финал: ') + rn + _T(' в свободное гнездо');
+        d.action = (step.needsSocket ? _T("Добавьте гнездо Artificer's Orb, затем вставьте ") + rn + '.' : _T('Вставьте ') + rn + _T(' в свободное гнездо.')) +
           (step.extraSocket ? _T(' Это второе гнездо: первое займёт Astrid\'s Creativity. Если основа не допускает второе гнездо, шаг пропускается.') : '');
-        d.reason = _T('Последним действием — когда моды уже окончательные. Руна даёт ') + step.effect + _T(' (данные игры) и заметно поднимает цену брони и оружия.');
+        d.reason = _T('Последним действием — когда моды уже окончательные. Руна даёт ') + step.effect + _T(' (данные игры) и заметно поднимает цену брони и оружия.') +
+          (an.build && an.build !== 'auto' ? _T(' Выбрана под билд: ') + ((Quality.BUILDS[an.build] || {}).label || an.build) + '.' : '');
         d.expected = step.effect + _T(' (rune). Модификаторы не меняются.'); d.risk = _T('Без случайности.'); d.riskLevel = 'low';
         d.failures = [_T('Руну нельзя достать обратно — только заменить другой. Поэтому — в самом конце.')];
+        if (step.alternatives && step.alternatives.length) d.alternatives = step.alternatives.map(x => x.name + ': ' + x.text);
         d.next = _T('Готово. Проверьте цену предмета.');
         break;
       }

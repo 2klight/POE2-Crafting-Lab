@@ -27,6 +27,15 @@
     mf: { label: 'Magic Find', note: _T('Rarity of Items found — целевой Suffix (Boots, Gloves, Helmets, Rings, Amulets).') }
   };
 
+  // Build archetype (5.6.0): a second axis next to the item purpose — what the character deals damage with.
+  const BUILDS = {
+    auto: { label: _T('Билд: авто'), note: _T('Приоритеты по классу предмета и уже стоящим модам.') },
+    attack_phys: { label: _T('Атака, физ. урон'), note: _T('Физический урон оружия, скорость атаки, крит атак.') },
+    attack_ele: { label: _T('Атака, урон стихиями'), note: _T('Урон стихиями оружием (огонь, холод, молния).') },
+    caster: { label: _T('Заклинатель'), note: _T('Уровни заклинаний, урон чарами, скорость каста, мана.') },
+    minion: { label: _T('Миньоны'), note: _T('Урон и живучесть миньонов, уровни миньонов.') }
+  };
+
   const GROUP = {
     Boots: 'armour', Gloves: 'armour', Helmets: 'armour', 'Body Armours': 'armour', Shields: 'armour', Belts: 'belt',
     Rings: 'jewellery', Amulets: 'jewellery', Weapons: 'weapon', Quivers: 'weapon', Jewels: 'jewel'
@@ -44,10 +53,10 @@
   };
 
   /** Purpose-adjusted profile weights (used for the 6/6 target composition too). */
-  function profileFor(itemClass, purpose) {
+  function profileFor(itemClass, purpose, build) {
     const base = Data.profileFor(itemClass);
     if (!base) return null;
-    const p = { label: base.label, prefix: Object.assign({}, base.prefix), suffix: Object.assign({}, base.suffix), purpose: purpose || 'unknown', itemClass: Data.normalizeClass(itemClass) };
+    const p = { label: base.label, prefix: Object.assign({}, base.prefix), suffix: Object.assign({}, base.suffix), purpose: purpose || 'unknown', build: BUILDS[build] ? build : 'auto', itemClass: Data.normalizeClass(itemClass) };
     const g = groupOf(itemClass);
     if (g === 'armour' || g === 'belt') {
       if (purpose === 'es') { if (p.prefix.life !== undefined) p.prefix.life = 30; if (p.prefix.defence !== undefined) p.prefix.defence = Math.max(p.prefix.defence, 85); }
@@ -58,6 +67,12 @@
     }
     // Magic Find: Rarity of Items found becomes a main Suffix where the class can roll it (Essence of Opulence classes)
     if (purpose === 'mf' && /^(Boots|Gloves|Helmets|Rings|Amulets)$/.test(itemClass || '')) p.suffix.rarity = 95;
+    // build archetype: only raises weights the class already has (never invents a category for a pool)
+    const up = (side, k, v) => { if (p[side][k] !== undefined) p[side][k] = Math.max(p[side][k], v); };
+    const down = (side, k, v) => { if (p[side][k] !== undefined) p[side][k] = Math.min(p[side][k], v); };
+    if (p.build === 'attack_phys' || p.build === 'attack_ele') { up('suffix', 'speed_attack', 80); up('suffix', 'crit', 70); up('prefix', 'damage', 70); down('suffix', 'speed_cast', 20); }
+    if (p.build === 'caster') { up('suffix', 'speed_cast', 85); up('prefix', 'mana', 60); up('suffix', 'mana', 50); down('suffix', 'speed_attack', 20); }
+    if (p.build === 'minion') { down('suffix', 'speed_attack', 30); down('suffix', 'speed_cast', 30); }
     return p;
   }
 
@@ -248,7 +263,7 @@
       basis: Data.WEIGHT_MODEL ? Data.WEIGHT_MODEL.note : 'equal weight per tier', gameProbability: 'unknown' };
   }
 
-  const Quality = { classify, replacementOptions, profileFor, roleOf, groupOf, PURPOSES, RECS, OVERRIDES, normOverride };
+  const Quality = { classify, replacementOptions, profileFor, roleOf, groupOf, PURPOSES, BUILDS, RECS, OVERRIDES, normOverride };
   PCL.Quality = Quality;
   if (typeof module !== 'undefined' && module.exports) module.exports = Quality;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

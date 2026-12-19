@@ -11,7 +11,7 @@
 const REQUIRED_FILES = ['index.json', 'base_items.json', 'mods.json', 'item_classes.json'];
 const OPTIONAL_FILES = ['mods_by_base.json', 'augments.json', 'tags.json', 'tag_details.json', 'stats_by_file.json', 'cost_types.json']; // cross-checks only
 const AFFIX = { prefix: 'Prefix', suffix: 'Suffix' };
-const IMPORTER_VERSION = '1.2.0'; // 1.2.0: modifier tags per family; // 1.1.0: Armour stat ids (physical_damage_reduction_rating) classified as defence, not damage
+const IMPORTER_VERSION = '1.3.0'; // 1.3.0: socketable effects from augments.json; // 1.2.0: modifier tags per family; // 1.1.0: Armour stat ids (physical_damage_reduction_rating) classified as defence, not damage
 
 // ---------------------------------------------------------------- helpers
 /** SHA-1 (hex), synchronous and identical in Node and in the browser (pool ids must not depend on the runtime). */
@@ -355,6 +355,18 @@ function compile(raw, opts, problems) {
   for (const [id, m] of Object.entries(mods)) if (AFFIX[m.generation_type] && m.domain === 'item' && !inPool.has(id)) stats.modsNoBase++;
   for (const b of outBases) { const key = slug(b.itemClass) + '_' + hash(b.sig); b.pool = POOLS[key] ? key : null; if (b.pool) { stats.basesCraftable++; classesSeen[b.itemClass].craftable++; } }
   stats.basesDuplicateName = Object.values(nameCount).filter(n => n > 1).length;
+  // Socketables (runes, soul cores, abyssal eyes, talismans): effects per equipment category from augments.json (1.3.0)
+  if (isObj(raw.augments)) {
+    const clean = t => String(t).replace(/\[([^\]|]*)\|([^\]]*)\]/g, '$2').replace(/\[([^\]]*)\]/g, '$1');
+    let n = 0;
+    for (const c of currencies) {
+      const a = raw.augments[c.base_id]; if (!isObj(a) || !isObj(a.categories)) continue;
+      c.augment = { type: a.type_name ? clean(a.type_name) : (a.type_id || null), limit: a.limit ? clean(a.limit) : null, requiredLevel: typeof a.required_level === 'number' ? a.required_level : null,
+        effects: Object.entries(a.categories).map(([cat, e]) => ({ category: cat, targets: Array.isArray(e.target) ? e.target : [], text: (e.stat_text || []).map(clean), stats: (e.stats || []).map(x => x.id) })) };
+      n++;
+    }
+    stats.socketablesWithEffects = n;
+  }
   return { POOLS, bases: outBases, currencies, stats, classesSeen, unmappedClasses: {}, excludedClasses, discrepancies: raw._disc || [], translator: { entries: 0, unknownHandlers: [] } };
 }
 

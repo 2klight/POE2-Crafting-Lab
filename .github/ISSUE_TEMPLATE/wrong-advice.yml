@@ -1,0 +1,36 @@
+name: Неправильна порада / Wrong advice
+description: Застосунок порадив неправильний крок крафту. The app suggested a wrong crafting step.
+title: "[advice] "
+labels: ["advice"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Найкраще — кнопка «Порада неправильна» в застосунку: вона заповнює цю форму сама. Повний звіт (JSON) можна прикріпити нижче.
+        Best: the "Advice is wrong" button in the app fills this form. You can attach the full JSON report below.
+  - type: textarea
+    id: comment
+    attributes:
+      label: Що не так і як правильно / What is wrong and what is right
+    validations:
+      required: true
+  - type: textarea
+    id: item
+    attributes:
+      label: Текст предмета (Ctrl+Alt+C у грі) / Item text
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: План застосунку / The app's plan
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Версія, база, білд / Version, data, build
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Звіт JSON або скриншоти / JSON report or screenshots

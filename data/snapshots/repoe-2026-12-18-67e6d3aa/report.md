@@ -1,6 +1,6 @@
 # Отчёт импорта данных PoE2 — OK
 
-Датасет: — · версия из index.json: — · импорт: 2026-12-19T06:27:07.130Z
+Датасет: — · версия из index.json: — · импорт: 2026-12-19T16:58:34.650Z
 
 ## Предупреждения
 - 1408 семейств без категории — Quality Analyzer покажет их как NEUTRAL
@@ -41,6 +41,7 @@
 | membership | mods_by_base.json (пулы экспорта), сверка со spawn-тегами |
 | membershipMismatches | 0 |
 | familiesNoTags | 2003 |
+| socketablesWithEffects | 318 |
 
 ## Покрытие по классам
 

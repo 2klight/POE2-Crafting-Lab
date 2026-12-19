@@ -211,3 +211,37 @@ func TestSettingsUpdateURL(t *testing.T) {
 	}
 	_ = time.Now
 }
+
+func TestOverlayAndLastClip(t *testing.T) {
+	now := time.Date(2026, 12, 19, 18, 0, 0, 0, time.UTC)
+	shown := 0
+	s := New(Config{DataRoot: t.TempDir(), Page: []byte("<html><head></head></html>"), Version: "5.6.0", Now: func() time.Time { return now },
+		ShowOverlay: func() error { shown++; return nil }})
+	if out := apiCall(t, s, "GET", "/api/clip/last", ""); out["event"] != nil {
+		t.Fatalf("no item yet: %v", out)
+	}
+	s.PushClip("Item Class: Rings\nRarity: Rare\nX\nY\n--------\n+10 to maximum Life", nil)
+	s.PushClip("not an item", nil) // a later non-item does not replace the last item
+	out := apiCall(t, s, "GET", "/api/clip/last", "")
+	ev, _ := out["event"].(map[string]any)
+	if ev == nil || ev["status"] != "item" || !strings.Contains(ev["text"].(string), "Item Class: Rings") {
+		t.Fatalf("last item: %v", out)
+	}
+	if again := apiCall(t, s, "GET", "/api/clip/last", ""); again["event"] == nil {
+		t.Fatal("reading the last item must not consume it")
+	}
+	now = now.Add(11 * time.Minute)
+	if old := apiCall(t, s, "GET", "/api/clip/last", ""); old["event"] != nil {
+		t.Fatal("items older than 10 minutes are not offered")
+	}
+	if out := apiCall(t, s, "POST", "/api/overlay", ""); out["_code"] != float64(204) || shown != 1 {
+		t.Fatalf("overlay: %v shown %d", out, shown)
+	}
+	none := New(Config{DataRoot: t.TempDir(), Page: []byte("<html><head></head></html>"), Version: "5.6.0"})
+	if out := apiCall(t, none, "POST", "/api/overlay", ""); out["_code"] != float64(501) {
+		t.Fatalf("no window helper: %v", out)
+	}
+	if out := apiCall(t, s, "POST", "/api/settings", `{"overlay":true}`); out["_code"] != float64(200) || !s.Settings().Overlay {
+		t.Fatalf("overlay setting: %v", out)
+	}
+}

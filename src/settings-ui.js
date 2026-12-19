@@ -12,7 +12,7 @@
   if (!UI) return;
   const S = UI.state, esc = UI.esc, $ = s => document.querySelector(s);
   const KEY = 'pcl-settings-v1';
-  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true };
+  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true, overlay: false };
   const THEMES = [
     { id: 'workshop', name: 'Workshop Green' },
     { id: 'amber', name: 'Dark Amber' },
@@ -91,7 +91,7 @@
     if (!svc() || typeof EventSource === 'undefined') return;
     const es = new EventSource('/api/events?token=' + encodeURIComponent(svc().token));
     es.addEventListener('clip', e => { try { handleClip(JSON.parse(e.data)); } catch (err) { console.error(err); } });
-    api('/api/clip/pending').then(r => { if (r.ok && r.j.event) handleClip(r.j.event); }).catch(() => {});
+    api('/api/clip/pending').then(r => { if (r.ok && r.j.event) handleClip(r.j.event); else if (UI.compact) return api('/api/clip/last').then(x => { if (x.ok && x.j.event) handleClip(x.j.event); }); }).catch(() => {});
   }
   // In-page shortcut (browser version, or when the global key could not be registered).
   document.addEventListener('keydown', e => {
@@ -116,6 +116,7 @@
       '<div class="hkrow"><span class="muted">' + esc(_T('Новая')) + '</span> <kbd id="hkNew" class="' + (ST.recording ? 'rec' : '') + '">' + esc(ST.recording ? _T('нажмите комбинацию…') : d.hotkey) + '</kbd> ' +
       '<button class="btn mini" id="hkRecord">' + esc(ST.recording ? _T('Отмена записи') : _T('Назначить')) + '</button> <button class="btn mini ghost" id="hkDefault">Reset to Default</button></div>' + err +
       '<label class="setcheck"><input type="checkbox" id="hkFront"' + (d.bringToFront ? ' checked' : '') + '> ' + esc(_T('Показывать окно приложения после сканирования')) + '</label>' +
+      (svc() ? '<label class="setcheck"><input type="checkbox" id="hkOverlay"' + (d.overlay ? ' checked' : '') + '> ' + esc(_T('Показывать компактное окно поверх игры (следующий шаг и цена) вместо основного окна')) + '</label>' : '') +
       '<p class="muted small">' + esc(_T('Ручная вставка Ctrl+V в поле предмета работает всегда. Приложение не читает память игры и не вмешивается в её процесс — только текст из буфера обмена.')) + '</p></section>' +
       '<section class="setsec"><h3>' + esc(_T('Цветовая палитра')) + '</h3><div class="themegrid">' +
       THEMES.map(t => '<label class="themecard' + (d.theme === t.id ? ' on' : '') + '" data-theme-card="' + t.id + '"><input type="radio" name="theme" value="' + t.id + '"' + (d.theme === t.id ? ' checked' : '') + '><span class="swatches" data-theme="' + t.id + '"><i class="sw-bg"></i><i class="sw-panel"></i><i class="sw-line"></i><i class="sw-acc"></i><i class="sw-text"></i></span><b>' + esc(t.name) + '</b>' + (t.id === 'workshop' ? '<small class="muted">' + esc(_T('по умолчанию')) + '</small>' : '') + '</label>').join('') +
@@ -127,6 +128,7 @@
     $('#hkRecord').addEventListener('click', () => { ST.recording = !ST.recording; ST.draft.err = null; render(); });
     $('#hkDefault').addEventListener('click', () => { ST.recording = false; ST.draft.hotkey = DEFAULTS.hotkey; ST.draft.err = null; render(); });
     $('#hkFront').addEventListener('change', e => { ST.draft.bringToFront = e.target.checked; });
+    const ov = $('#hkOverlay'); if (ov) ov.addEventListener('change', e => { ST.draft.overlay = e.target.checked; });
     document.querySelectorAll('#settingsBody input[name="theme"]').forEach(r => r.addEventListener('change', () => { ST.draft.theme = r.value; applyTheme(r.value); render(); }));
     $('#setCancel').addEventListener('click', () => closeDlg(true));
     $('#setSave').addEventListener('click', save);
@@ -145,11 +147,11 @@
     if (v) { d.err = v; render(); return; }
     if (svc()) {
       try {
-        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront });
+        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay });
         if (!r.ok) { d.err = r.j.error || 'not_registered'; if (r.j.hotkey) ST.hotkey = r.j.hotkey; render(); renderStatus(); return; }
         ST.saved = Object.assign({}, ST.saved, r.j.settings); ST.hotkey = r.j.hotkey;
       } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront }; }
-    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
+    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
     write(ST.saved); applyTheme(ST.saved.theme); renderStatus();
     closeDlg(false);
     UI.toast(_T('Настройки сохранены') + ' · ' + ST.saved.hotkey + ' · ' + (STATUS()[ST.hotkey.status] || STATUS().unsupported)[1]);

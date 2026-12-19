@@ -76,6 +76,13 @@
     return Number.isInteger(v) ? Math.floor(m) : Math.floor(m * 10) / 10;
   }
 
+  /** Synthetic target lines (Market Valuation): the value IS the minimum ("Adds # to #": the average). */
+  function exactMin(vals, text) {
+    if (!vals.length) return null;
+    const v = /adds # to #/.test(text) && vals.length >= 2 ? (vals[0] + vals[1]) / 2 : vals[0];
+    return v > 0 ? v : null;
+  }
+
   /** Item → trade query. Returns { query, used: [{ line, id, min }], skipped: [line], strict } */
   function buildQuery(item, index, opts) {
     const o = opts || {};
@@ -90,7 +97,7 @@
         const st = cands ? pickStat(cands, m, wa) : null;
         if (!st) { skipped.push(line); continue; }
         if (used.some(u => u.id === st.id)) continue;
-        const min = minFor(lineValues(line), key);
+        const min = m.exact ? exactMin(lineValues(line), key) : minFor(lineValues(line), key);
         used.push({ line, id: st.id, min, side: m.side });
       }
     }

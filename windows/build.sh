@@ -53,9 +53,14 @@ rc setup "PoE2 Crafting Lab Setup" "PoE2-Crafting-Lab-Setup.exe" setup
 cp ../dist/poe2-crafting-lab.html launcher/app.html
 FLAGS="-s -w -H windowsgui -X main.version=$VER -X main.build=$BUILD"
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 "$GO" build -trimpath -ldflags "$FLAGS" -o out/PoE2-Crafting-Lab-Portable.exe ./launcher
+# Optional Authenticode signing (docs/CODE-SIGNING.md): PCL_SIGN_CMD is run with the path of each EXE and must sign it in
+# place, e.g. PCL_SIGN_CMD='osslsigncode-wrapper.sh'. The launcher is signed before it goes into the installer.
+sign() { if [ -n "${PCL_SIGN_CMD:-}" ]; then echo "signing $1"; $PCL_SIGN_CMD "$1"; fi; }
+sign out/PoE2-Crafting-Lab-Portable.exe
 cp out/PoE2-Crafting-Lab-Portable.exe setup/payload/launcher.exe
 cp res/README-uk.txt res/README-en.txt setup/payload/
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 "$GO" build -trimpath -ldflags "$FLAGS" -o out/PoE2-Crafting-Lab-Setup.exe ./setup
+sign out/PoE2-Crafting-Lab-Setup.exe
 cp res/README-uk.txt out/README-uk.txt; cp res/README-en.txt out/README-en.txt
 (cd out && sha256sum *.exe > SHA256SUMS.txt)
 # Signed update manifest for the in-app updater (GitHub release v$VER). The private key is read from outside the

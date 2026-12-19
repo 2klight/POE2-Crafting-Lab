@@ -1,14 +1,14 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "5.5.1",
+  "version": "5.6.0",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/engine.test.cjs && node tests/v53.test.cjs && node tests/v2.test.cjs && node tests/v3.test.cjs && node tests/v4.test.cjs && node tests/importer.test.cjs && node tests/methods.test.cjs && node tests/i18n.test.cjs && node tests/final.test.cjs && node tests/prices.test.cjs && node tests/dbupdate.test.cjs && node tests/tz47.test.cjs && node tests/optimal.test.cjs && node tests/master.test.cjs && node tests/v33.test.cjs && node tests/ui51.test.cjs",
+    "test": "node tests/engine.test.cjs && node tests/v53.test.cjs && node tests/v56.test.cjs && node tests/v2.test.cjs && node tests/v3.test.cjs && node tests/v4.test.cjs && node tests/importer.test.cjs && node tests/methods.test.cjs && node tests/i18n.test.cjs && node tests/final.test.cjs && node tests/prices.test.cjs && node tests/dbupdate.test.cjs && node tests/tz47.test.cjs && node tests/optimal.test.cjs && node tests/master.test.cjs && node tests/v33.test.cjs && node tests/ui51.test.cjs",
     "test:e2e": "node build.mjs && node tests/e2e.mjs && node tests/e2e-crafted.mjs && node tests/e2e-tools.mjs && node tests/e2e-i18n.mjs && node tests/e2e-prices-db.mjs && node tests/e2e-settings.mjs && node tests/e2e-ui-buttons.mjs && node tests/e2e-update.mjs",
     "import:data": "node scripts/import-poe2-data.mjs",
-    "test:real-data": "PCL_SNAPSHOT=./src/data-snapshot.js node tests/engine.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v53.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v2.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v3.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v4.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/methods.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/i18n.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/final.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/prices.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/tz47.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/optimal.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/master.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v33.test.cjs && node tests/invariants.test.cjs && node tests/ui51.test.cjs",
+    "test:real-data": "PCL_SNAPSHOT=./src/data-snapshot.js node tests/engine.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v53.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v56.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v2.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v3.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v4.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/methods.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/i18n.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/final.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/prices.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/tz47.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/optimal.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/master.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v33.test.cjs && node tests/invariants.test.cjs && node tests/ui51.test.cjs",
     "test:go": "cd windows && go test ./internal/service/",
     "reports": "node tools/reports.cjs"
   },
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "5.6.0 — Руни й soul cores з даних гри: ефекти для кожного класу предмета, іконки; фінальна руна обирається під білд (за замовчуванням Greater Iron Rune, варіанти — Perfect і інші руни). Новий вибір «Білд» (атака фіз., атака стихіями, заклинач, міньйони) поруч із призначенням предмета. Market Valuation у застосунку для Windows: ціна зараз, ціна готового предмета на трейді, вартість проходу плану й висновок «продати / крафтити далі / купити готовий». Кнопка «Порада неправильна»: звіт файлом або заповнена форма на GitHub. Компактне вікно поверх гри (наступний крок і ціна) за гарячою клавішею. Вікно «Що нового» після оновлення.",
+      "en": "5.6.0 — Runes and soul cores from the game data: effects per item class, icons; the final rune is chosen for the build (Greater Iron Rune by default, Perfect and other runes as options). New \"Build\" choice (physical attack, elemental attack, caster, minions) next to the item purpose. Market Valuation in the Windows app: price now, finished item price on the trade site, the plan pass cost and a sell / keep crafting / buy finished verdict. \"Advice is wrong\" button: a report file or a prefilled GitHub form. Compact window on top of the game (next step and price) on the hotkey. \"What's new\" after an update."
+    },
     {
       "uk": "5.5.1 — Прайс-чек працює з новим форматом пошуку трейду 1.0 (довгий ідентифікатор пошуку «H4sI…» раніше відкидався). Картка ціни стала короткою: ціна, один рядок і кнопки; подробиці — у «Докладніше». Якщо ціну отримати не вдалося — лише «Price unavailable» і кнопка пошуку на трейді, без тексту помилки.",
       "en": "5.5.1 — Price check works with the 1.0 trade search format (the long \"H4sI…\" search id was rejected before). The price card is short: price, one line and buttons; the rest is under \"Details\". When no price can be fetched it shows only \"Price unavailable\" and the trade search button, no error text."

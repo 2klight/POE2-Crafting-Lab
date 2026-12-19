@@ -35,9 +35,9 @@ const A = H + ['30% increased Movement Speed', '+37% to Cold Resistance'].join('
 const B = A + '\n+125 to maximum Life';
 try {
   await page.goto(URL0); await sleep(1200);
-  // ---------------- TEST 1 — Market Valuation removed
+  // ---------------- TEST 1 — the old 5.0 market panel stays removed; 5.6 Market Valuation card is the only one
   const html = await page.content();
-  check('TEST 1: Market Valuation absent (no panel, dialog, buttons, nav entry)', !/marketCard|marketDlg|ADD COMPARABLE|CALCULATE CRAFT PROFIT|Market Valuation/.test(html.replace(/"releaseNotes":\[[^\]]*\]/, '')));
+  check('TEST 1: old 5.0 market panel absent (no comparables dialog/buttons); 5.6 valuation card present', !/marketCard|marketDlg|ADD COMPARABLE|CALCULATE CRAFT PROFIT/.test(html) && /id="mvCard"/.test(html));
   // ---------------- TEST 2 — hotkey → clipboard → item
   let r = await press(A);
   await page.waitForFunction(() => /Ревізія <b>#1|Ревізія #1/.test(document.querySelector('#revline').innerHTML) || /#1/.test(document.querySelector('#revline').textContent), null, { timeout: 8000 });

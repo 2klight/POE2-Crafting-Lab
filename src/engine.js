@@ -72,7 +72,7 @@
   // ------------------------------------------------------------------ assessment
   function assess(item, opts) {
     const labels = opts.labels || {};
-    const profile = Quality.profileFor(item.itemClass, opts.purpose);
+    const profile = Quality.profileFor(item.itemClass, opts.purpose, opts.build);
     const pool = item.pool;
     const ilvl = item.itemLevel;
     const c = item.counts;
@@ -122,7 +122,7 @@
       if (q.rec === 'KEEP' || q.locked) a.protected = true;
       if (q.rec === 'REPLACE' && !a.fractured) a.protected = false;
     }
-    return { quality, purpose: opts.purpose || 'unknown', profile, pool, capacity, target, mods, ilvlNotes: ilvlNotes(pool, ilvl, profile), optimizer: { mode: opts.optimizerMode || 'resource', prices: opts.prices || null } };
+    return { quality, purpose: opts.purpose || 'unknown', build: profile ? profile.build : 'auto', profile, pool, capacity, target, mods, ilvlNotes: ilvlNotes(pool, ilvl, profile), optimizer: { mode: opts.optimizerMode || 'resource', prices: opts.prices || null } };
   }
 
   // ------------------------------------------------------------------ blockers
@@ -204,6 +204,8 @@
     // Essence goes to LIFE while Life is still missing — resistances (three Suffix families) are filled afterwards by
     // Dextral Exaltation. A profile-weight comparison alone picked a resistance Essence (res 90 > life 85).
     if (!ctx.damageTypes) { ctx.damageTypes = new Set(); for (const m of (ctx.item ? ctx.item.mods : [])) if (m.category === 'damage') for (const t of ['Physical', 'Fire', 'Cold', 'Lightning', 'Chaos']) if ((m.lines || []).join(' ').includes(t + ' Damage')) ctx.damageTypes.add(t); }
+    if (!ctx.damageTypes.size && ctx.profile && ctx.profile.build === 'attack_phys') ctx.damageTypes.add('Physical');
+    if (!ctx.damageTypes.size && ctx.profile && ctx.profile.build === 'attack_ele') ['Fire', 'Cold', 'Lightning'].forEach(t => ctx.damageTypes.add(t));
     const LIFE_FIRST = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Belts|Amulets)$/;
     // only for the default / life builds — an explicit purpose (Magic Find, ES, mana …) decides by its own weights
     const lifeFirst = LIFE_FIRST.test(cls) && ['unknown', 'life', 'hybrid', 'regen'].includes((ctx.profile && ctx.profile.purpose) || 'unknown') && missingSlots(ctx, state, 'Prefix').some(m => m.category === 'life');
@@ -972,7 +974,7 @@
     if (canPlan) {
       strategies = { safe: plan(item, ax, 'safe'), optimal: optimalRoute(item, ax), high: plan(item, ax, 'high') };
       recommended = strategies.optimal.reachesFull || !strategies.safe.reachesFull ? 'optimal' : 'safe';
-      for (const st of new Set(Object.values(strategies))) { catalystStep(item, ax, st); runeStep(item, st); }
+      for (const st of new Set(Object.values(strategies))) { catalystStep(item, ax, st); runeStep(item, st, ax); }
     }
     const auto = recommended;
     if (strategies && opts.strategy && strategies[opts.strategy]) recommended = opts.strategy;
@@ -994,7 +996,7 @@
     res.selfServe = selfServe(item, ax, strategies && strategies[res.recommended]);
     return res;
     function base() { return {
-      item, profile: ax.profile, pool: ax.pool, capacity: ax.capacity, target: ax.target, mods: ax.mods, ilvlNotes: ax.ilvlNotes, quality: ax.quality, purpose: ax.purpose,
+      item, profile: ax.profile, pool: ax.pool, capacity: ax.capacity, target: ax.target, mods: ax.mods, ilvlNotes: ax.ilvlNotes, quality: ax.quality, purpose: ax.purpose, build: ax.build,
       blocked, completion: comp_,
       eligibility: eligibility(item, ax, blocked),
       probability: { status: 'unknown', reason: ax.pool && !ax.pool.weightsAvailable ? ax.pool.weightsNote : _T('Пул модификаторов для этой базы не загружен.') },
@@ -1028,7 +1030,44 @@
    * itself had to add that socket, the rune needs one more Artificer's Orb (the base must allow a second socket — the
    * imported data has no per-base socket limit, so the step says so). Filled sockets / corrupted items → no step.
    */
-  function runeStep(item, strat) {
+  /**
+   * Which rune for the final socket (5.6.0): from the imported socketable effects (augments.json) when present, else the
+   * built-in Greater Iron Rune. Default = Greater Iron Rune (the user's pricing rule); the build / purpose moves it:
+   *   armour — Iron; Life purpose keeps Iron but lists Body first among alternatives;
+   *   martial weapon — Iron for physical / auto; attack_ele → the rune of the item's (or build's) element; minion → Leadership;
+   *   wand / staff — Iron (spell damage); element runes, Vision, Mind as alternatives.
+   * Tier: Greater when the family has it; the Perfect one is offered as a stronger, dearer alternative.
+   */
+  function chooseRune(item, build, purpose) {
+    const cls = Data.normalizeClass(item.itemClass);
+    const list = typeof Data.socketablesFor === 'function' ? Data.socketablesFor(cls).filter(x => x.type === 'Rune' && x.text.length) : [];
+    if (!list.length) return null;
+    const fam = (name, tier) => list.find(x => x.family === name && x.tier === (tier || 3)) || list.find(x => x.family === name);
+    const elemOf = t => ({ Fire: 'Desert Rune', Cold: 'Glacial Rune', Lightning: 'Storm Rune' })[t];
+    const types = []; for (const m of item.mods || []) for (const t of ['Physical', 'Fire', 'Cold', 'Lightning']) if ((m.lines || [m.text]).join(' ').includes(t + ' Damage') && !types.includes(t)) types.push(t);
+    const g = Data.RUNE_FINISH.groupFor(cls); const key = g ? g.key : 'armour';
+    let pick = 'Iron Rune', alts = [];
+    if (key === 'armour') alts = purpose === 'life' || purpose === 'hybrid' || purpose === 'regen' ? ['Body Rune', 'Rebirth Rune', 'Desert Rune', 'Glacial Rune', 'Storm Rune'] : purpose === 'mana' || build === 'caster' ? ['Mind Rune', 'Body Rune', 'Desert Rune', 'Glacial Rune'] : ['Body Rune', 'Desert Rune', 'Glacial Rune', 'Storm Rune'];
+    if (key === 'martial') {
+      const ele = types.find(t => t !== 'Physical');
+      if (build === 'attack_ele') pick = elemOf(ele || 'Fire') || pick; // auto / physical keep the user's rule: Iron
+      if (build === 'minion' && fam('Rune of Leadership')) pick = 'Rune of Leadership';
+      alts = ['Iron Rune', 'Tempered Rune', 'Desert Rune', 'Glacial Rune', 'Storm Rune', 'Body Rune'];
+    }
+    if (key === 'caster') alts = ['Desert Rune', 'Glacial Rune', 'Storm Rune', 'Vision Rune', 'Mind Rune'];
+    const chosen = fam(pick) || fam('Iron Rune'); if (!chosen) return null;
+    const perfect = list.find(x => x.family === chosen.family && x.tier === 4);
+    const others = alts.filter(n => n !== chosen.family).map(n => fam(n)).filter(Boolean);
+    return { chosen, alternatives: (perfect ? [perfect] : []).concat(others).slice(0, 5) };
+  }
+
+  /**
+   * FINAL socket step (5.3.0, user rule): armour, martial weapons, wands and staves end with Artificer's Orb (only when the
+   * item has no socket) + a rune (chooseRune). A socket that Astrid's Creativity takes in this plan is not free; when the
+   * plan itself had to add that socket, the rune needs one more Artificer's Orb (the base must allow a second socket — the
+   * imported data has no per-base socket limit, so the step says so). Filled sockets / corrupted items → no step.
+   */
+  function runeStep(item, strat, ax) {
     const R = Data.RUNE_FINISH; if (!R || !strat || strat.steps.some(x => x.kind === 'rune')) return;
     if (item.flags && item.flags.corrupted) return;
     const g = R.groupFor(Data.normalizeClass(item.itemClass)); if (!g) return;
@@ -1037,9 +1076,13 @@
     const total = sk.total + astrid.filter(x => x.needsSocket).length, filled = sk.filled + astrid.length;
     if (sk.total > 0 && total - filled <= 0) return; // the item already has sockets and none is free: nothing to add
     const needsSocket = total - filled <= 0;
-    const comps = []; if (needsSocket) comps.push(comp('currency', R.artificer)); comps.push(comp('currency', R.rune.id));
+    const pick = chooseRune(item, ax && ax.build, ax && ax.purpose);
+    const rune = pick ? { id: pick.chosen.id, name: pick.chosen.name, requiredLevel: pick.chosen.requiredLevel } : R.rune;
+    const effect = pick ? pick.chosen.text.join(' · ') : g.effect;
+    const comps = []; if (needsSocket) comps.push(comp('currency', R.artificer)); comps.push(comp('currency', rune.id));
     strat.steps.push({ kind: 'rune', optional: true, finishing: true, final: true, n: strat.steps.length + 1, components: comps, needsSocket, extraSocket: needsSocket && sk.total === 0 && astrid.length > 0,
-      group: g.key, effect: g.effect, rune: R.rune, deterministic: true, before: strat.final, after: strat.final });
+      group: g.key, effect, rune, alternatives: pick ? pick.alternatives.map(a => ({ id: a.id, name: a.name, text: a.text.join(' · '), icon: a.icon })) : [], fromData: !!pick,
+      deterministic: true, before: strat.final, after: strat.final });
   }
 
   /**
@@ -1085,7 +1128,7 @@
         pAllUseful: r.model ? r.model.pAllUseful : null, expectedUseful: r.model ? r.model.expectedUseful : null, pSpoil: r.model ? r.model.pSpoil : null })) };
   }
 
-  const Engine = { evaluate, runeStep, qualityGate, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
+  const Engine = { evaluate, runeStep, chooseRune, qualityGate, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
   PCL.Engine = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

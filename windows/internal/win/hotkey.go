@@ -235,3 +235,50 @@ func FocusWindowByTitle(prefix string) bool {
 	procSetForegroundWindow.Call(h)
 	return true
 }
+
+var (
+	procSetWindowPos     = user32.NewProc("SetWindowPos")
+	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
+)
+
+const (
+	hwndTopmost   = ^uintptr(0) // (HWND)-1
+	swpNoSize     = 0x0001
+	swpNoMove     = 0x0002
+	swpNoActivate = 0x0010
+	swpShowWindow = 0x0040
+	smCxScreen    = 0
+)
+
+// OverlayTitle starts the compact window's document.title (and never matches the main window's prefix).
+const OverlayTitle = "PCL Overlay"
+
+// ShowOverlay puts the compact window above other windows WITHOUT taking the keyboard from the game. With place set, it
+// also sizes it and moves it to the top-right corner of the primary screen (first appearance); afterwards the player
+// can drag it anywhere and later calls keep that place. Returns false when the window is not open (yet).
+func ShowOverlay(place bool, w, h int) bool {
+	findMu.Lock()
+	findPrefix, findResult = OverlayTitle, 0
+	procEnumWindows.Call(enumWindows, 0)
+	hwnd := findResult
+	findMu.Unlock()
+	if hwnd == 0 {
+		return false
+	}
+	if ic, _, _ := procIsIconic.Call(hwnd); ic != 0 {
+		procShowWindow.Call(hwnd, swRestore)
+	}
+	flags := uintptr(swpNoActivate | swpShowWindow)
+	x, y := 0, 0
+	if place {
+		cx, _, _ := procGetSystemMetrics.Call(smCxScreen)
+		x, y = int(cx)-w-24, 72
+		if x < 0 {
+			x = 0
+		}
+	} else {
+		flags |= swpNoMove | swpNoSize
+	}
+	procSetWindowPos.Call(hwnd, hwndTopmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
+	return true
+}

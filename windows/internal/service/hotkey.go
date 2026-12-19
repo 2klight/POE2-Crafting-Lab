@@ -174,6 +174,7 @@ type Settings struct {
 	Theme        string `json:"theme"`
 	BringToFront bool   `json:"bringToFront"`
 	UpdateURL    string `json:"updateURL,omitempty"` // empty = DefaultUpdateURL (release channel of the published app)
+	Overlay      bool   `json:"overlay"`             // the hotkey shows the compact window on top of the game (5.6.0)
 }
 
 // validUpdateURL: empty (default channel) or an https address of a latest.json.
@@ -221,6 +222,7 @@ func (s *Service) loadSettings() Settings {
 		st.Theme = f.Theme
 	}
 	st.BringToFront = f.BringToFront
+	st.Overlay = f.Overlay
 	if validUpdateURL(f.UpdateURL) {
 		st.UpdateURL = f.UpdateURL
 	}
@@ -317,6 +319,7 @@ type clipHub struct {
 	seq     int64
 	subs    map[chan []byte]struct{}
 	pending *ClipEvent
+	last    *ClipEvent // newest item event, for a window that opens after the hotkey (the compact window)
 	closing chan struct{}
 	closed  bool
 }
@@ -359,6 +362,10 @@ func (s *Service) PushClip(text string, readErr error) int {
 			}
 			ev.Text = text
 		}
+	}
+	if ev.Status == "item" {
+		e := ev
+		h.last = &e
 	}
 	b, _ := json.Marshal(ev)
 	n := 0
@@ -462,6 +469,7 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		Theme        *string `json:"theme"`
 		BringToFront *bool   `json:"bringToFront"`
 		UpdateURL    *string `json:"updateURL"`
+		Overlay      *bool   `json:"overlay"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
 		reply(400, map[string]any{"error": "bad_request"})
@@ -477,6 +485,9 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.BringToFront != nil {
 		next.BringToFront = *in.BringToFront
+	}
+	if in.Overlay != nil {
+		next.Overlay = *in.Overlay
 	}
 	if in.UpdateURL != nil {
 		u := strings.TrimSpace(*in.UpdateURL)
@@ -526,5 +537,21 @@ func (s *Service) clipPending(w http.ResponseWriter) {
 	ev := s.clip.pending
 	s.clip.pending = nil
 	s.clip.mu.Unlock()
+	writeJSON(w, 200, map[string]any{"event": ev})
+}
+
+// clipLast returns the newest item event of the last 10 minutes (GET /api/clip/last) without consuming it.
+func (s *Service) clipLast(w http.ResponseWriter) {
+	s.clip.mu.Lock()
+	ev := s.clip.last
+	s.clip.mu.Unlock()
+	if ev == nil {
+		writeJSON(w, 200, map[string]any{"event": nil})
+		return
+	}
+	if t, err := time.Parse(time.RFC3339, ev.At); err == nil && s.cfg.Now().Sub(t) > 10*time.Minute {
+		writeJSON(w, 200, map[string]any{"event": nil})
+		return
+	}
 	writeJSON(w, 200, map[string]any{"event": ev})
 }

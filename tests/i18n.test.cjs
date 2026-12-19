@@ -14,7 +14,7 @@ const DICT = globalThis.PCL.I18N_DICT;
 let passed = 0, failed = 0;
 const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
 const CY = /[А-Яа-яЁёІіЇїЄєҐґ]/, RU_ONLY = /[ыэъёЫЭЪЁ]/;
-const FILES = ['advisor.js', 'calc.js', 'prices.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'tools.js', 'ui.js', 'settings-ui.js'];
+const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'pricecheck.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'tools.js', 'ui.js', 'settings-ui.js'];
 
 function literals(file) {
   const src = fs.readFileSync(path.join(SRC, file), 'utf8'); const out = [];
