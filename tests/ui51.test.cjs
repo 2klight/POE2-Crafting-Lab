@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path');
 const SRC = path.join(__dirname, '..', 'src');
 let passed = 0, failed = 0; const results = [];
 const test = (n, fn) => { try { fn(); passed++; results.push([n, 'PASS']); console.log('PASS ' + n); } catch (e) { failed++; results.push([n, 'FAIL']); console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
-const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
+const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8').replace(/\r\n/g, '\n'); // CRLF checkouts on Windows
 
 test('Market Valuation (5.6.0, re-added at the user\'s request): new module only — the 5.0 market panel (comparables, manual adjustments) stays removed', () => {
   for (const f of ['market.js', 'market-ui.js']) assert.ok(!fs.existsSync(path.join(SRC, f)), f);

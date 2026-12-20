@@ -1,6 +1,6 @@
 # Recipe validation report
 
-Generated 2026-12-19T12:41:53.979Z · app 5.3.0 · data repoe-2026-12-18-67e6d3aa (imported 2026-12-19T06:27:07.130Z) · knowledge base 1.0.0
+Generated 2026-12-20T15:19:01.949Z · app 5.7.0 · data repoe-2026-12-18-67e6d3aa (imported 2026-12-19T16:58:34.650Z) · knowledge base 1.0.0
 
 Knowledge base 1.0.0 (patch 1.0.0c, checked 2026-12-19): 50 rules, 13 recipes, 16 negative recipes, 29 sources (18 actually retrieved).
 

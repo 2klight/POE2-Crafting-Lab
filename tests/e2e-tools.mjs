@@ -55,6 +55,12 @@ check('User override: Fire set to LOCKED is shown and kept', /LOCKED/.test(card)
 await page.screenshot({ path: join(shots, 'v4-01-quality.png'), fullPage: false });
 
 await paste(ITEM_B);
+// 5.6.2: the plan fills every slot by default; "stop at the build goals" is an option (four useful mods meet the goals)
+check('5.6.2 default: the plan goes on to 6/6 (no "goals met" stop)', !/Цілі білда виконано/.test(await inner('#timeline')));
+await page.check('#stopGoalsChk'); await page.waitForTimeout(300);
+const goalTl = await inner('#timeline');
+check('"Stop at the build goals": main mods + 4 useful → "build goals met", free slots optional; the choice is remembered', /Цілі білда виконано/.test(goalTl) && await page.evaluate(() => JSON.parse(localStorage.getItem('poe2-crafting-lab-prefs-v4') || '{}').stopGoals === true), goalTl.slice(0, 160));
+await page.uncheck('#stopGoalsChk'); await page.waitForTimeout(300);
 // Optimal Craft TZ: Optimal compares complete routes (here the Abyss route may win); the ordinary Omen route is checked on Safe.
 const optTotals = await inner('#totals');
 check('Optimal shows the Abyss decision and the route comparison', /Abyss/.test(optTotals) && /Порівняння маршрутів/.test(optTotals), optTotals.slice(0, 200));

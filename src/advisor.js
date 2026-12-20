@@ -106,7 +106,7 @@
   /** Route comparison of Optimal Craft for the plan card. */
   function routeSummary(plan) {
     if (!plan || !plan.routes) return null;
-    const metric = m => [m.reachesFull ? '6/6' : _T('не 6/6'), _T('целей: ') + m.plannedTargets, _T('случайных шагов: ') + m.randomSteps, m.choiceSteps ? _T('выбор 1 из 3: ') + m.choiceSteps : '', m.sideBlock ? _T('риск блокировки стороны') : '', m.keepRisk ? _T('KEEP под риском: ') + m.keepRisk : '', _T('ресурсов: ') + m.resources + (m.cost !== null ? ' (' + Math.round(m.cost * 100) / 100 + ' c)' : '')].filter(Boolean).join(' · ');
+    const metric = m => [m.reachesFull ? _T('цель достигается') : _T('цель не достигается'), _T('целей: ') + m.plannedTargets, _T('случайных шагов: ') + m.randomSteps, m.choiceSteps ? _T('выбор 1 из 3: ') + m.choiceSteps : '', m.sideBlock ? _T('риск блокировки стороны') : '', m.keepRisk ? _T('KEEP под риском: ') + m.keepRisk : '', _T('ресурсов: ') + m.resources + (m.cost !== null ? ' (' + Math.round(m.cost * 100) / 100 + ' c)' : '')].filter(Boolean).join(' · ');
     const code = plan.abyss && plan.abyss.decision ? plan.abyss.decision.code : 'not_applicable';
     return {
       abyss: (ABYSS_WHY[code] || ABYSS_WHY.not_applicable)(), abyssCode: code, abyssUsed: !!(plan.abyss && plan.abyss.decision && plan.abyss.decision.used),
@@ -179,7 +179,7 @@
         else if (sideOmen) d.reason = _T('Свободны обе стороны; Omen направляет мод в ') + step.side + _T(', где не хватает цели.');
         else d.reason = step.sideRandom ? _T('Свободны обе стороны и на обеих не хватает целей — Omen стороны не нужен, Exalted может попасть на любую.') : _T('Свободна только сторона ') + step.side + _T(' — Exalted может добавить мод только туда, Omen не нужен.');
         if (step.minLevel) d.reason += ' ' + orb + _T(' исключает моды ниже уровня ') + step.minLevel + _T(' — меньше слабых тиров.');
-        if (step.filler) d.reason += _T(' Целевых модов для этой стороны не осталось — слот заполняется лучшим доступным, чтобы дойти до 6/6.');
+        if (step.filler) d.reason += _T(' Целевых модов для этой стороны не осталось — слот заполняется лучшим доступным (включена настройка «Заполнять все слоты»).');
         if (step.omenSearch) {
           const rows = step.omenSearch.rows.filter(r => r.feasible && !r.redundant);
           const alt = rows.find(r => r.id !== step.omenSearch.best);
@@ -377,6 +377,15 @@
         d.failures = [_T('Нет.')]; d.next = _T('Необязательно: делайте, если других шагов Reforging не планируется.');
         break;
       }
+      case 'divine': {
+        const list = (step.lowRolls || []).map(l => '«' + modText(an, l.index) + '» (' + Math.round(l.rollQuality * 100) + _T('% диапазона)'));
+        d.title = _T('Необязательно: Divine Orb — перебросить числа');
+        d.action = _T('Примените Divine Orb. Переброс затронет числа ВСЕХ модов предмета.');
+        d.reason = _T('Цели билда выполнены, но значения ниже середины своего тира: ') + list.join(', ') + _T('. Divine меняет только числа внутри тиров — моды, их стороны и тиры остаются.');
+        d.expected = _T('Новые значения внутри тех же тиров.'); d.risk = _T('Другие моды тоже перебросятся и могут стать ниже.'); d.riskLevel = 'medium';
+        d.failures = [_T('Значения не выросли — можно повторить или остановиться.')]; d.next = _T('Только если более высокие значения поднимут цену больше, чем стоит Divine. Модов Divine не добавляет.');
+        break;
+      }
       case 'light_annul':
         d.title = _T('Снять Desecrated-мод');
         d.action = _T('Активируйте Omen of Light, затем примените Orb of Annulment.');
@@ -463,7 +472,7 @@
   function completionText(c) {
     const map = {
       QUALITY: _T('QUALITY 6/6 — все моды целевые'), FULL: 'FULLY COMPLETED — ' + c.current + '/' + c.target, BEST_AVAILABLE: 'BEST AVAILABLE ' + c.current + '/' + c.target + _T(' — есть нецелевые моды'),
-      FULL_UNVERIFIED: c.current + '/' + c.target + _T(' — проверка не пройдена'), CAPACITY_LIMITED: 'CAPACITY LIMITED', IN_PROGRESS: (c.label || 'Continue crafting')
+      FULL_UNVERIFIED: c.current + '/' + c.target + _T(' — проверка не пройдена'), GOALS_MET: _T('ЦЕЛИ ВЫПОЛНЕНЫ — ') + c.current + '/' + c.target + _T(' (свободные слоты необязательны)'), CAPACITY_LIMITED: 'CAPACITY LIMITED', IN_PROGRESS: (c.label || 'Continue crafting')
     };
     return map[c.grade] || c.grade;
   }

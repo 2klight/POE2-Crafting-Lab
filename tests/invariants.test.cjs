@@ -16,7 +16,7 @@ const CLASSES = ['Gloves', 'Boots', 'Helmets', 'Body Armours', 'Belts', 'Rings',
 const snap = globalThis.PCL.DataSnapshot;
 
 const RULES = {
-  'I1 strong tier never removed': 'no step (optional included) removes a mod whose tier is in the top quarter for its item level, unless the user marked it REPLACE',
+  'I1 strong tier never removed': 'no step (optional included) removes a mod whose tier is in the top quarter for its item level, unless the user marked it REPLACE, it is an attribute Suffix while a resistance is missing (5.6.2 user rule) or one of the worst mods (5.7.0 user rule), or the market check measured that replacing it pays',
   'I2 legal mod never "wrong for the class"': 'a mod that rolled on this base is never REPLACE for "does not suit this item class"',
   'I3 Magic: Essence/Regal before paid removal': 'no targeted removal of a non-harmful Magic mod before the item becomes Rare (NEG-15)',
   'I4 recommended route valid': 'the recommended strategy is never REJECTED or BLOCKED by the validator',
@@ -60,7 +60,7 @@ for (const cls of CLASSES) {
     for (const [key, st] of Object.entries(an.strategies)) {
       for (const s of st.steps) {
         const victims = [s.removes && s.removes.index, ...(s.options || []).map(o => o.removes && o.removes.index), s.victim && s.victim.index].filter(v => v !== undefined && v !== null);
-        if (REMOVAL.has(s.kind)) for (const v of victims) { const qq = q(v); if (qq && qq.factors && qq.factors.strongTier && !qq.user) viol['I1 strong tier never removed'].push(cls + ' [' + key + '] ' + s.kind + ' removes T' + it.mods[v].tier + ' «' + it.mods[v].lines[0] + '»\n' + textOf(it)); }
+        if (REMOVAL.has(s.kind)) for (const v of victims) { const qq = q(v); if (qq && qq.factors && qq.factors.strongTier && !qq.user && !qq.factors.resistRule && !qq.factors.junk && !(qq.factors.market && qq.factors.market.code === 'replace')) viol['I1 strong tier never removed'].push(cls + ' [' + key + '] ' + s.kind + ' removes T' + it.mods[v].tier + ' «' + it.mods[v].lines[0] + '»\n' + textOf(it)); }
         if (!s.optional && s.kind === 'divine') viol['I5 no Divine by default'].push(cls + ' [' + key + ']');
         if ((s.components || []).some(c => c.id === 'omen-whittling')) for (const v of victims) { const qq = q(v); if (!qq || qq.rec !== 'REPLACE') viol['I7 Whittling only on a REPLACE mod'].push(cls + ' [' + key + '] «' + it.mods[v].lines[0] + '» is ' + (qq && qq.rec)); }
       }

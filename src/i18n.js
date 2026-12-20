@@ -27,6 +27,7 @@
     'item.analyze': ['Аналізувати предмет', 'Analyze item'],
     'ov.btn': ['Компактне вікно поверх гри', 'Compact window on top of the game'],
     'wn.title': ['Що нового', "What's new"],
+    'swap.title': ['Перевірка заміни', 'Replacement check'],
     'wn.ok': ['Зрозуміло', 'Got it'],
     'fb.btn': ['Порада неправильна', 'Advice is wrong'],
     'fb.title': ['Повідомити про неправильну пораду', 'Report wrong advice'],

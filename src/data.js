@@ -391,16 +391,18 @@
 
   // ---------------------------------------------------------------- ITEM_PROFILES
   // Weights: ≥70 core target · 40–69 target · 20–39 acceptable filler · <20 low.
+  // User rule (5.6.2): resistances are worth more than attributes on almost every item (a belt with 100 % total
+  // resistance sells for far more than one with 70 % and Intelligence) — attributes stay below every resistance.
   const ARMOUR_SUFFIX = { res_fire: 90, res_cold: 90, res_lightning: 90, res_chaos: 45, attribute: 35, regen: 25, defence_utility: 25, stun: 20, ailment: 20, utility: 15, rarity: 15 };
   const PROFILES = {
     Boots:          { label: 'Boots', prefix: { speed: 100, life: 75, defence: 60, mana: 10 }, suffix: ARMOUR_SUFFIX },
     'Body Armours': { label: 'Body Armour', prefix: { life: 85, defence: 80, mana: 10 }, suffix: ARMOUR_SUFFIX },
-    Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { attribute: 45 }) },
-    Gloves:         { label: 'Gloves', prefix: { life: 80, defence: 70, damage: 40, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { attribute: 45, speed_attack: 40 }) },
-    Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { attribute: 40 }) },
-    Rings:          { label: 'Ring', prefix: { life: 75, damage: 50, mana: 35 }, suffix: { res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 60, res_chaos: 50, speed_attack: 40, speed_cast: 40, rarity: 20 } },
-    Amulets:        { label: 'Amulet', prefix: { life: 75, defence: 50, damage: 45, mana: 35 }, suffix: { skill_level: 100, attribute: 75, res_fire: 70, res_cold: 70, res_lightning: 70, crit: 55, res_chaos: 45, speed_cast: 40, rarity: 20 } },
-    Belts:          { label: 'Belt', prefix: { life: 85, defence: 45, mana: 20 }, suffix: { res_fire: 85, res_cold: 85, res_lightning: 85, attribute: 50, res_chaos: 45, stun: 25 } },
+    Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX) },
+    Gloves:         { label: 'Gloves', prefix: { life: 80, defence: 70, damage: 40, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { speed_attack: 40 }) },
+    Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX) },
+    Rings:          { label: 'Ring', prefix: { life: 75, damage: 50, mana: 35 }, suffix: { res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, res_chaos: 50, speed_attack: 40, speed_cast: 40, rarity: 20 } },
+    Amulets:        { label: 'Amulet', prefix: { life: 75, defence: 50, damage: 45, mana: 35 }, suffix: { skill_level: 100, res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, crit: 55, res_chaos: 45, speed_cast: 40, rarity: 20 } },
+    Belts:          { label: 'Belt', prefix: { life: 85, defence: 45, mana: 20 }, suffix: { res_fire: 85, res_cold: 85, res_lightning: 85, attribute: 30, res_chaos: 45, stun: 25 } },
     // skill_level (+# to Level of all Attack Skills — Perfect Essence of Battle) is the top attack-weapon suffix; it only becomes a target where the class has that Essence.
     Weapons:        { label: 'Weapon', prefix: { damage: 100, mana: 10 }, suffix: { skill_level: 100, speed_attack: 90, crit: 80, speed_cast: 60, attribute: 25 } },
     // 1.0: "+# to Level of all Spell Skills" on wands / staves / foci / sceptres is a PREFIX (reference 1.0 + imported pool).

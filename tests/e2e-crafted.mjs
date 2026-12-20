@@ -71,14 +71,13 @@ const H = 'Item Class: Boots\nRarity: Rare\nForge Test\nFaithful Leggings\n-----
 // 5.2.2: the Mana Prefix is a WEAK tier (T7) — a strong T2 Mana is protected by the tier floor and is no longer a removal target
 const SIX = H + '{ Prefix Modifier "Cheetah\'s" (Tier: 2) }\n30% increased Movement Speed\n{ Prefix Modifier "Virile" (Tier: 2) }\n+125 to maximum Life\n{ Prefix Modifier "Azure" (Tier: 7) }\n+32 to maximum Mana\n{ Suffix Modifier "of the Ice" (Tier: 2) }\n+37(36-40)% to Cold Resistance\n{ Crafted Suffix Modifier "of the Volcano" (Tier: 3) }\n+32(31-35)% to Fire Resistance\n{ Suffix Modifier "of the Bear" (Tier: 6) }\n+14(13-16) to Strength';
 await paste(SIX);
-check('Forge card is collapsed when no Forge step is planned (main page stays short)', !(await page.$eval('#forgeCard', e => e.open)));
+check('Forge card state follows the plan (open when the plan uses the bench — 5.6.2 rule for junk mods)', (await page.$eval('#forgeCard', e => e.open)) === /REFORGING AT VARRIC'S REFORGING BENCH/i.test(await page.$eval('#timeline', e => e.innerText)));
 await page.$eval('#forgeCard', e => { e.open = true; });
 check("Forge card shows materials for Boots with compatibility", await page.isVisible('#forgeCard') && /Incurable Hide/.test(await T('#forge')) && /Undying Hide/.test(await T('#forge')) && /Bloodvial of Eldra/.test(await T('#forge')) && !/Sanguine Iron/.test(await T('#forge')));
 check('Crafted 1/1 shown in progress', /1\/1 · 0/.test(await flat('#progress')));
 const steps = await page.$$eval('#timeline .step:not(.done)', els => els.map(e => e.innerText));
-// Final TZ: Optimal shows the replacement as an optional choice (Forgemark is one compared option); only High Investment runs it.
-const opts = await page.$$eval('#timeline .step:not(.done)', els => els.map(e => e.textContent));
-check('plan (Optimal): optional replacement choice, Forgemark only as a compared option', opts.some(t => /Необов'язково: прибрати .* випадковий мод/.test(t) && /Forgemark → Reforging/.test(t) && /Fractured — назавжди/.test(t)) && !steps.some(t => /REFORGING AT VARRIC'S REFORGING BENCH/i.test(t)), steps.map(t => t.split('\n')[0]).join(' | '));
+// 5.6.2 user rule: junk mods always go to Varric's Reforging Bench — Optimal marks them (Forgemark) and reforges; no Whittling on a cheap item
+check('plan (Optimal): Forgemark on the junk mod, then REFORGING at Varric\'s bench; no Whittling', steps.some(t => /Forgemark замість/.test(t)) && steps.some(t => /REFORGING AT VARRIC'S REFORGING BENCH/i.test(t)) && !steps.some(t => /Whittling/.test(t)), steps.map(t => t.split('\n')[0]).join(' | '));
 await page.click('#tabs .tab[data-k="high"]');
 const hsteps = await page.$$eval('#timeline .step:not(.done)', els => els.map(e => e.innerText));
 check('plan (High Investment): Forgemark on the weak mod, then REFORGING', hsteps.some(t => /Forgemark замість/.test(t)) && hsteps.some(t => /REFORGING AT VARRIC'S REFORGING BENCH/i.test(t)), hsteps.map(t => t.split('\n')[0]).join(' | '));

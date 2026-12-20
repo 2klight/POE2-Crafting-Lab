@@ -1,14 +1,14 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "5.6.0",
+  "version": "5.7.0",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/engine.test.cjs && node tests/v53.test.cjs && node tests/v56.test.cjs && node tests/v2.test.cjs && node tests/v3.test.cjs && node tests/v4.test.cjs && node tests/importer.test.cjs && node tests/methods.test.cjs && node tests/i18n.test.cjs && node tests/final.test.cjs && node tests/prices.test.cjs && node tests/dbupdate.test.cjs && node tests/tz47.test.cjs && node tests/optimal.test.cjs && node tests/master.test.cjs && node tests/v33.test.cjs && node tests/ui51.test.cjs",
+    "test": "node tests/engine.test.cjs && node tests/v53.test.cjs && node tests/v56.test.cjs && node tests/v57.test.cjs && node tests/v2.test.cjs && node tests/v3.test.cjs && node tests/v4.test.cjs && node tests/importer.test.cjs && node tests/methods.test.cjs && node tests/i18n.test.cjs && node tests/final.test.cjs && node tests/prices.test.cjs && node tests/dbupdate.test.cjs && node tests/tz47.test.cjs && node tests/optimal.test.cjs && node tests/master.test.cjs && node tests/v33.test.cjs && node tests/ui51.test.cjs",
     "test:e2e": "node build.mjs && node tests/e2e.mjs && node tests/e2e-crafted.mjs && node tests/e2e-tools.mjs && node tests/e2e-i18n.mjs && node tests/e2e-prices-db.mjs && node tests/e2e-settings.mjs && node tests/e2e-ui-buttons.mjs && node tests/e2e-update.mjs",
     "import:data": "node scripts/import-poe2-data.mjs",
-    "test:real-data": "PCL_SNAPSHOT=./src/data-snapshot.js node tests/engine.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v53.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v56.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v2.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v3.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v4.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/methods.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/i18n.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/final.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/prices.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/tz47.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/optimal.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/master.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v33.test.cjs && node tests/invariants.test.cjs && node tests/ui51.test.cjs",
+    "test:real-data": "PCL_SNAPSHOT=./src/data-snapshot.js node tests/engine.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v53.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v56.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v57.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v2.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v3.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v4.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/methods.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/i18n.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/final.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/prices.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/tz47.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/optimal.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/master.test.cjs && PCL_SNAPSHOT=./src/data-snapshot.js node tests/v33.test.cjs && node tests/invariants.test.cjs && node tests/ui51.test.cjs",
     "test:go": "cd windows && go test ./internal/service/",
     "reports": "node tools/reports.cjs"
   },
@@ -16,6 +16,14 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "5.7.0 — Перевірка заміни за ринком: для сильного мода «під питанням» (наприклад, T1–T2 характеристика, коли бракує опору) застосунок сам порівнює на трейді ціну предмета зараз, з кращим модом замість нього і без нього, враховує вартість Forgemark і показує поріг окупності: «Замінити», «Ризик — вирішуйте самі» або «Залишити». Висновок одразу змінює план. Не більше 5 пошуків на предмет, з кешем. Найгірші моди (зниження вимог до атрибутів, радіус освітлення, поріг оглушення, Thorns на броні, тривалість станів на вас, % швидкості регенерації, регенерація мани не для кастера) завжди замінюються через Varric’s Reforging Bench без перевірки.",
+      "en": "5.7.0 — Market check of a replacement: for a strong mod \"under question\" (e.g. a T1–T2 attribute while a resistance is missing) the app compares on trade the price of the item now, with a better mod instead and without it, adds the Forgemark cost and shows the break-even point: \"Replace\", \"Risk — your call\" or \"Keep\". The verdict changes the plan right away. At most 5 searches per item, cached. The worst mods (reduced attribute requirements, light radius, stun threshold, Thorns on armour, ailment duration on you, % life regeneration rate, mana regeneration for non-casters) always go to Varric’s Reforging Bench without a check."
+    },
+    {
+      "uk": "5.6.2 — План знову за замовчуванням доходить до 6/6; зупинка на цілях білда — галочка «Зупинятися на цілях білда». Мусорні моди завжди замінюються через Varric’s Reforging Bench (Forgemark → Reforging). Опір цінніший за характеристики: на броні, поясах, кільцях і амулетах характеристика в Suffix — мусор, поки бракує опору. Divine Orb і Omen of Whittling + Chaos Orb пропонуються лише для предмета, що вже коштує від 15 Divine (за ціною з трейду). Market Valuation: кожен запланований слот шукається як «будь-який мод цієї категорії»; невідома поточна ціна не рахується як 0. Ціна з трейду: старі оголошення (понад 7 днів) не враховуються, показуються кількість і вік оголошень.",
+      "en": "5.6.2 — The plan goes to 6/6 by default again; stopping at the build goals is the \"Stop at the build goals\" option. Junk mods are always replaced at Varric’s Reforging Bench (Forgemark → Reforging). Resistances are worth more than attributes: on armour, belts, rings and amulets an attribute Suffix is junk while a resistance is missing. Divine Orb and Omen of Whittling + Chaos Orb are offered only for an item already worth 15+ Divine (by its trade price). Market Valuation: each planned slot is searched as \"any mod of this category\"; an unknown current price is not counted as 0. Trade price: listings older than 7 days are left out; the number and age of listings are shown."
+    },
     {
       "uk": "5.6.0 — Руни й soul cores з даних гри: ефекти для кожного класу предмета, іконки; фінальна руна обирається під білд (за замовчуванням Greater Iron Rune, варіанти — Perfect і інші руни). Новий вибір «Білд» (атака фіз., атака стихіями, заклинач, міньйони) поруч із призначенням предмета. Market Valuation у застосунку для Windows: ціна зараз, ціна готового предмета на трейді, вартість проходу плану й висновок «продати / крафтити далі / купити готовий». Кнопка «Порада неправильна»: звіт файлом або заповнена форма на GitHub. Компактне вікно поверх гри (наступний крок і ціна) за гарячою клавішею. Вікно «Що нового» після оновлення.",
       "en": "5.6.0 — Runes and soul cores from the game data: effects per item class, icons; the final rune is chosen for the build (Greater Iron Rune by default, Perfect and other runes as options). New \"Build\" choice (physical attack, elemental attack, caster, minions) next to the item purpose. Market Valuation in the Windows app: price now, finished item price on the trade site, the plan pass cost and a sell / keep crafting / buy finished verdict. \"Advice is wrong\" button: a report file or a prefilled GitHub form. Compact window on top of the game (next step and price) on the hotkey. \"What's new\" after an update."
@@ -108,5 +116,9 @@
       "uk": "4.0.0 — Omen Optimizer, Quality Analyzer, шість інструментів",
       "en": "4.0.0 — Omen Optimizer, Quality Analyzer, six tools"
     }
-  ]
+  ],
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "acorn-walk": "^8.3.4"
+  }
 }

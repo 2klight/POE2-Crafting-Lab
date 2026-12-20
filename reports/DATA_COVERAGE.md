@@ -1,10 +1,10 @@
-# Data Coverage Report — PoE2 Crafting Lab 5.2.0
+# Data Coverage Report — PoE2 Crafting Lab 5.7.0
 
-Generated: 2026-12-19T06:49:42.937Z
+Generated: 2026-12-20T15:19:01.598Z
 
 | | |
 |---|---|
-| Data snapshot | repoe-2026-12-18-67e6d3aa (importer 1.2.0, imported 2026-12-19T06:27:07.130Z) |
+| Data snapshot | repoe-2026-12-18-67e6d3aa (importer 1.3.0, imported 2026-12-19T16:58:34.650Z) |
 | Item classes | 38 |
 | Non-unique base types with a pool | 1941 |
 | Modifier pools | 542 |

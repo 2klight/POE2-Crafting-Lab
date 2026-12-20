@@ -49,10 +49,11 @@ test('TEST 8 — methods are compared, not the first available one', () => {
   for (const id of ['gr', 'gr_dex', 'gr_sin', 'ex_ex', 'sin_dex', 'dex']) assert.ok(rows.includes(id), 'route ' + id + ' compared');
   assert.ok(ex.patterns && ex.branches, 'side layouts and outcome branches computed');
   // replacing: ordinary and 1.0 methods side by side, with what each removes
-  const full = parse('Boots', 'Faithful Leggings', [MS, LIFE, INC, COLD, FIRE, REGEN]); const af = Engine.evaluate(full);
+  // 5.6.2: with the bench available junk goes to Forgemark; the comparison of methods is shown when the bench is not (a Fractured mod)
+  const full = parse('Boots', 'Faithful Leggings', [MS + ' (fractured)', LIFE, INC, COLD, FIRE, REGEN]); const af = Engine.evaluate(full);
   const ro = af.strategies.optimal.steps.find(s => s.kind === 'replace_options');
   const m = ro.options.map(o => o.method);
-  assert.ok(m.length >= 3 && m.includes('annul_exalt') && (m.includes('forgemark') || m.includes('abyss_replace')), m.join(','));
+  assert.ok(m.length >= 2 && m.includes('annul_exalt') && m.includes('abyss_replace') && !m.includes('whittling'), m.join(',')); // Whittling only for an item worth ≥ 15 Divine
   assert.ok(ro.options.every(o => o.removal && o.result), 'each option states removal and result');
   // eligibility of every Orb / Essence / Omen / Bone / Forge material is evaluated with a reason
   const cov = Methods.coverage(full);
@@ -74,9 +75,10 @@ test('TEST 10 — regression: Crafted "of the Volcano" parsed once, re-paste upd
   // Greater + Dextral when two Suffixes are needed and Prefixes are still open
   const s2 = Engine.evaluate(parse('Boots', 'Faithful Leggings', [MS, LIFE])).strategies.optimal.steps.find(s => s.kind === 'exalt');
   assert.ok(s2.omenSearch.rows.some(r => r.id === 'gr_dex'));
-  // Forgemark never automatic in Optimal; Abyss only as a compared route that fills a free slot (Optimal Craft TZ)
-  for (const mods of [[MS, LIFE, INC, COLD, FIRE, REGEN], [MS, LIFE, COLD, FIRE]]) { const o = Engine.evaluate(parse('Boots', 'Faithful Leggings', mods)).strategies.optimal;
-    assert.ok(!o.steps.some(s => !s.optional && ['forgemark', 'reforge', 'abyss_replace'].includes(s.kind))); assert.ok(o.steps.filter(s => s.kind === 'desecrate').every(d => !d.atRisk.length)); }
+  // Optimal: Forgemark only for junk mods (5.6.2 user rule); Abyss only as a compared route that fills a free slot (Optimal Craft TZ)
+  for (const mods of [[MS, LIFE, INC, COLD, FIRE, REGEN], [MS, LIFE, COLD, FIRE]]) { const an2 = Engine.evaluate(parse('Boots', 'Faithful Leggings', mods)), o = an2.strategies.optimal;
+    assert.ok(!o.steps.some(s => !s.optional && s.kind === 'abyss_replace'));
+    assert.ok(o.steps.filter(s => s.kind === 'forgemark').every(f => (an2.quality.find(x => x.index === f.removes.index) || {}).rec === 'REPLACE')); assert.ok(o.steps.filter(s => s.kind === 'desecrate').every(d => !d.atRisk.length)); }
 });
 
 console.log('\n' + passed + '/' + (passed + failed) + ' TZ 4.7 tests passed' + (skipped ? ' (' + skipped + ' skipped without imported data)' : ''));

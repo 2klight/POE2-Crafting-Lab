@@ -30,7 +30,7 @@
     transmute: 'VERIFIED_DATA', augment: 'VERIFIED_DATA', regal: 'VERIFIED_DATA', alchemy: 'VERIFIED_DATA', exalt: 'VERIFIED_DATA', essence: 'VERIFIED_DATA',
     replace: 'VERIFIED_DATA', annul_targeted: 'VERIFIED_DATA', light_annul: 'VERIFIED_DATA', fracture: 'VERIFIED_DATA', desecrate: 'CROSS_CHECKED', abyss_replace: 'CROSS_CHECKED',
     reveal: 'CROSS_CHECKED', forgemark: 'rule:bench.forgemark_station', reforge: 'rule:bench.forgemark_station', upgrade: 'rule:bench.forgemark_station',
-    catalyst: 'rule:catalyst.magnitude_per_quality', rune: 'rule:socket.iron_rune_finish', replace_options: 'VERIFIED_DATA', restart: 'VERIFIED_DATA',
+    catalyst: 'rule:catalyst.magnitude_per_quality', rune: 'rule:socket.iron_rune_finish', replace_options: 'VERIFIED_DATA', restart: 'VERIFIED_DATA', divine: 'VERIFIED_DATA',
     essence_rare: 'rule:peob.effect', astrid: 'rule:crafted.astrid'
   };
   const statusOfStep = st => {
@@ -162,7 +162,8 @@
     out.checks.E = { ok: !out.evidence.some(e => !e.optional && ['ESTIMATED', 'UNKNOWN', 'DISPUTED'].includes(e.status)), notes: [] };
     // F — negative library
     const fNotes = [];
-    if (steps.some(s => s.kind === 'divine')) fNotes.push('NEG-11 Divine Orb as a plan step');
+    // Divine is allowed only as the optional final polish of an item that needs nothing else (5.6.1), never as a plan step.
+    if (steps.some(s => s.kind === 'divine' && (!s.optional || !s.polish || steps.some(x => !x.optional && x.kind !== 'divine')))) fNotes.push('NEG-11 Divine Orb as a plan step');
     // NEG-15: on a Magic item, never pay for a targeted removal before the Essence / Regal unless the mod is wrong for the class
     if (item.rarity === 'Magic') {
       const up = steps.findIndex(s => s.kind === 'essence' || s.kind === 'regal');

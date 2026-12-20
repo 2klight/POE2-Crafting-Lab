@@ -45,6 +45,14 @@ try {
   check('PRICE 4: final socket step shown with its badge and noted in the price', /Greater Iron Rune/.test(await txt('#timeline')) && /(Фінал|Final)/.test(await txt('#timeline')) && /(Руна|rune)/i.test(pb));
   await paste(ITEM); await sleep(1500);
   check('PRICE 5: unfinished item → no price card', await page.$eval('#priceCard', e => e.classList.contains('hidden')));
+  // 5.6.1/5.6.2: with "stop at the build goals", an item that meets its goals with free slots is priced too; listing age and the open slots are stated
+  const GOAL = 'Item Class: Body Armours\nRarity: Rare\nGoal Shell\nRusted Cuirass\n--------\nItem Level: 82\n--------\n+200 to maximum Life\n110% increased Armour\n+45% to Cold Resistance\n+45% to Fire Resistance';
+  await paste(GOAL); await page.check('#stopGoalsChk'); // 5.6.2: stopping at the goals is an option
+  await page.waitForFunction(() => /Divine|Price unavailable/.test((document.querySelector('#priceBody') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  const gb = await txt('#priceBody');
+  check('PRICE 6: build goals met with free slots → priced, free slots and listing age stated', !(await page.$eval('#priceCard', e => e.classList.contains('hidden'))) && /≈/.test(gb) && /(Вільні слоти|Free slots)/.test(gb) && /(Вік врахованих|Age of the listings)/.test(gb), gb.slice(0, 300));
+  check('PRICE 6: no Market Valuation for a goal-complete item', await page.$eval('#mvCard', e => e.classList.contains('hidden')));
+  await page.uncheck('#stopGoalsChk'); await paste(ITEM); await sleep(1500);
 
   // 5.6.0: Market Valuation on an unfinished Rare (mock trade answers every search with the same 3 listings)
   check('VALUE 1: unfinished Rare shows the Market Valuation card with its button', !(await page.$eval('#mvCard', e => e.classList.contains('hidden'))) && !!(await page.$('#mvRun')));
@@ -56,6 +64,26 @@ try {
   check('VALUE 2: shows the item now, the finished item and one plan pass', (await page.$$('.mvrow')).length === 3 && /3 Divine|60 Chaos/.test(mv), mv.slice(0, 300));
   check('VALUE 3: two trade searches (item now + finished item), no more', searchesAfter - searchesBefore === 2, String(searchesAfter - searchesBefore));
   check('VALUE 4: verdict present and explains its basis', !!(await page.$('.mvverdict')) && /(Як рахується|How it is calculated)/.test(mv));
+  // 5.7.0: market check of a replacement — runs by itself for a strong attribute while a resistance is missing
+  {
+    const BELT = 'Item Class: Belts\nRarity: Rare\nSwap Strap\nHeavy Belt\n--------\nItem Level: 82\n--------\n+100 to maximum Life\n+80 to Armour\n+32 to Strength\n+40% to Cold Resistance\n+35% to Fire Resistance';
+    const before = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
+    await paste(BELT);
+    await page.waitForFunction(() => /(Залишити|Замінити|Ризик|Немає висновку|Keep|Replace|Risk|No verdict):/.test((document.querySelector('#swapBody') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
+    await sleep(800);
+    const sw = await txt('#swapBody');
+    const after = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
+    check('SWAP 1: card appears by itself for the strong Strength (no click) with now / good / bad / Forgemark rows', !(await page.$eval('#swapCard', e => e.classList.contains('hidden'))) && /\+32 to Strength/.test(sw) && (await page.$$('#swapBody .mvrow')).length === 4, sw.slice(0, 300));
+    // the mock answers every search with the same listings: the good outcome is not worth more → keep
+    check('SWAP 2: verdict from the measured prices, threshold explained, outcome count marked "not a probability"', /Залишити:/.test(sw) && /(Поріг|Threshold)/.test(sw) && /(не ймовірність|not a probability)/.test(sw), sw.slice(0, 400));
+    check('SWAP 3: at most 5 trade searches for the item (now + good + bad; identical queries are served from the cache)', after - before <= 5 && after - before >= 2, String(after - before));
+    const tl = await page.$eval('#timeline', e => e.innerText);
+    check('SWAP 4: the verdict reaches the plan — Strength kept, no Forgemark on it', !/Forgemark (замість|instead of) «\+32 to Strength»/.test(tl) && /(Ринок|Market):/.test(await txt('#itemCard')), tl.slice(0, 200));
+    const again = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
+    await paste(BELT); await sleep(1500);
+    check('SWAP 5: the same item again → no new searches (cached)', Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text())) === again);
+    await paste(ITEM); await sleep(1200);
+  }
   // "Advice is wrong" report
   await page.click('#fbOpen'); await sleep(300);
   await page.fill('#fbComment', 'Тест: тут має бути Essence of the Body');

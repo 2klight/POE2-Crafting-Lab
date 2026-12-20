@@ -10,7 +10,7 @@
  *                                 min = 90 % of the rolled value (averages for "Adds # to #"); unmatched lines are listed;
  *   - summarize(listings, book)   asking prices → estimate in Chaos / Divine through the poe.ninja book of the SAME
  *                                 league; a currency without a price stays in its own currency, never counted as 0;
- *   - isFinished(an)              Rare, every affix slot used, no mandatory plan step left (final socket step allowed).
+ *   - isFinished(an)              Rare, every affix slot used or the build goals met, no mandatory plan step left.
  */
 (function (root) {
   'use strict';
@@ -104,27 +104,66 @@
     const filters = used.map(u => Object.assign({ id: u.id, disabled: false }, u.min !== null ? { value: { min: u.min } } : {}));
     const relaxed = !!o.relaxed && filters.length >= 3;
     const stats = filters.length ? [relaxed ? { type: 'count', value: { min: filters.length - 1 }, filters } : { type: 'and', filters }] : [];
+    // Market Valuation target (5.6.1): "any N of these families" groups for the planned slots.
+    const groupsUsed = [], groupsSkipped = [];
+    for (const g of item.groups || []) {
+      if (g.all) { // every candidate is needed (hybrid mods): each of their lines is a required filter at its own value
+        const req = [];
+        for (const op of g.options) for (const ln of op.lines || [op.line]) {
+          const key = normText(ln), cands = index.byText.get(key), st = cands ? pickStat(cands, { side: g.side }, wa) : null;
+          if (!st) { req.length = 0; break; }
+          const min = exactMin(lineValues(ln), key);
+          req.push(Object.assign({ id: st.id, disabled: false }, min !== null ? { value: { min } } : {}));
+        }
+        if (!req.length) { groupsSkipped.push(g); continue; }
+        stats.push({ type: 'and', filters: req }); groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: g.options.length, all: true });
+        continue;
+      }
+      const gf = [];
+      for (const op of g.options) {
+        const key = normText(op.line), cands = index.byText.get(key);
+        const st = cands ? pickStat(cands, { side: g.side }, wa) : null;
+        if (!st || gf.some(x => x.id === st.id) || used.some(u => u.id === st.id)) continue;
+        const min = exactMin(lineValues(op.line), key);
+        gf.push(Object.assign({ id: st.id, disabled: false }, min !== null ? { value: { min } } : {}));
+      }
+      if (gf.length < g.count) { groupsSkipped.push(g); continue; }
+      stats.push({ type: 'count', value: { min: g.count }, filters: gf });
+      groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: gf.length });
+    }
     const query = { query: { status: { option: o.status || 'securable' }, type: item.baseType, stats, filters: { type_filters: { filters: { rarity: { option: 'nonunique' } } } } }, sort: { price: 'asc' } };
-    return { query, used, skipped, relaxed };
+    return { query, used, skipped, relaxed, groupsUsed, groupsSkipped };
   }
 
   const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
   const round = (v, d) => { const p = Math.pow(10, d); return Math.round(v * p) / p; };
 
-  /** Asking prices → estimate. book = poe.ninja book of the league (may be null). */
-  function summarize(listings, book, names) {
+  const STALE_DAYS = 7, MIN_SAMPLE = 3;
+  /**
+   * Asking prices → estimate. book = poe.ninja book of the league (may be null).
+   * Listing age (5.6.1): listings indexed more than STALE_DAYS ago are left out when at least MIN_SAMPLE fresher ones
+   * remain; the result reports the sample size, how many were left out and the age range, and flags a small sample.
+   * These are sellers' asking prices, not completed sales.
+   */
+  function summarize(listings, book, names, opts) {
     const nm = names || CURRENCY_FALLBACK;
-    const conv = [], raw = {};
-    for (const l of listings || []) {
-      if (!(l.amount > 0) || !l.currency) continue;
+    const now = (opts && opts.now) || Date.now();
+    const ageOf = l => { const t = l.indexed ? Date.parse(l.indexed) : NaN; return isFinite(t) ? Math.max(0, (now - t) / 86400000) : null; };
+    const all = (listings || []).filter(l => l.amount > 0 && l.currency).map(l => ({ l, age: ageOf(l) }));
+    const fresh = all.filter(x => x.age === null || x.age <= STALE_DAYS);
+    const pick = fresh.length >= MIN_SAMPLE ? fresh : all;
+    const conv = [], raw = {}, ages = [];
+    for (const { l, age } of pick) {
       const name = nm[l.currency] || l.currency;
       const e = book && PCL.Prices ? PCL.Prices.lookup(book, name) : null;
       if (e && e.chaos > 0) conv.push(l.amount * e.chaos);
       else (raw[name] = raw[name] || []).push(l.amount);
+      if (age !== null) ages.push(age);
     }
-    const out = { count: (listings || []).length, converted: conv.length, unconverted: raw, estimateChaos: null, lowChaos: null, highChaos: null, estimateDivine: null, chaosPerDivine: book ? book.chaosPerDivine || null : null };
+    const out = { count: (listings || []).length, converted: conv.length, unconverted: raw, estimateChaos: null, lowChaos: null, highChaos: null, estimateDivine: null, chaosPerDivine: book ? book.chaosPerDivine || null : null,
+      staleDropped: all.length - pick.length, sample: pick.length, lowSample: pick.length < MIN_SAMPLE, newestDays: ages.length ? Math.min(...ages) : null, oldestDays: ages.length ? Math.max(...ages) : null };
     if (conv.length) {
-      const cheap = conv.sort((a, b) => a - b).slice(0, 5); // the cheapest asking prices; one price-fixer cannot move a median of five
+      const cheap = conv.sort((a, b) => a - b).slice(0, 5); // median of the five cheapest current asking prices — a guide, not a sale price
       out.estimateChaos = round(median(cheap), 1); out.lowChaos = round(cheap[0], 1); out.highChaos = round(cheap[cheap.length - 1], 1);
       if (out.chaosPerDivine) out.estimateDivine = round(out.estimateChaos / out.chaosPerDivine, 2);
     } else {
@@ -134,11 +173,22 @@
     return out;
   }
 
-  /** Finished = Rare, all affix slots used, no unrevealed mod, no mandatory step left in the recommended plan. */
+  /** Free affix slots of a Rare (for the "open slots" note of the price card). */
+  function freeSlots(an) {
+    const c = an && an.capacity;
+    if (!c || c.maxPrefixes === null || c.maxPrefixes === undefined) return null;
+    return { prefixes: Math.max(0, c.maxPrefixes - c.prefixes), suffixes: Math.max(0, c.maxSuffixes - c.suffixes) };
+  }
+  /**
+   * Ready for a price check = Rare, every affix slot used OR the build goals are met (5.6.1: open slots are optional),
+   * no unrevealed mod or pending mark, no mandatory step left in the recommended plan.
+   */
   function isFinished(an) {
     if (!an || !an.item || an.item.rarity !== 'Rare' || !an.capacity) return false;
     const c = an.capacity;
-    if (c.maxPrefixes === null || c.maxPrefixes === undefined || c.prefixes < c.maxPrefixes || c.suffixes < c.maxSuffixes) return false;
+    if (c.maxPrefixes === null || c.maxPrefixes === undefined) return false;
+    const full = c.prefixes >= c.maxPrefixes && c.suffixes >= c.maxSuffixes;
+    if (!full && !(an.completion && an.completion.grade === 'GOALS_MET')) return false;
     if ((an.item.mods || []).some(m => m.unrevealed || m.marker)) return false;
     const plan = an.strategies ? an.strategies[an.recommended] : null;
     return !(plan && plan.steps.some(s => !s.optional));
@@ -181,7 +231,7 @@
         if (!league) throw Object.assign(new Error('no league'), { code: 'no-league' });
         let status = 'securable'; // PoE 2 trade: instant buyout listings (asking prices you can actually buy at)
         let q = buildQuery(item, stats, { status });
-        if (!q.used.length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
+        if (!q.used.length && !q.groupsUsed.length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
         const post = async body => {
           try { return await call('/api/trade/price', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league, query: body.query, fetch: 10 }) }); }
           catch (e) { e.searchUrl = manualUrl(league, body.query); throw e; }
@@ -192,8 +242,8 @@
           if (e.code !== 'http' || !/status|option|invalid query/i.test(e.message)) throw e;
           status = 'online'; q = buildQuery(item, stats, { status }); r = await post(q);
         }
-        if (!r.total && q.used.length >= 3) { q = buildQuery(item, stats, { relaxed: true, status }); r = await post(q); } // nothing that strict: allow one mod to differ
-        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, names };
+        if (!r.total && q.used.length >= 3 && !ctx.noRelax) { q = buildQuery(item, stats, { relaxed: true, status }); r = await post(q); } // nothing that strict: allow one mod to differ
+        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, names };
       })();
       memo.set(key, p);
       p.catch(() => memo.delete(key)); // errors are not remembered: the next action may try again
@@ -202,7 +252,7 @@
     return { available: !!token, check, _state: () => ({ stats: !!stats, leagues: !!leagues }) };
   }
 
-  const PriceCheck = { normText, lineValues, statIndex, currencyNames, buildQuery, summarize, isFinished, chooseLeague, createClient, manualUrl, CURRENCY_FALLBACK };
+  const PriceCheck = { normText, lineValues, statIndex, currencyNames, buildQuery, summarize, isFinished, freeSlots, STALE_DAYS, MIN_SAMPLE, chooseLeague, createClient, manualUrl, CURRENCY_FALLBACK };
   PCL.PriceCheck = PriceCheck;
   if (typeof module !== 'undefined' && module.exports) module.exports = PriceCheck;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

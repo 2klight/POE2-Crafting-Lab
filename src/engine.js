@@ -13,6 +13,10 @@
   const Quality = PCL.Quality || (typeof require !== 'undefined' ? require('./quality.js') : null);
 
   const TARGET_MIN = 40, FILLER_MIN = 20;
+  // User rule (5.6.2): Divine Orb and Omen of Whittling + Chaos Orb are offered only for an item that is already worth a
+  // lot — its own trade price (desktop app) is at least this many Divine. Without a measured price they are not offered.
+  const EXPENSIVE_DIVINE = 15;
+  const isExpensive = v => typeof v === 'number' && isFinite(v) && v >= EXPENSIVE_DIVINE;
   const SIDES = ['Prefix', 'Suffix'];
   const sideKey = s => (s === 'Prefix' ? 'prefix' : 'suffix');
   const label = c => Data.CATEGORY_LABELS[c] || c || _T('неизвестно');
@@ -55,6 +59,25 @@
     while (out.length < slots) add(null, 0, 'open');
     return out;
   }
+
+  /**
+   * Build goals (5.6.1): a Rare item is "done" when its MAIN mods are on it and it has enough useful mods — not when
+   * every slot is filled. Main = the profile's top categories (weight ≥ 100, e.g. physical damage and +skill levels on
+   * an attack weapon). Enough = two thirds of the capacity (4 of 6). E.g. a sword with % physical, flat physical,
+   * +3 skills and one more useful mod is done — the user's own stopping rule. An empty slot is optional: a random mod
+   * would only take it. "Fill every slot" is a separate setting.
+   * entries: [{ side, category, useful }]
+   */
+  const MAIN_WEIGHT = 100;
+  function goalCheck(target, entries, rareCap) {
+    const main = [...new Set(SIDES.flatMap(sd => ((target && target[sd]) || []).filter(t => t.category && t.weight >= MAIN_WEIGHT).map(t => sd + '|' + t.category)))];
+    const have = entries.filter(e => e.useful && e.category).map(e => e.side + '|' + e.category);
+    const missingCore = main.filter(c => !have.includes(c));
+    const max = rareCap ? rareCap.max : 6;
+    const need = Math.min(max, Math.max(main.length + 1, Math.ceil(max * 2 / 3)));
+    return { met: !missingCore.length && have.length >= need, missingCore: missingCore.map(c => ({ side: c.split('|')[0], category: c.split('|')[1] })), useful: have.length, need, max };
+  }
+  const usefulVerdict = v => v === 'core' || v === 'target';
 
   function ilvlNotes(pool, ilvl, profile) {
     if (!pool || !ilvl) return [];
@@ -115,14 +138,15 @@
     }
     for (const a of mods) if (!a.slotted && a.verdict !== 'bad' && a.verdict !== 'unknown' && a.verdict !== 'pending') a.offTarget = true;
     // Modifier Quality Analyzer: KEEP / REPLACE / CONDITIONAL / NEUTRAL (+ user overrides and LOCKED).
-    const quality = Quality.classify(item, { mods, target, capacity, profile, pool }, { purpose: opts.purpose, labels });
+    const quality = Quality.classify(item, { mods, target, capacity, profile, pool }, { purpose: opts.purpose, labels, build: opts.build, market: opts.market || null });
     for (const q of quality) {
       const a = mods.find(x => x.index === q.index); if (!a) continue;
       a.quality = q.rec; a.replaceable = q.replaceable; a.locked = q.locked; a.qualityScore = q.score;
       if (q.rec === 'KEEP' || q.locked) a.protected = true;
       if (q.rec === 'REPLACE' && !a.fractured) a.protected = false;
     }
-    return { quality, purpose: opts.purpose || 'unknown', build: profile ? profile.build : 'auto', profile, pool, capacity, target, mods, ilvlNotes: ilvlNotes(pool, ilvl, profile), optimizer: { mode: opts.optimizerMode || 'resource', prices: opts.prices || null } };
+    const goal = item.rarity === 'Rare' ? goalCheck(target, mods.filter(a => a.side).map(a => ({ side: a.side, category: a.category, useful: usefulVerdict(a.verdict) })), rareCap) : null;
+    return { quality, purpose: opts.purpose || 'unknown', build: profile ? profile.build : 'auto', fillAll: opts.fillAll !== false, itemValueDivine: typeof opts.itemValueDivine === 'number' ? opts.itemValueDivine : null, goal, profile, pool, capacity, target, mods, ilvlNotes: ilvlNotes(pool, ilvl, profile), optimizer: { mode: opts.optimizerMode || 'resource', prices: opts.prices || null } };
   }
 
   // ------------------------------------------------------------------ blockers
@@ -422,7 +446,7 @@
     const side = o.replaceSide, keepers = o.atRisk.length;
     const others = o.arr.filter(m => m !== o.victim && !m.fractured).length;
     const sideOmen = (sin, dex) => comp('omen', side === 'Prefix' ? sin : dex);
-    if (o.victimLowest) {
+    if (o.victimLowest && o.expensive) { // user rule: Whittling + Chaos only for an item already worth ≥ 15 Divine
       const set = o.lowestSet || [o.victim];
       out.push({ method: 'whittling', components: [comp('omen', 'omen-whittling'), comp('currency', 'chaos')], removal: set.length === 1 ? 'exact' : 'one_of', candidates: set.map(m => m.index),
         removalPool: set.length, result: 'random', permanent: false, newMechanic: false, keepersAtRisk: set.filter(m => !isVictim(m)).length, modLevel: set[0].modLevel });
@@ -446,7 +470,10 @@
     const coreCat = ax.profile ? Object.entries(ax.profile.prefix).concat(Object.entries(ax.profile.suffix)).find(([, w]) => w >= 100) : null;
     const coreCategory = coreCat ? coreCat[0] : null;
     const notes = [];
-    let guard = 0;
+    let guard = 0, goalStop = null;
+    const rareCapP = Data.capacityFor(ctx.itemClass, 'Rare');
+    const goalOf = st => goalCheck(ctx.target, [...st.P, ...st.S].map(m => ({ side: m.side, category: m.category,
+      useful: m.existing ? usefulVerdict(m.verdict) : !!(m.category && !m.filler && !m.unrevealed && m.category !== 'abyssal_mark') })), rareCapP);
     const abyssClass = Data.bonesFor(ctx.itemClass, ctx.ilvl).length > 0;
     const boneFor = (side, state) => {
       const list = Data.bonesFor(ctx.itemClass, ctx.ilvl).filter(b => b.usable);
@@ -637,6 +664,40 @@
       }
       const fp = free(ctx, s, 'Prefix'), fs = free(ctx, s, 'Suffix');
       const mp = missingSlots(ctx, s, 'Prefix'), ms = missingSlots(ctx, s, 'Suffix');
+      const doForge = () => {
+        // Mark every weak mod that blocks a missing target (multiple Forgemarks → one Reforging).
+        const victimsAll = [];
+        for (const sd of ['Prefix', 'Suffix']) {
+          const arr2 = sd === 'Prefix' ? s.P : s.S, miss2 = sd === 'Prefix' ? mp : ms;
+          const free2 = free(ctx, s, sd);
+          const need = Math.max(0, miss2.length - free2);
+          arr2.filter(isVictim)
+            .sort((a, b) => a.weight - b.weight).slice(0, need).forEach(v => victimsAll.push(v));
+        }
+        for (const v of victimsAll) {
+          const mat = forgeFor(v.side, s);
+          const n2 = clone(s); const a2 = v.side === 'Prefix' ? n2.P : n2.S; a2[a2.indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
+          push({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], odds: candidates(ctx, Object.assign(clone(s), { [v.side === 'Prefix' ? 'P' : 'S']: (v.side === 'Prefix' ? s.P : s.S).filter(m => m !== v) }), v.side, mat.minModLevel) }, n2);
+        }
+        reforgeStep();
+      };
+      // User rule (5.6.2): junk mods that block a target go to Varric's Reforging Bench FIRST — the bench step does not
+      // depend on later random adds, and the single Reforging comes before them.
+      if (strategy !== 'safe' && s.rarity === 'Rare' && forgeOK(s) && !steps.some(x => x.kind === 'reforge') &&
+          SIDES.some(sd => { const arr = sd === 'Prefix' ? s.P : s.S, miss = sd === 'Prefix' ? mp : ms; return arr.some(isVictim) && miss.length > free(ctx, s, sd); })) { doForge(); continue; }
+
+      // Build goals reached (or nothing useful left to add): stop — open slots are optional, never filled "because empty".
+      if (!ax.fillAll && s.rarity === 'Rare' && fp + fs - (s.unknown || 0) > 0) {
+        const g = goalOf(s);
+        if (g.met || (!mp.length && !ms.length)) {
+          const opt = [...new Set([...mp, ...ms].map(m => m.category))];
+          goalStop = { met: g.met, freePrefixes: fp, freeSuffixes: fs, optionalCategories: opt };
+          notes.push({ code: g.met ? 'goals_met' : 'no_more_targets', text: g.met
+            ? _T('Цели билда выполнены — дальше крафтить не обязательно. Свободно: P ') + fp + ', S ' + fs + '.' + (opt.length ? _T(' По желанию можно попробовать добавить: ') + opt.map(label).join(', ') + _T(' (Exalted — результат случайный).') : '')
+            : _T('Нужных для билда модов, которые можно добавить, больше нет. Свободные слоты (P ') + fp + ', S ' + fs + _T(') оставлены: случайный мод их только займёт.') });
+          break;
+        }
+      }
 
       if (fp + fs - s.unknown > 0) {
         // choose side to fill: missing target with highest weight; omen only if both sides are open.
@@ -744,29 +805,15 @@
       }
       if (strategy === 'optimal') {
         // 1.0 mechanics are never run automatically: list the replacement options with what they remove and how random the result is.
-        const options = replacementOptions(ctx, s, { victim, replaceSide, uniqueLowest, lowestSet, victimLowest, atRisk, miss, abyssOK: abyssOK(s), forgeOK: forgeOK(s), forgeFor, boneFor, arr });
+        // User rule (5.6.2): junk mods always go to Varric's Reforging Bench — every junk mod that blocks a target is
+        // marked with a Forgemark before the single Reforging. Other methods are listed only when the bench is unavailable.
+        if (forgeOK(s)) { doForge(); continue; }
+        const options = replacementOptions(ctx, s, { victim, replaceSide, uniqueLowest, lowestSet, victimLowest, atRisk, miss, abyssOK: abyssOK(s), forgeOK: false, forgeFor, boneFor, arr, expensive: isExpensive(ax.itemValueDivine) });
         const coreMissing = miss.some(m => m.weight >= 100);
         if (options.length) push({ kind: 'replace_options', optional: !coreMissing, decision: true, components: options[0].components, side: replaceSide, removes: victim, atRisk, options, wanted: miss.map(m => m.category), random: true }, s);
         break;
       }
-      const doForge = () => {
-        // Mark every weak mod that blocks a missing target (multiple Forgemarks → one Reforging).
-        const victimsAll = [];
-        for (const sd of ['Prefix', 'Suffix']) {
-          const arr2 = sd === 'Prefix' ? s.P : s.S, miss2 = sd === 'Prefix' ? mp : ms;
-          const free2 = free(ctx, s, sd);
-          const need = Math.max(0, miss2.length - free2);
-          arr2.filter(isVictim)
-            .sort((a, b) => a.weight - b.weight).slice(0, need).forEach(v => victimsAll.push(v));
-        }
-        for (const v of victimsAll) {
-          const mat = forgeFor(v.side, s);
-          const n2 = clone(s); const a2 = v.side === 'Prefix' ? n2.P : n2.S; a2[a2.indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
-          push({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], odds: candidates(ctx, Object.assign(clone(s), { [v.side === 'Prefix' ? 'P' : 'S']: (v.side === 'Prefix' ? s.P : s.S).filter(m => m !== v) }), v.side, mat.minModLevel) }, n2);
-        }
-        reforgeStep();
-      };
-      if (!uniqueLowest && atRisk.length && strategy !== 'safe' && forgeOK(s)) { doForge(); continue; }
+      if (strategy !== 'safe' && forgeOK(s)) { doForge(); continue; } // junk mods → Varric's Reforging Bench first (user rule)
       if (!uniqueLowest && abyssOK(s)) {
         const bone = boneFor(replaceSide, s);
         if (bone) {
@@ -777,7 +824,7 @@
           continue;
         }
       }
-      if (uniqueLowest) {
+      if (uniqueLowest && isExpensive(ax.itemValueDivine)) {
         const corb = orbChoice(ctx, Object.assign(clone(s), { [replaceSide === 'Prefix' ? 'P' : 'S']: arr.filter(m => m !== victim) }), 'chaos', [replaceSide], miss.map(m => m.category), { ignoreGate: strategy === 'high' });
         push({ kind: 'replace', method: 'whittling', side: replaceSide, attempt: 1, orb: corb, components: [comp('omen', 'omen-whittling'), comp('currency', corb.chosen)], random: true, removes: victim, candidates: lowestSet.map(m => m.index), modLevel: lowest, removalDeterministic: true, atRisk: [], odds: candidates(ctx, Object.assign(clone(s), { [replaceSide === 'Prefix' ? 'P' : 'S']: arr.filter(m => m !== victim) }), replaceSide, 0) }, n);
       } else if (forgeOK(s) && strategy !== 'safe') {
@@ -814,11 +861,21 @@
     // Every step after the first random step depends on that result: it is shown as conditional, never as certain.
     let seenRandom = false;
     for (const st of steps) { if (RANDOM_KINDS.has(st.kind)) st.random = true; if (st.optional) continue; if (seenRandom) st.conditional = true; if (st.random) seenRandom = true; }
-    // Divine Orb is NOT part of the plan: numeric optimisation is an optional advanced action only.
+    // Divine Orb never adds a mod and is never a mandatory step. Only for an item worth ≥ EXPENSIVE_DIVINE (user rule):
+    // when the item ALREADY meets its goals (or is full) and
+    // kept mods rolled low inside their tier, it is offered as an optional final polish: it rerolls the numbers of
+    // every modifier — the mods, their sides and tiers stay. Not offered for planned mods (their rolls are unknown).
+    if (isExpensive(ax.itemValueDivine) && !steps.some(x => !x.optional) && s.rarity === 'Rare' && item.rarity === 'Rare' && (ax.goal && ax.goal.met || (ax.capacity.max && ax.capacity.current >= ax.capacity.max))) {
+      const low = ax.mods.filter(a => a.lowRoll && usefulVerdict(a.verdict) && !a.fractured);
+      if (low.length) { const fs3 = snapshot(ctx, s); steps.push({ kind: 'divine', optional: true, polish: true, components: [comp('currency', 'divine')], targets: low.map(a => a.index), lowRolls: low.map(a => ({ index: a.index, rollQuality: a.rollQuality })), before: fs3, after: fs3, n: steps.length + 1, deterministic: false }); }
+    }
     const finalState = snapshot(ctx, s);
     const totals = {};
     for (const st of steps) if (!st.optional) for (const c of st.components) totals[c.id] = totals[c.id] || Object.assign({}, c, { qty: 0 }), totals[c.id].qty += c.qty;
-    const reachesFull = finalState.rarity === 'Rare' && finalState.count === finalState.max;
+    const full = finalState.rarity === 'Rare' && finalState.count === finalState.max;
+    const finalGoal = finalState.rarity === 'Rare' ? goalOf(s) : { met: false };
+    // reachesFull (name kept for compatibility) = the plan reaches its GOAL: every slot, or the build goals (5.6.1).
+    const reachesFull = full || !!finalGoal.met;
     const plannedTargets = [...s.P, ...s.S].filter(m => !m.existing && !m.filler).length;
     // LOCKED mods: any step that can destroy one needs explicit confirmation (2.5).
     const lockedMods = ax.mods.filter(a => a.locked);
@@ -828,10 +885,10 @@
       const list = risk.length ? risk : sideRandom || [];
       if (list.length) { st.lockedAtRisk = list.map(m => m.index); st.requiresConfirm = true; }
     }
-    return { strategy, steps, final: finalState, reachesFull, totals: Object.values(totals), notes, plannedTargets,
+    return { strategy, steps, final: finalState, reachesFull, full, goalMet: !!finalGoal.met, goalStop, totals: Object.values(totals), notes, plannedTargets,
       randomSteps: steps.filter(x => x.random && !x.optional).length, removalSteps: steps.filter(x => !x.optional && ['replace', 'annul_targeted', 'abyss_replace', 'light_annul', 'forgemark', 'essence_rare'].includes(x.kind)).length, replaceOptions: steps.find(x => x.kind === 'replace_options') || null,
       usesForge: steps.some(x => ['forgemark', 'reforge'].includes(x.kind)),
-      stoppedBestAvailable: !!(finalState.rarity === 'Rare' && reachesFull && [...s.P, ...s.S].some(m => m.existing && !m.unrevealed && !m.mark && m.weight < TARGET_MIN)),
+      stoppedBestAvailable: !!(finalState.rarity === 'Rare' && full && [...s.P, ...s.S].some(m => m.existing && !m.unrevealed && !m.mark && m.weight < TARGET_MIN)),
       usesAbyss: steps.some(x => ['desecrate', 'abyss_replace', 'reveal'].includes(x.kind)) };
   }
 
@@ -854,11 +911,12 @@
     if (item.rarity === 'Rare' && cur === targetMax && checks.every(c => c.ok)) {
       grade = offTarget.length ? 'BEST_AVAILABLE' : ax.mods.every(a => a.tierGap === null || a.tierGap <= 2) ? 'QUALITY' : 'FULL';
     } else if (item.rarity === 'Rare' && cur === targetMax) grade = 'FULL_UNVERIFIED';
+    else if (item.rarity === 'Rare' && !ax.fillAll && ax.goal && ax.goal.met && checks.filter(c => c.id !== 'prefixes' && c.id !== 'suffixes').every(c => c.ok)) grade = 'GOALS_MET';
     else if (lockedReason) grade = 'CAPACITY_LIMITED';
     else grade = 'IN_PROGRESS';
     const n = item.rarity === 'Rare' ? cur : item.rarity === 'Magic' ? cur : 0;
     if (grade === 'IN_PROGRESS') labelText = n === 0 ? 'Need crafting' : targetMax && n === targetMax - 1 ? 'One modifier remaining' : 'Continue crafting';
-    return { grade, label: labelText || null, current: cur, target: targetMax, checks, offTarget: offTarget.map(a => a.index), lockedReason: lockedReason ? lockedReason.text : null };
+    return { grade, label: labelText || null, current: cur, target: targetMax, checks, goal: ax.goal || null, offTarget: offTarget.map(a => a.index), lockedReason: lockedReason ? lockedReason.text : null };
   }
 
   // ------------------------------------------------------------------ action eligibility (validator)
@@ -875,7 +933,7 @@
       check('exalted', r === 'Rare' && cap.free > 0, r !== 'Rare' ? _T('Только для Rare.') : cap.free > 0 ? _T('Свободно: P ') + cap.freePrefixes + ', S ' + cap.freeSuffixes + '.' : _T('Rare уже ') + cap.current + '/' + cap.max + _T(' — свободного слота нет.')),
       check('chaos', r === 'Rare' && cap.current > 0, r !== 'Rare' ? _T('Только для Rare.') : _T('Удаляет 1 случайный мод и добавляет 1 случайный.')),
       check('annul', (r === 'Magic' || r === 'Rare') && cap.current > 0 && ax.mods.some(a => a.verdict === 'bad' || a.verdict === 'low'), !(r === 'Magic' || r === 'Rare') ? _T('Только для Magic/Rare.') : ax.mods.some(a => a.verdict === 'bad' || a.verdict === 'low') ? _T('Есть конкретная цель удаления; используйте с Omen стороны.') : _T('Нет конкретной цели удаления — Annulment не нужен.')),
-      check('divine', r === 'Rare' && cap.current === cap.max && ax.mods.some(a => a.lowRoll), r !== 'Rare' || cap.current !== cap.max ? _T('Рано: Divine — только финальный шаг после фиксации всех ') + (cap.max || 6) + _T(' модов.') : ax.mods.some(a => a.lowRoll) ? _T('Финальная переброска чисел существующих модов.') : _T('Низких роллов нет.')),
+      check('divine', r === 'Rare' && (cap.current === cap.max || !!(ax.goal && ax.goal.met)) && ax.mods.some(a => a.lowRoll), r !== 'Rare' || (cap.current !== cap.max && !(ax.goal && ax.goal.met)) ? _T('Рано: Divine — только финальный шаг, когда цели билда выполнены (или все ') + (cap.max || 6) + _T(' модов на месте).') : ax.mods.some(a => a.lowRoll) ? _T('Финальная переброска чисел существующих модов.') : _T('Низких роллов нет.')),
       check('fracturing', r === 'Rare' && item.mods.filter(m => !m.desecrated).length >= 4 && !item.mods.some(m => m.fractured), r !== 'Rare' ? _T('Только для Rare.') : item.mods.some(m => m.fractured) ? _T('Уже есть Fractured мод.') : _T('Нужно ≥4 фиксируемых мода (1.0).'))
     ];
     for (const e of Data.ESSENCES) {
@@ -996,7 +1054,7 @@
     res.selfServe = selfServe(item, ax, strategies && strategies[res.recommended]);
     return res;
     function base() { return {
-      item, profile: ax.profile, pool: ax.pool, capacity: ax.capacity, target: ax.target, mods: ax.mods, ilvlNotes: ax.ilvlNotes, quality: ax.quality, purpose: ax.purpose, build: ax.build,
+      item, profile: ax.profile, pool: ax.pool, capacity: ax.capacity, target: ax.target, mods: ax.mods, ilvlNotes: ax.ilvlNotes, quality: ax.quality, purpose: ax.purpose, build: ax.build, fillAll: ax.fillAll, goal: ax.goal, itemValueDivine: ax.itemValueDivine, expensive: isExpensive(ax.itemValueDivine),
       blocked, completion: comp_,
       eligibility: eligibility(item, ax, blocked),
       probability: { status: 'unknown', reason: ax.pool && !ax.pool.weightsAvailable ? ax.pool.weightsNote : _T('Пул модификаторов для этой базы не загружен.') },
@@ -1128,7 +1186,7 @@
         pAllUseful: r.model ? r.model.pAllUseful : null, expectedUseful: r.model ? r.model.expectedUseful : null, pSpoil: r.model ? r.model.pSpoil : null })) };
   }
 
-  const Engine = { evaluate, runeStep, chooseRune, qualityGate, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
+  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
   PCL.Engine = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

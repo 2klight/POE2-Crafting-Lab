@@ -100,6 +100,35 @@
    * Classify every mod. ax: { mods (engine assessment), target, capacity, profile, pool }.
    * opts: { purpose, labels (by mod index) }
    */
+  /**
+   * The worst modifiers (5.7.0 user rule): junk on every piece of gear — always replaced at Varric's Reforging Bench,
+   * whatever their tier, never sent to the market check. By family id (RePoE) with a text fallback for items analysed
+   * without the snapshot. Mana Regeneration counts only when the build is not a caster.
+   */
+  const JUNK = [
+    { id: 'attr_req', families: ['localattributerequirements', 'globalitemattributerequirements'], re: /reduced Attribute Requirements/i, label: 'снижение требований к атрибутам' },
+    { id: 'light_radius', families: ['lightradiusandaccuracy', 'lightradiusandmanaregeneration'], re: /Light Radius/i, label: 'радиус освещения' },
+    { id: 'stun_threshold', families: ['stunthreshold', 'increasedstunthreshold', 'increasedstunthresholdifnorecentstun', 'stunthresholdduringparry'], re: /Stun Threshold/i, label: 'порог оглушения' },
+    { id: 'thorns', families: ['thorns'], re: /Thorns damage/i, notOn: ['weapon'], label: 'Thorns' },
+    { id: 'ailment_on_you', families: ['reducedailmentduration', 'reducedailmentduration_s', 'reducedailmentduration_s_s', 'reducedselfigniteduration'], re: /reduced (Freeze|Ignite|Chill|Poison|Shock|Bleeding) Duration on you/i, label: 'длительность состояний на вас' },
+    { id: 'regen_rate', families: ['liferegenerationrate'], re: /increased Life Regeneration rate$/i, unlessPurpose: ['regen'], label: '% скорости регенерации здоровья' },
+    { id: 'mana_regen', families: ['manaregeneration'], re: /increased Mana Regeneration Rate/i, unlessBuild: ['caster'], label: 'регенерация маны (не кастер)' }
+  ];
+  function junkOf(m, a, group, build, purpose) {
+    const text = (m.lines || []).join(' / ');
+    for (const j of JUNK) {
+      const hit = (a.family && j.families.includes(a.family)) || j.re.test(text);
+      if (!hit) continue;
+      if (j.notOn && j.notOn.includes(group)) continue;
+      if (j.unlessBuild && j.unlessBuild.includes(build)) continue;
+      if (j.unlessPurpose && j.unlessPurpose.includes(purpose)) continue;
+      // a hybrid line that also carries a real stat (e.g. "% Armour / Stun Threshold") is not junk
+      if ((m.lines || []).length > 1 && !(m.lines || []).every(l => j.re.test(l) || /Accuracy Rating|Mana Regeneration/.test(l))) continue;
+      return j;
+    }
+    return null;
+  }
+
   function classify(item, ax, opts = {}) {
     const purpose = opts.purpose || 'unknown';
     const labels = opts.labels || {};
@@ -153,8 +182,19 @@
       if (role === 'replace' && legal) { role = 'conditional'; factors.roleFromTable = 'replace'; }
       factors.role = role;
       const score = Math.round(u * (0.6 + 0.25 * tq + 0.15 * roll));
+      // User rule (5.6.2, most items): resistances beat attributes. On armour, belts and jewellery an attribute Suffix is
+      // junk while an elemental resistance is still missing and can roll there — it goes to Varric's Reforging Bench.
+      const ELE = ['res_fire', 'res_cold', 'res_lightning'];
+      let resistRule = false;
+      if (a.category === 'attribute' && a.side === 'Suffix' && ['armour', 'belt', 'jewellery'].includes(groupOf(item.itemClass))) {
+        const missingRes = ELE.filter(c => !item.mods.some(x => x.category === c));
+        const canRoll = !pool || pool.families.some(f => f.side === 'Suffix' && missingRes.includes(f.category));
+        if (missingRes.length && canRoll) { resistRule = true; factors.resistRule = missingRes; }
+      }
       let rec;
       const L = c => Data.CATEGORY_LABELS[c] || c;
+      const junk = m.fractured ? null : junkOf(m, a, factors.group, opts.build || 'auto', purpose);
+      if (junk) factors.junk = junk.id;
       if (role === 'unknown') { rec = 'NEUTRAL'; reasons.push(_T('Мод не распознан — оценить нельзя.')); }
       else if (role === 'keep') {
         if (tq >= 0.35 || (fam && fam.tiers.filter(t => !ilvl || t.ilvl <= ilvl).length <= 2)) { rec = 'KEEP'; reasons.push(L(a.category) + _T(' — приоритет профиля ') + (factors.group === 'armour' ? _T('брони') : factors.group) + (a.tier ? ', T' + a.tier : '') + '.'); }
@@ -176,13 +216,29 @@
         else if (u < FILLER_MIN) { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' — малополезно для этого класса.')); }
         else { rec = 'NEUTRAL'; reasons.push(L(a.category) + _T(' — не влияет на текущую стратегию; слот не нужен более ценной цели.')); }
       } else { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' — не подходит этому классу предмета (') + factors.group + ').'); }
+      if (junk) { rec = 'REPLACE'; reasons.length = 0; reasons.push(_T('Один из худших модов (') + _T(junk.label) + _T(') — заменяется через Varric\'s Reforging Bench без проверки рынка.')); }
+      else if (resistRule) { rec = 'REPLACE'; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сопротивления ценнее характеристик: этот Suffix лучше занять недостающим сопротивлением (') + factors.resistRule.map(L).join(', ') + _T('). Замена — через Varric\'s Reforging Bench.')); }
       // Tier floor (universal rule, not per item): a strong tier — top quarter of what this item level can roll, or
       // T1/T2 from the game text — is never junk. Profile competition alone does not make it REPLACE; the user decides.
       const strong = tq >= 0.75;
       factors.strongTier = strong;
-      if (rec === 'REPLACE' && strong && !dup) { rec = 'CONDITIONAL'; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сильный тир, это не мусор. Удаляется только по вашему решению: если мод вам не нужен, замените его сами через Forgemark (вы выбираете мод).')); }
+      // "Under question" (5.7.0): a strong mod that a more valuable mod could replace — the market check (trade prices of
+      // the item now, with a better mod, and without this mod) decides. Until it has run: resist rule → REPLACE,
+      // otherwise the tier floor below (CONDITIONAL).
+      if (!junk && !m.fractured && strong && a.side) {
+        if (resistRule) factors.question = { kind: 'resist', good: factors.resistRule.slice() };
+        else if (competition && rec === 'REPLACE') factors.question = { kind: 'target', good: better.map(x => x.category) };
+      }
+      if (rec === 'REPLACE' && strong && !dup && !resistRule && !junk) { rec = 'CONDITIONAL'; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сильный тир, это не мусор. Удаляется только по вашему решению: если мод вам не нужен, замените его сами через Forgemark (вы выбираете мод).')); }
       if (dup && rec !== 'KEEP') reasons.push(_T('Дублирует бонус с лучшим тиром.'));
       if (factors.upgradePotential && rec === 'KEEP') reasons.push(_T('Можно улучшить: лучший тир на этом iLvl — T') + a.bestTierAtIlvl + '.');
+      // Market check verdict (5.7.0): measured trade prices override the heuristic for a mod under question.
+      const mv = factors.question && opts.market && opts.market[a.index];
+      if (mv && (mv.code === 'replace' || mv.code === 'keep' || mv.code === 'risk')) {
+        factors.market = mv;
+        rec = mv.code === 'replace' ? 'REPLACE' : mv.code === 'keep' ? 'KEEP' : 'CONDITIONAL';
+        reasons.unshift(_T('Рынок: ') + mv.text);
+      }
       // Fractured mods cannot be removed by any method.
       const auto = rec;
       if (m.fractured && rec === 'REPLACE') { rec = 'NEUTRAL'; reasons.push(_T('Fractured — удалить нельзя.')); }
@@ -263,7 +319,7 @@
       basis: Data.WEIGHT_MODEL ? Data.WEIGHT_MODEL.note : 'equal weight per tier', gameProbability: 'unknown' };
   }
 
-  const Quality = { classify, replacementOptions, profileFor, roleOf, groupOf, PURPOSES, BUILDS, RECS, OVERRIDES, normOverride };
+  const Quality = { JUNK, junkOf, classify, replacementOptions, profileFor, roleOf, groupOf, PURPOSES, BUILDS, RECS, OVERRIDES, normOverride };
   PCL.Quality = Quality;
   if (typeof module !== 'undefined' && module.exports) module.exports = Quality;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -151,9 +151,10 @@ test('mods_by_base.json in a recognised shape is cross-checked and discrepancies
   const ring = poolOf('Iron Ring', s2);
   assert.ok(ring.families.some(f => f.group === 'MovementVelocity'), 'mods_by_base is the membership source'); assert.deepEqual(ring.special.corrupted, ['CorruptedBoots']);
 });
-test('ZIP input works offline (unzip / python fallback)', () => {
+test('ZIP input works offline (plain Node reader, no external tools)', () => {
   const src = fixture(); const zip = path.join(os.tmpdir(), 'bundle-' + process.pid + '.zip');
-  require('child_process').execSync('cd ' + JSON.stringify(src) + ' && zip -qr ' + JSON.stringify(zip) + ' data');
+  const Z = require('../lib/zip.cjs');
+  Z.create(zip, Z.filesOf(path.join(src, 'data'), 'data'));
   const d4 = fs.mkdtempSync(path.join(os.tmpdir(), 'poe2-data-'));
   const r = run(zip, d4); assert.equal(r.ok, true, JSON.stringify(r.report.fatal));
 });

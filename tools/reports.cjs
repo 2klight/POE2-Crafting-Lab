@@ -7,7 +7,7 @@ globalThis.PCL = {};
 for (const m of ['i18n-dict.js', 'i18n.js', 'data.js', 'parser.js', 'state.js', 'emulator.js', 'calc.js', 'omens.js', 'quality.js', 'engine.js', 'advisor.js', 'prices.js', 'optimizer.js', 'methods.js']) require(path.join(__dirname, '..', 'src', m));
 const { Parser, Engine, Optimizer, Advisor } = globalThis.PCL;
 const pkg = require('../package.json'); globalThis.PCL.BUILD = { appVersion: pkg.version };
-const out = process.argv[2] || path.join(__dirname, '..');
+const out = process.argv[2] || path.join(__dirname, '..', 'reports');
 const c = Optimizer.coverageReport(null); const r = Optimizer.registryReport();
 const L = [];
 L.push('# Data Coverage Report — PoE2 Crafting Lab ' + pkg.version, '', 'Generated: ' + new Date().toISOString(), '',

@@ -16,7 +16,7 @@
   const num = v => v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined));
   const comp = id => ({ id, name: Tools.nameOf(id), icon: Tools.iconOf(id), type: Tools.typeOf(id), qty: 1 });
   const icons = ids => ids.map(id => UI.iconHTML(typeof id === 'string' ? comp(id) : id)).join('');
-  const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? UI.prices() : null });
+  const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.rev ? S.itemValue[S.rev.item.fingerprint] : undefined, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? UI.prices() : null });
 
   const TOOLS = {
     prices: { title: 'Currency Monitor', render: renderPrices },

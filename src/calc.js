@@ -67,6 +67,17 @@
     const uniq = []; const seen = new Set();
     for (const r of reqs) { const k = r.side + ':' + r.category; if (seen.has(k)) continue; seen.add(k); uniq.push(Object.assign({}, r, { atLeast: byCat[k] })); }
     const rareCap = Data.capacityFor(an.item.itemClass, 'Rare');
+    if (!an.fillAll) {
+      // 5.6.1: the default goal is the build goal (Engine.goalCheck) — main mods present and enough useful mods —
+      // not every slot; "Fill every slot" keeps the 6/6 goal below.
+      const max = rareCap ? rareCap.max : 6;
+      const main = uniq.filter(r => an.target[r.side].some(t => t.category === r.category && t.weight >= 100));
+      const need = Math.min(max, Math.max(main.length + 1, Math.ceil(max * 2 / 3)));
+      return { name: _T('Цели билда по профилю'), groups: [
+        { type: 'AND', reqs: main.map(r => Object.assign({}, r, { atLeast: 1 })) },
+        { type: 'AND', reqs: [{ kind: 'rarity', value: 'Rare' }, { kind: 'usefulCount', cats: uniq.map(r => r.side + ':' + r.category), n: need, label: _T('Полезных модов: не меньше ') + need }] }
+      ] };
+    }
     return { name: _T('Цель 6/6 по профилю'), groups: [
       { type: 'AND', reqs: uniq.map(r => r.atLeast > 1 ? Object.assign({ kind: 'modCount', n: r.atLeast }, r) : r) },
       { type: 'AND', reqs: [{ kind: 'rarity', value: 'Rare' }, { kind: 'meta', key: 'affixes', op: '>=', value: rareCap ? rareCap.max : 6, label: _T('Все слоты заполнены') }] }
@@ -75,6 +86,7 @@
   // modCount: N distinct mods of a category on a side
   const _match = matchReq;
   function matchReqExt(item, req, mode) {
+    if (req.kind === 'usefulCount') return item.mods.filter(m => !m.unrevealed && m.category && req.cats.includes(m.side + ':' + m.category)).length >= req.n;
     if (req.kind === 'modCount') return item.mods.filter(m => !m.unrevealed && m.category === req.category && (!req.side || m.side === req.side)).length >= req.n;
     return _match(item, req, mode);
   }

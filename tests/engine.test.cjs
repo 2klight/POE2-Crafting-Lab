@@ -64,8 +64,12 @@ test('REGRESSION: no Augmentation, no Annulment, no early Divine', () => {
     assert.ok(!p.steps.some(s => s.kind === 'divine'), k + ': no Divine in plan');
   }
 });
-test('REGRESSION: full Magic → Rare plan reaching 6/6 with resistance suffixes', () => {
-  const an = ev(Parser.parse(REGRESSION));
+test('REGRESSION: full Magic → Rare plan reaching 6/6 with resistance suffixes ("Fill every slot" on)', () => {
+  // 5.6.2: the full 6/6 route is the default again; "stop at the build goals" is an option
+  const g = ev(Parser.parse(REGRESSION), { fillAll: false }).strategies.optimal;
+  assert.ok(g.goalMet && g.final.count >= 4, 'option: stops at the goals');
+  assert.ok(ev(Parser.parse(REGRESSION)).strategies.optimal.full, 'default: 6/6');
+  const an = ev(Parser.parse(REGRESSION), { fillAll: true });
   const p = an.strategies[an.recommended];
   assert.equal(p.steps[0].kind, 'essence'); assert.equal(p.steps[0].after.rarity, 'Rare');
   assert.ok(p.reachesFull); assert.equal(p.final.count, 6); assert.equal(p.final.prefixes, 3); assert.equal(p.final.suffixes, 3);
@@ -130,18 +134,18 @@ test('07 Normal → Rare via Alchemy is valid but not the recommended route', ()
   assert.ok(!usesCurrency(an.strategies.optimal, 'alchemy'));
   assert.ok(!allowed(ev(item('Magic', [MS])), 'alchemy'));
 });
-test('08 Rare with 3 modifiers → 3 add steps to 6/6', () => {
-  const p = plan(item('Rare', [MS, COLD, FIRE]));
+test('08 Rare with 3 modifiers → 3 add steps to 6/6 (fill every slot)', () => {
+  const p = plan(item('Rare', [MS, COLD, FIRE]), 'optimal', { fillAll: true });
   const adds = p.steps.filter(s => s.kind === 'exalt').reduce((n, s) => n + s.adds, 0) + p.steps.filter(s => s.kind === 'desecrate').length;
   assert.equal(adds, 3); assert.ok(p.reachesFull);
 });
-test('09 Rare with 4 modifiers → 2 adds', () => {
-  const p = plan(item('Rare', [MS, LIFE, COLD, FIRE]));
+test('09 Rare with 4 modifiers → 2 adds (fill every slot)', () => {
+  const p = plan(item('Rare', [MS, LIFE, COLD, FIRE]), 'optimal', { fillAll: true });
   // v4: Greater Exaltation may add both mods in one step — count added mods, not steps
   assert.equal(p.steps.filter(s => s.kind === 'exalt' || s.kind === 'desecrate').reduce((t, s) => t + (s.adds || 1), 0), 2); assert.ok(p.reachesFull);
 });
-test('10 Rare with 5 modifiers → One modifier remaining', () => {
-  const an = ev(item('Rare', [MS, LIFE, COLD, FIRE, LIGHT]));
+test('10 Rare with 5 modifiers → One modifier remaining (fill every slot)', () => {
+  const an = ev(item('Rare', [MS, LIFE, COLD, FIRE, LIGHT]), { fillAll: true });
   assert.equal(an.completion.label, 'One modifier remaining');
   // Optimal Craft TZ: the last Prefix slot is filled by the better of two complete routes — Exalted, or Abyss (Bone + Reveal, choice of 3)
   // when the desecrated pool holds a missing target. Either way it is the Prefix, and Abyss only adds (nothing is removed).
@@ -156,26 +160,33 @@ test('11 Rare with 6 modifiers → no Exalted, QUALITY/FULL completion', () => {
   assert.ok(!allowed(an, 'exalted')); assert.ok(['QUALITY', 'FULL'].includes(an.completion.grade), an.completion.grade);
   assert.ok(an.completion.checks.every(c => c.ok)); assert.ok(!an.strategies.optimal.steps.some(s => !s.optional));
 });
-test('12 Rare with full Prefixes → Exalted forced to Suffix, no side omen (v4: Greater fills both open Suffixes)', () => {
-  const s = plan(item('Rare', [MS, LIFE, INC, COLD])).steps[0];
+test('12 Rare with full Prefixes → Exalted forced to Suffix, no side omen (v4: Greater fills both open Suffixes; fill every slot)', () => {
+  const s = plan(item('Rare', [MS, LIFE, INC, COLD]), 'optimal', { fillAll: true }).steps[0];
   assert.equal(s.side, 'Suffix'); assert.ok(s.forcedSide);
   assert.ok(!s.components.some(c => /sinistral|dextral/.test(c.id)), 'side omen would be wasted: Prefixes are full');
   assert.ok(s.components.some(c => c.id === 'omen-greater-exaltation') && s.adds === 2, 'two Suffix targets missing, two Suffix slots open → Greater + one Exalted');
 });
-test('13 Rare with full Suffixes → Exalted forced to Prefix', () => {
-  const s = plan(item('Rare', [MS, COLD, FIRE, LIGHT])).steps[0]; assert.equal(s.side, 'Prefix'); assert.ok(s.forcedSide);
+test('13 Rare with full Suffixes → Exalted forced to Prefix (fill every slot)', () => {
+  const s = plan(item('Rare', [MS, COLD, FIRE, LIGHT]), 'optimal', { fillAll: true }).steps[0]; assert.equal(s.side, 'Prefix'); assert.ok(s.forcedSide);
 });
-test('14 Rare with bad modifier → targeted replacement (Optimal), Safe keeps', () => {
+test('14 Rare with bad modifier → Varric\'s Reforging Bench (Optimal / High), Safe keeps; Whittling only for an item worth ≥ 15 Divine', () => {
   const it = item('Rare', [MS, LIFE, INC, COLD, FIRE, STR]);
   const an = ev(it);
   assert.equal(an.completion.grade, 'BEST_AVAILABLE');
-  // Final TZ: Optimal offers the replacement as a decision (options compared), it never runs it automatically.
-  const o = an.strategies.optimal.steps.find(s => s.kind === 'replace_options'); assert.ok(o); assert.equal(o.side, 'Suffix'); assert.ok(o.decision);
-  assert.equal(o.options[0].method, 'whittling', 'Strength T6 is the unique lowest-level mod: exact removal ranks first'); assert.equal(it.mods[o.removes.index].family, 'strength');
-  assert.ok(!an.strategies.optimal.steps.some(s => ['replace', 'forgemark', 'reforge', 'abyss_replace'].includes(s.kind)));
-  const r = an.strategies.high.steps.find(s => s.kind === 'replace'); assert.ok(r); assert.equal(r.method, 'whittling');
-  assert.ok(!an.strategies.safe.steps.some(s => s.kind === 'replace'));
+  // 5.6.2 user rule: junk mods always go to the bench — Forgemark on the junk mod, then the single Reforging
+  for (const k of ['optimal', 'high']) {
+    const st = an.strategies[k].steps, fm = st.find(s => s.kind === 'forgemark');
+    assert.ok(fm && !fm.optional && it.mods[fm.removes.index].family === 'strength', k);
+    assert.ok(st.some(s => s.kind === 'reforge' && s.components.some(c => c.id === 'conquerors_reforging_bench')), k + ': Varric\'s Reforging Bench');
+    assert.ok(!st.some(s => s.method === 'whittling' || (s.options || []).some(o => o.method === 'whittling')), k + ': no Whittling');
+  }
+  assert.ok(!an.strategies.safe.steps.some(s => ['replace', 'forgemark'].includes(s.kind)));
   assert.ok(!an.strategies.optimal.steps.some(s => s.components.some(c => c.id === 'annul')), 'no blind Annulment');
+  // bench unavailable (a Fractured mod): Whittling + Chaos only when the item is worth ≥ 15 Divine
+  const fr = item('Rare', [MS + ' (fractured)', LIFE, INC, COLD, FIRE, STR]);
+  const wh = o => ['optimal', 'high'].some(k => ev(fr, o).strategies[k].steps.some(s => s.method === 'whittling' || (s.options || []).some(x => x.method === 'whittling')));
+  assert.ok(!wh({}) && !wh({ itemValueDivine: 10 }), 'cheap or unpriced → no Whittling');
+  assert.ok(wh({ itemValueDivine: 20 }), 'worth 20 Divine → Whittling offered');
 });
 test('15 Fractured item: flag, never removed, no second Fracturing', () => {
   const it = item('Rare', [MS + ' (fractured)', MANA, LIFE, COLD, FIRE, STR]);
@@ -267,19 +278,35 @@ test('Annulment only with a concrete removal target', () => {
   assert.ok(!allowed(ev(item('Rare', [MS, COLD])), 'annul'));
   assert.ok(allowed(ev(item('Rare', [MS, MANA, COLD])), 'annul'));
 });
-test('Divine is never part of a plan; only an advanced action after composition is final', () => {
+test('Divine is never a mandatory plan step; only an optional final polish once nothing else is needed (5.6.1)', () => {
   assert.ok(!allowed(ev(item('Rare', [MS, '+101 to maximum Life'])), 'divine'));
-  const an = ev(item('Rare', [MS, '+101 to maximum Life', INC, COLD, FIRE, LIGHT]));
+  const an = ev(item('Rare', [MS, '+101 to maximum Life', INC, COLD, FIRE, LIGHT]), { itemValueDivine: 40 });
   assert.ok(allowed(an, 'divine'));
-  for (const k of ['safe', 'optimal', 'high']) assert.ok(!an.strategies[k].steps.some(s => s.kind === 'divine'));
+  for (const k of ['safe', 'optimal', 'high']) {
+    const st = an.strategies[k].steps;
+    for (const d of st.filter(s => s.kind === 'divine')) {
+      assert.ok(d.optional && d.polish, 'divine only optional');
+      assert.ok(!st.some(s => !s.optional), 'divine only when no mandatory step is left');
+      assert.ok(d.targets.length && d.targets.every(i => an.mods.find(a => a.index === i).lowRoll), 'divine names the low rolls');
+    }
+  }
+  // a 2-mod Rare never gets a Divine step: the goals are not met and Divine does not add mods
+  for (const k of ['safe', 'optimal', 'high']) assert.ok(!ev(item('Rare', [MS, '+101 to maximum Life'])).strategies[k].steps.some(s => s.kind === 'divine'));
+});
+test('5.6.2 user rule: Divine Orb only for an item worth ≥ 15 Divine (its own trade price); never without a price', () => {
+  const six = item('Rare', [MS, '+101 to maximum Life', INC, COLD, FIRE, LIGHT]);
+  const has = o => ['safe', 'optimal', 'high'].some(k => ev(six, o).strategies[k].steps.some(s => s.kind === 'divine'));
+  assert.equal(Engine.EXPENSIVE_DIVINE, 15);
+  assert.ok(!has({}), 'no price → no Divine'); assert.ok(!has({ itemValueDivine: 14.9 }), 'cheap item → no Divine');
+  if (ev(six).mods.some(a => a.lowRoll && (a.verdict === 'core' || a.verdict === 'target'))) assert.ok(has({ itemValueDivine: 15 }), 'worth 15 Divine → optional Divine');
 });
 test('Chaos modelled as PoE2 one-slot replace (removes 1, adds 1)', () => {
   const c = Data.currency('chaos'); assert.equal(c.removes, 1); assert.equal(c.adds, 1);
-  const r = plan(item('Rare', [MS, LIFE, INC, COLD, FIRE, STR]), 'high').steps.find(s => s.kind === 'replace');
+  const r = plan(item('Rare', [MS + ' (fractured)', LIFE, INC, COLD, FIRE, STR]), 'high', { itemValueDivine: 20 }).steps.find(s => s.kind === 'replace');
   assert.equal(r.before.count, r.after.count);
 });
 test('Probabilities are never invented: odds status always unknown, counts exact', () => {
-  const p = plan(Parser.parse(REGRESSION), 'high'); // Abyss for the last slot is a High Investment step since the Final TZ
+  const p = plan(Parser.parse(REGRESSION), 'high', { fillAll: true }); // Abyss for the last slot is a High Investment step since the Final TZ
   for (const s of p.steps) if (s.odds) { assert.equal(s.odds.status, 'unknown'); assert.equal(s.odds.probability, undefined); }
   const ex = p.steps.find(s => s.kind === 'desecrate');
   // exact family counts on the desecrated side at the bone's minimum modifier level (v4: last open slot may be a Prefix)

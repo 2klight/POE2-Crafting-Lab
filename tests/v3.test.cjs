@@ -258,12 +258,10 @@ test('Re-paste after Reforging: verdict "as planned", marker reported as resolve
 });
 
 // ---------------------------------------------------------------- PHASE 7: plan
-test('Plan: Forgemark used only with a reason (valuable mods at risk), never on an item that is already Fractured', () => {
+test('Plan: junk mods → Forgemark + Reforging at Varric\'s bench (5.6.2 user rule), never on an item that is already Fractured', () => {
   const an = Engine.evaluate(boots6());
-  // Final TZ: Optimal lists Forgemark as one option of a replacement decision; only High Investment runs it as a step.
-  const ro = an.strategies.optimal.steps.find(s => s.kind === 'replace_options');
-  assert.ok(ro && ro.options.some(x => x.method === 'forgemark' && x.result === 'random_fractured' && x.newMechanic));
-  assert.ok(!an.strategies.optimal.steps.some(s => s.kind === 'forgemark'));
+  // 5.6.2: Optimal and High both mark the junk mod and reforge (the user's rule); Safe never removes mods.
+  for (const k of ['optimal', 'high']) { const st = an.strategies[k].steps; assert.ok(st.some(s => s.kind === 'forgemark' && !s.optional) && st.findIndex(s => s.kind === 'reforge') > st.findIndex(s => s.kind === 'forgemark'), k); }
   const o = an.strategies.high.steps;
   const fm = o.filter(s => s.kind === 'forgemark');
   assert.ok(fm.length >= 1); assert.ok(o.findIndex(s => s.kind === 'reforge') > o.findIndex(s => s.kind === 'forgemark'));

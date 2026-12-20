@@ -15,9 +15,12 @@ const MS = '30% increased Movement Speed', LIFE = '+125 to maximum Life', COLD =
 
 test('1. Omen of Whittling: lowest modifier level (not lowest tier); ties listed; Chaos adds a random mod; target not promised', () => {
   // modifier level comes from the data: whichever mod has the lowest one is the only legal Whittling removal
-  const it = item([MS, LIFE, INC, COLD, FIRE, STR]); const an = Engine.evaluate(it);
-  const lvls = it.mods.map(m => m.modLevel);
-  assert.ok(lvls.every(v => typeof v === 'number'), 'modifier levels parsed: ' + lvls);
+  // 5.6.2 user rule: Whittling is offered only when Varric's bench is unavailable (here: a Fractured mod) and the item
+  // is worth ≥ 15 Divine
+  const it = item([MS, LIFE + ' (fractured)', INC, COLD, FIRE, STR]); const an = Engine.evaluate(it, { itemValueDivine: 20 });
+  assert.ok(!['optimal', 'high'].some(k => Engine.evaluate(it).strategies[k].steps.some(s => s.method === 'whittling' || (s.options || []).some(o => o.method === 'whittling'))), 'no price → no Whittling');
+  const lvls = it.mods.map(m => (m.fractured ? Infinity : m.modLevel));
+  assert.ok(it.mods.every(m => typeof m.modLevel === 'number'), 'modifier levels parsed: ' + lvls);
   const low = Math.min(...lvls);
   const all = [an.strategies.optimal, an.strategies.high].flatMap(p => p.steps.flatMap(s => s.kind === 'replace' && s.method === 'whittling' ? [s] : (s.options || []).filter(o => o.method === 'whittling').map(o => Object.assign({ candidates: o.candidates, option: o }, s))));
   assert.ok(all.length, 'a Whittling candidate is offered for this item');
@@ -94,7 +97,7 @@ test('6. Forgemark / Abyss: the chosen unwanted mod gets the marker; the Fractur
     assert.ok(r.ok); assert.equal(fm.removes.index, regenIdx); assert.equal(r.item.mods[regenIdx].marker, 'forgemark');
     const d = Advisor.describeStep(fm, an); assert.ok(!/гарантир(ует|овано) .*Resistance/.test(d.expected + d.reason));
   }
-  const ro = an.strategies.optimal.steps.find(s => s.kind === 'replace_options');
+  const ro = an.strategies.optimal.steps.find(s => s.kind === 'replace_options') || Engine.evaluate(item([MS + ' (fractured)', LIFE, INC, COLD, FIRE, REGEN])).strategies.optimal.steps.find(s => s.kind === 'replace_options');
   for (const o of ro.options) assert.ok(['random', 'random_fractured', 'choice_of_3', 'guaranteed'].includes(o.result));
   const f = ro.options.find(o => o.method === 'forgemark'); if (f) { assert.equal(f.removal, 'exact'); assert.equal(f.result, 'random_fractured'); }
 });

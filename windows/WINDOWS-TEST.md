@@ -6,7 +6,7 @@
 | Go 1.24 cross-compile windows/amd64, CGO off, `-H windowsgui` | built |
 | `go vet` (GOOS=windows) | clean |
 | PE header: AMD64, subsystem WINDOWS_GUI (no console window) | ok |
-| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.6.0.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
+| Resources: ICON 16/24/32/48/64/128/256, GROUP_ICON, VERSIONINFO 5.7.0.0, MANIFEST (asInvoker, Win10/11, PerMonitorV2) | ok |
 | Embedded page is byte-identical to `dist/poe2-crafting-lab.html` | ok |
 | No API keys / passwords / tokens in exe or page | ok |
 | Local service (`internal/service`): price proxy, ETag, intervals, stale copy, token + Host checks, DB staging/activate/rollback, hotkey combos, settings.json, clipboard events | `go test` 9/9 on Linux |
@@ -29,7 +29,7 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 8. Uninstall → "No" (keep data): program folder and shortcuts gone, `%LOCALAPPDATA%\PoE2 Crafting Lab\profile` stays.
 9. Install again: old history is back. Uninstall → "Yes" (delete data): `%LOCALAPPDATA%\PoE2 Crafting Lab` is gone.
 10. Portable.exe from any folder: opens the app, installs nothing.
-11. Explorer → exe → Properties → Details: name, version 5.6.0.0, description, build id.
+11. Explorer → exe → Properties → Details: name, version 5.7.0.0, description, build id.
 12. With internet: header shows "1 Divine = … Chaos", league and time; Currency Monitor lists prices.
 13. Turn the internet off and restart the app: the same rate is shown with STALE; crafting still works.
 14. About → Game database update → "Check for update": "up to date" (or a new RePoE version to download and verify).
@@ -72,3 +72,23 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 4. Body armour / two-hand sword: the last plan step names a rune with its icon; switching "Білд" to "Атака, шкода стихіями" changes a weapon's rune to the element rune.
 5. "Порада неправильна" → "Відкрити на GitHub" opens the issue form in the default browser with the item text filled.
 6. After updating from 5.5.1 the "Що нового" window lists 5.6.0 once.
+
+## 5.6.1 — goals instead of 6/6 (manual, Windows)
+
+1. Paste a Rare that has its main mods and 4 useful mods (e.g. a sword with % phys, flat phys, +3 melee skills, attack speed; build "Атака, фіз. шкода"): status "ЦІЛІ ВИКОНАНО", no mandatory step, Trade Price appears with a "Вільні слоти" note.
+2. Tick "Заповнювати всі слоти" under the item: the plan adds Exalted / Abyss steps up to 6/6 again; the tick survives a restart.
+3. A goal-complete item with low rolls shows an optional "Divine Orb" step before the rune.
+4. Market Valuation on an unfinished Rare → "Як рахується" lists the searched mods ("будь-який із …").
+
+## 5.6.2 — bench for junk, value gate (manual, Windows)
+
+1. Belt / helmet / ring with an attribute Suffix (e.g. +19 to Strength) and a missing resistance: the plan starts with "Greater Forgemark замість «+19 to Strength»" → "REFORGING AT VARRIC'S REFORGING BENCH"; no Whittling.
+2. A full item priced under 15 Divine: no Divine Orb step. Priced ≥ 15 Divine with low rolls: after the price appears, the plan gains the optional "Divine Orb" step.
+3. Tick "Зупинятися на цілях білда": the 5.6.1 goal stop; unticked (default): the plan goes to 6/6.
+
+## 5.7.0 — market check of a replacement (manual, Windows, live trade)
+
+1. Belt / ring / armour with a strong attribute Suffix (T1–T2, e.g. +32 to Strength) and a missing resistance: the card "Перевірка заміни" appears by itself and fills within ~10 s (≤ 5 searches). Check the three "пошук" links open matching searches.
+2. The verdict matches the plan: "Замінити" → Forgemark + Reforging on that mod; "Залишити" → the mod shows "Ринок: …" and is not removed.
+3. Paste the same item again → the card appears at once (no new searches).
+4. A junk mod (reduced Attribute Requirements, Stun Threshold, Light Radius) goes to the bench without the card.

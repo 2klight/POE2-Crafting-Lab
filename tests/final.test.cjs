@@ -89,7 +89,7 @@ test('4. Good Movement Speed and Resistances are KEEP; Life Regeneration is the 
   }
 });
 
-test('5. Forgemark is never automatic in Safe / Optimal; Abyss in Optimal only as a compared route that adds to a free slot', () => {
+test('5. Forgemark never in Safe; in Optimal only for junk mods (5.6.2 user rule); Abyss in Optimal only as a compared route that adds to a free slot', () => {
   // (Optimal Craft TZ supersedes "no Abyss in Optimal": Abyss is analysed for every compatible item and used when it wins.)
   const cases = [[MS, LIFE, INC, COLD, FIRE, REGEN], [MS, LIFE, INC, COLD, FIRE, STR], [MS, LIFE, COLD, FIRE, LIGHT], [MS, LIFE, INC, COLD]];
   for (const mods of cases) {
@@ -97,14 +97,19 @@ test('5. Forgemark is never automatic in Safe / Optimal; Abyss in Optimal only a
     const safe = an.strategies.safe.steps.filter(s => !s.optional).map(s => s.kind);
     assert.ok(!safe.some(x => ['forgemark', 'reforge', 'desecrate', 'abyss_replace', 'reveal', 'upgrade'].includes(x)), 'safe: ' + safe.join(','));
     const o = an.strategies.optimal; const req = o.steps.filter(s => !s.optional);
-    assert.ok(!req.some(s => ['forgemark', 'reforge', 'abyss_replace', 'upgrade'].includes(s.kind)), 'optimal: ' + req.map(s => s.kind).join(','));
+    // 5.6.2 user rule: Optimal sends junk mods (REPLACE) to Varric's Reforging Bench — only those, and always via Reforging
+    assert.ok(!req.some(s => ['abyss_replace', 'upgrade'].includes(s.kind)), 'optimal: ' + req.map(s => s.kind).join(','));
+    for (const f of req.filter(s => s.kind === 'forgemark')) { assert.equal((an.quality.find(x => x.index === f.removes.index) || {}).rec, 'REPLACE'); assert.ok(req.some(s => s.kind === 'reforge')); }
     for (const d of req.filter(s => s.kind === 'desecrate')) { assert.deepEqual(d.atRisk, []); assert.equal(d.removes, null); assert.ok(d.abyssTargets > 0); assert.ok(o.abyss.decision.used); }
     assert.ok(o.abyss && o.abyss.decision && o.abyss.decision.code, 'Abyss decision recorded');
   }
 });
 
-test('6. Life Regeneration replacement: offered as a choice with reasons, mods at risk and randomness per method', () => {
-  const it = item('Rare', [MS, LIFE, INC, COLD, FIRE, REGEN]);
+test('6. Life Regeneration replacement: bench first (5.6.2); without the bench a choice with reasons, mods at risk and randomness per method', () => {
+  const plain = Engine.evaluate(item('Rare', [MS, LIFE, INC, COLD, FIRE, REGEN]));
+  const fmk = plain.strategies.optimal.steps.find(s => s.kind === 'forgemark');
+  assert.ok(fmk && /Regeneration/.test(plain.item.mods[fmk.removes.index].text), 'junk Regeneration → Forgemark');
+  const it = item('Rare', [MS + ' (fractured)', LIFE, INC, COLD, FIRE, REGEN]); // a Fractured mod: no Forgemark possible
   const an = Engine.evaluate(it);
   const ro = an.strategies.optimal.steps.find(s => s.kind === 'replace_options');
   assert.ok(ro, 'a replacement decision step exists');

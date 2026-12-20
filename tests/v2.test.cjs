@@ -147,11 +147,13 @@ test('TEST 7 — full 6/6 item: bone warns about random removal and names the mo
   assert.ok(b.allowed); assert.match(b.reason, /СЛУЧАЙНЫЙ мод/);
   const res = E.apply(it, 'desecrate', { bone: 'preserved-rib', omens: ['omen-sinistral-necromancy'] }, E.rng(2));
   assert.equal(res.item.counts.explicit, 6); assert.equal(res.removed.length, 1); assert.equal(res.removed[0].side, 'Prefix');
-  // Final TZ: Optimal never runs Forgemark / Abyss automatically — it compares them as options with the mods at risk.
+  // 5.6.2 user rule: junk mods always go to Varric's Reforging Bench (Forgemark → Reforging) — no random removal of a keeper.
   const opt = an.strategies.optimal.steps;
-  assert.ok(!opt.some(s => ['forgemark', 'reforge', 'abyss_replace'].includes(s.kind)), opt.map(s => s.kind).join(','));
-  const ro = opt.find(s => s.kind === 'replace_options'); assert.ok(ro && ro.options.some(o => o.method === 'forgemark'));
-  assert.ok(ro.options.filter(o => o.removal === 'random').every(o => o.keepersAtRisk >= 1), 'random removal names the KEEP mods it can hit');
+  assert.ok(opt.some(s => s.kind === 'forgemark' && !s.optional) && opt.some(s => s.kind === 'reforge'), opt.map(s => s.kind).join(','));
+  assert.ok(!opt.some(s => s.kind === 'abyss_replace'));
+  // the bench unavailable (a Fractured mod): the other methods are listed as a decision, naming the KEEP mods at risk
+  const fr = Engine.evaluate(rare([MS + ' (fractured)', LIFE, MANA, COLD, FIRE, STR])).strategies.optimal.steps.find(s => s.kind === 'replace_options');
+  if (fr) assert.ok(fr.options.filter(o => o.removal === 'random').every(o => o.keepersAtRisk >= 1), 'random removal names the KEEP mods it can hit');
   const step = ['high', 'optimal'].map(k => an.strategies[k].steps.find(s => s.kind === 'abyss_replace')).find(Boolean);
   if (step) { assert.ok(step.atRisk.length >= 1); assert.match(Advisor.describeStep(step, an).reason, /УДАЛИТ СЛУЧАЙНЫЙ/); }
 });
@@ -169,7 +171,7 @@ test('TEST 8b — revealed bad desecrated mod on a full item → Light + Annul t
   const it = rare([MS, LIFE, INC, COLD, FIRE, '+14 to Strength (desecrated)']);
   const p = plan(it);
   const kinds = p.steps.map(s => s.kind);
-  assert.ok(kinds.includes('light_annul') || kinds.includes('replace') || kinds.includes('replace_options'), kinds.join(','));
+  assert.ok(kinds.includes('light_annul') || kinds.includes('forgemark') || kinds.includes('replace') || kinds.includes('replace_options'), kinds.join(','));
 });
 test('TEST 9 — Essence of the Abyss: works with Prefix full / Suffix open and vice versa', () => {
   const pFull = rare([MS, LIFE, INC, COLD]), sFull = rare([MS, COLD, FIRE, LIGHT]);
@@ -196,10 +198,13 @@ test('TEST 9b — Essence of the Abyss on full item with crystallisation keeps t
     assert.ok(r.ok); assert.equal(r.removed[0].side, 'Suffix'); assert.equal(r.added[0].side, 'Suffix');
   }
 });
-test('TEST 10 — Divine Orb is never in any plan', () => {
+test('TEST 10 — Divine Orb is never a mandatory plan step (5.6.1: optional final polish only when nothing else is needed)', () => {
   for (const it of [Parser.parse(MAGIC), rare([MS, LIFE, INC, COLD, FIRE, LIGHT]), rare([MS, COLD])]) {
     const an = Engine.evaluate(it);
-    for (const k of ['safe', 'optimal', 'high']) assert.ok(!an.strategies[k].steps.some(s => s.kind === 'divine' || s.components.some(c => c.id === 'divine')));
+    for (const k of ['safe', 'optimal', 'high']) {
+      const st = an.strategies[k].steps, dv = st.filter(s => s.kind === 'divine' || s.components.some(c => c.id === 'divine'));
+      assert.ok(dv.every(s => s.kind === 'divine' && s.optional && s.polish) && (!dv.length || !st.some(s => !s.optional)));
+    }
   }
 });
 test('Regression boots: Abyss considered for the last Suffix; reveal is a separate step', () => {
@@ -207,10 +212,10 @@ test('Regression boots: Abyss considered for the last Suffix; reveal is a separa
   const o = plan(Parser.parse(MAGIC)); assert.ok(o.abyss && o.routes.length >= 1);
   const od = o.steps.findIndex(s => s.kind === 'desecrate');
   if (od >= 0) { assert.equal(o.steps[od + 1].kind, 'reveal'); assert.deepEqual(o.steps[od].atRisk, []); assert.ok(o.steps[od].abyssTargets > 0); }
-  const p = plan(Parser.parse(MAGIC), 'high');
+  const p = Engine.evaluate(Parser.parse(MAGIC), { strategy: 'high', fillAll: true }).strategies.high; // the last-slot Abyss case needs "fill every slot"
   const i = p.steps.findIndex(s => s.kind === 'desecrate');
   assert.ok(i > 0); assert.equal(p.steps[i + 1].kind, 'reveal');
-  const hi = Engine.evaluate(Parser.parse(MAGIC)).strategies.high; const d = hi.steps.find(s => s.kind === 'desecrate');
+  const hi = Engine.evaluate(Parser.parse(MAGIC), { fillAll: true }).strategies.high; const d = hi.steps.find(s => s.kind === 'desecrate');
   // 5.2.5: Life Essence first (reference 1.0) → only a Prefix is left open for the bone, so no side Omen is needed;
   // a Necromancy Omen appears only when it steers between two open sides
   assert.ok(d.components.some(c => c.id === 'ancient-rib'), 'High: Ancient bone');
@@ -291,7 +296,13 @@ test('Calculator: deterministic → Exact; random → Unknown with labelled mode
   assert.ok(u.tries.c90 > u.tries.c50);
   assert.equal(Calc.calculate(it, { op: 'vaal', params: {} }, goal).kind, 'no-handler');
 });
-test('Calculator: default goal = 6/6 target of the profile', () => {
+test('Calculator: "stop at the build goals" goal (5.6.1 option): main mods + enough useful mods, not every slot', () => {
+  const goal = Calc.goalFromTarget(Engine.evaluate(Parser.parse(MAGIC), { fillAll: false }));
+  assert.ok(!Calc.evaluate(Parser.parse(MAGIC), goal), 'a Magic item is not done');
+  assert.ok(Calc.evaluate(rare([MS, LIFE, COLD, FIRE]), goal), 'Movement Speed + 3 useful mods is done');
+  assert.ok(!Calc.evaluate(rare([MS, MANA, STR]), goal), 'two off-target mods are not');
+});
+test('Calculator: default goal = 6/6 target of the profile (5.6.2: filling every slot is the default again)', () => {
   const an = Engine.evaluate(Parser.parse(MAGIC));
   const goal = Calc.goalFromTarget(an);
   assert.ok(!Calc.evaluate(an.item, goal));

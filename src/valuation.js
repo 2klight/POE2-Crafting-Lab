@@ -3,9 +3,10 @@
  *
  * Three numbers, each either measured or "unavailable" — never invented:
  *   now     — asking prices for this item as it is (same search as the price check);
- *   target  — asking prices for the plan's finished item: the current mods the analysis keeps, plus one mod per planned
- *             category at the low end of a GOOD tier (the best quarter of tiers the item level allows — the analyser's own
- *             notion of a keeper). The card says so;
+ *             a missing price is never treated as 0: sell / craft verdicts need it (5.6.1);
+ *   target  — asking prices for the plan's finished item: the current mods the analysis keeps, plus, for every planned
+ *             slot, "any mod of that category" at the low end of a GOOD tier (the best quarter of tiers the item level
+ *             allows). Unresolvable slots → no target price. The card lists the exact search;
  *   pass    — the market cost of the resources of ONE pass of the plan (poe.ninja, same league). Random steps may need
  *             repeats; outcome probabilities are not verified data, so there is no "expected cost" — instead the
  *             break-even: how many passes the crafting may take before it stops paying.
@@ -30,44 +31,64 @@
   }
 
   /**
-   * The finished item the plan aims at, as trade-searchable lines. Existing mods with a REPLACE verdict are dropped;
-   * each planned category without an existing mod gets the first pool family of that side and category whose text
-   * fits the base (an Armour base prefers Armour defences, etc.).
+   * The finished item the plan aims at, as trade-searchable lines (5.6.1).
+   * Kept: the current mods the analysis does not mark REPLACE. Added: for every planned slot, grouped by side + category
+   * (two planned resistances stay two), a trade "count" group — "any N of these families", each at the low end of a
+   * GOOD tier for the item level. The plan targets categories, not one family, so the search does not pretend to know
+   * which family will roll; families already on the item are excluded. If a group cannot be filled with enough
+   * distinct families, the target is marked unresolved and no price is claimed for it.
    */
   function targetItem(an) {
     const item = an.item, plan = an.strategies ? an.strategies[an.recommended] : null;
     if (!item || !plan || !an.pool) return null;
     const recOf = i => { const q = (Array.isArray(an.quality) ? an.quality : []).find(x => x.index === i); return q ? q.rec : null; };
     const keep = (item.mods || []).filter(m => !m.implicit && !m.unrevealed && !m.marker && recOf(m.index) !== 'REPLACE');
-    const have = new Set(keep.map(m => m.side + '|' + m.category));
+    const keptFamilies = new Set(keep.map(m => m.family).filter(Boolean));
     const baseWords = (Array.isArray(item.properties) ? item.properties.join(' ') : '') + ' ' + (item.baseType || '');
     const prefer = /Evasion/.test(baseWords) ? 'Evasion' : /Energy Shield/.test(baseWords) ? 'Energy Shield' : /Armour/.test(baseWords) ? 'Armour' : null;
-    const added = [];
+    // every planned (new) slot counts — two planned mods of one category stay two; the plan's "planned" list holds only
+    // mods that are not on the item yet, so a kept mod never covers one of them
+    const need = {};
     for (const p of (plan.final && plan.final.planned) || []) {
-      if (!p.category || have.has(p.side + '|' + p.category)) continue;
-      const fams = an.pool.families.filter(f => f.side === p.side && f.category === p.category && f.text && f.text.length && f.tiers && f.tiers.length);
-      const fam = (prefer && fams.find(f => f.text.join(' ').includes(prefer))) || fams[0];
-      if (!fam) continue;
-      const t = goodTier(fam, item.itemLevel);
-      if (!t) continue;
-      let ri = 0; const lines = fam.text.map(tx => { const n = (tx.match(/#/g) || []).length; const r = t.ranges.slice(ri, ri + n); ri += n; return fillTemplate(tx, r); });
-      added.push({ side: p.side, category: p.category, lines, text: lines.join('\n'), exact: true, synthetic: true, family: fam.id, tier: t.tier });
-      have.add(p.side + '|' + p.category);
+      if (!p.category || p.category === 'abyssal_mark') continue;
+      const k = p.side + '|' + p.category;
+      need[k] = (need[k] || 0) + 1;
     }
-    if (!added.length) return null; // nothing to add: the finished item is the item itself
-    return { itemClass: item.itemClass, baseType: item.baseType, rarity: 'Rare', mods: keep.map(m => Object.assign({}, m)).concat(added), added };
+    const groups = [], unresolved = [];
+    for (const [k, count] of Object.entries(need)) {
+      const [side, category] = k.split('|');
+      let fams = an.pool.families.filter(f => f.side === side && f.category === category && !keptFamilies.has(f.id) && f.text && f.text.length && f.tiers && f.tiers.length);
+      if (prefer) { const pf = fams.filter(f => f.text.join(' ').includes(prefer)); if (pf.length >= count) fams = pf; }
+      const options = fams.map(f => {
+        const t = goodTier(f, item.itemLevel); if (!t) return null;
+        let ri = 0; const lines = f.text.map(tx => { const n = (tx.match(/#/g) || []).length; const r = t.ranges.slice(ri, ri + n); ri += n; return fillTemplate(tx, r); });
+        return { family: f.id, tier: t.tier, line: lines.join(' / '), lines };
+      }).filter(Boolean);
+      // "any N of" works for one-line mods; a hybrid (two-line) mod can only be searched when every candidate is needed
+      const single = options.filter(o => o.lines.length === 1);
+      if (single.length >= count) groups.push({ side, category, count, options: single });
+      else if (options.length === count) groups.push({ side, category, count, options, all: true });
+      else unresolved.push({ side, category, count, options: options.length });
+    }
+    if (!groups.length && !unresolved.length) return null; // nothing to add: the finished item is the item itself
+    return { itemClass: item.itemClass, baseType: item.baseType, rarity: 'Rare', mods: keep.map(m => Object.assign({}, m)), groups, unresolved, added: groups };
   }
 
-  /** Verdict from measured numbers (chaos). Missing input → 'unknown' with what is missing. */
+  /**
+   * Verdict from measured numbers (chaos). Missing input → 'unknown' with what is missing — a missing price is never 0.
+   * "Buy a finished one" needs only the finished price and the cost of one pass; sell / craft need the current price too.
+   */
   function verdict(o) {
     const now = o.now, target = o.target, pass = o.pass;
+    const has = v => v !== null && v !== undefined && isFinite(v);
     const missing = [];
-    if (target === null || target === undefined) missing.push('target');
-    if (pass === null || pass === undefined) missing.push('pass');
+    if (!has(target)) missing.push('target');
+    if (!has(pass)) missing.push('pass');
     if (missing.length) return { code: 'unknown', missing };
     if (pass > 0 && target < pass) return { code: 'buy', text: _T('Готовый предмет на рынке дешевле одного прохода крафта — выгоднее купить готовый.') };
-    const gain = target - (now || 0);
-    if (gain <= pass) return { code: 'sell', text: now !== null && now !== undefined ? _T('Крафт не добавит цены больше, чем стоит — продайте как есть.') : _T('Крафт не окупается даже с первой попытки.') };
+    if (!has(now)) return { code: 'unknown', missing: ['now'] };
+    const gain = target - now;
+    if (gain <= pass) return { code: 'sell', text: _T('Крафт не добавит цены больше, чем стоит — продайте как есть.') };
     const passes = pass > 0 ? Math.floor(gain / pass) : null;
     if (!o.randomSteps) return { code: 'craft', passes: null, text: _T('План без случайных шагов и окупается — крафтите.') };
     return { code: 'craft', passes, text: passes === null ? _T('Ресурсы бесплатны по ценам рынка — крафтите.') : _T('Крафт окупается, если план удастся не больше чем за ') + passes + _T(' проход(а).') };

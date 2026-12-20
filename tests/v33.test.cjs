@@ -272,7 +272,7 @@ test('NEG-15 Magic gloves (T1 hybrid defences + T1 Rarity): Essence first in eve
   bad.steps.unshift({ kind: 'annul_targeted', n: 0, removes: { verdict: 'low', side: 'Suffix' }, components: [{ type: 'omen', id: 'omen-dextral-annulment' }] });
   assert.equal(V.validate(Object.assign({}, an, { strategies: { optimal: bad } }), 'optimal').routeClass, 'REJECTED');
 });
-test('Vortex Hold (6/6 gloves, all T1–T3): nothing is removed, Damage on gloves is not "wrong for the class", self-serve Forgemark hint', () => {
+test('Vortex Hold (6/6 gloves, all T1–T3): only the Strength Suffix goes to the bench (resistances beat attributes), Damage on gloves is not "wrong for the class"', () => {
   const it = Parser.parse(['Item Class: Gloves', 'Rarity: Rare', 'Vortex Hold', 'Cultist Gauntlets', '--------', 'Item Level: 79', '--------',
     '{ Prefix Modifier "Durable" (Tier: 1) — Armour, Evasion }', '+79(72-85) to Armour', '+70(65-78) to Evasion Rating',
     '{ Prefix Modifier "Cremating" (Tier: 1) — Damage, Elemental, Fire, Attack }', 'Adds 26(25-29) to 40(37-45) Fire damage to Attacks',
@@ -282,9 +282,15 @@ test('Vortex Hold (6/6 gloves, all T1–T3): nothing is removed, Damage on glove
     '{ Crafted Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fire, Resistance }', '+32(31-35)% to Fire Resistance'].join('\n'));
   assert.deepEqual(it.errors, []); assert.equal(it.mods.length, 6);
   const an = Engine.evaluate(it);
-  assert.ok(!an.quality.some(q => q.rec === 'REPLACE'), an.quality.map(q => q.rec).join(','));
-  for (const k of Object.keys(an.strategies || {})) assert.ok(!an.strategies[k].steps.some(s => s.removes || /whittling|annulment|erasure/.test((s.components || []).map(c => c.id).join())), k);
-  if (imported) { assert.ok(an.selfServe && an.selfServe.marks.length >= 1, 'self-serve hint with Forgemark materials'); assert.ok(an.selfServe.conditional.length >= 2); }
+  // 5.6.2 user rule: resistances beat attributes — the T2 Strength Suffix is the only junk (Cold / Lightning are missing);
+  // T1 Rarity, the damage and the defences stay (strong tiers are never junk otherwise)
+  const rep = an.quality.filter(q => q.rec === 'REPLACE');
+  assert.deepEqual(rep.map(q => it.mods[q.index].family || it.mods[q.index].lines[0]).length, 1, an.quality.map(q => q.rec).join(','));
+  assert.match(it.mods[rep[0].index].lines[0], /Strength/); assert.ok(rep[0].factors.resistRule);
+  for (const k of Object.keys(an.strategies || {})) {
+    assert.ok(!an.strategies[k].steps.some(s => /whittling|annulment|erasure/.test((s.components || []).map(c => c.id).join())), k + ': no Omen removal');
+    assert.ok(an.strategies[k].steps.filter(s => s.removes).every(s => s.removes.index === rep[0].index), k + ': only Strength is removed');
+  }
 });
 test('V33-FM-1 Hate Harness belt with a pending Greater Forgemark: unwanted Flask Recovery is marked BEFORE Reforging; no Omen removal afterwards', () => {
   const it = Parser.parse(['Item Class: Belts', 'Rarity: Rare', 'Hate Harness', 'Utility Belt', '--------', 'Requires: Level 65', '--------', 'Item Level: 82', '--------',

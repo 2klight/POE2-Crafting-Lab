@@ -88,17 +88,63 @@ test('V56-FB-1 report: versions, settings, item text, plan, verdicts, comment; i
   assert.match(Feedback.fileName(r), /^poe2-advice-Rusted-Cuirass-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.json$/);
 });
 
-test('V56-MV-1 finished-item target: planned categories filled at the low end of a good tier; REPLACE mods dropped', () => {
+test('V56-MV-1 finished-item target: one "any of" group per planned side + category, good-tier minimums, REPLACE mods dropped', () => {
   const an = Engine.evaluate(item('Body Armours', 'Rusted Cuirass', BODY, 'Armour: 500\n--------\n'));
   const t = Valuation.targetItem(an);
-  assert.ok(t && t.added.length >= 1);
-  for (const a of t.added) {
-    assert.ok(a.exact && a.synthetic);
-    const fam = an.pool.families.find(f => f.id === a.family);
-    assert.equal(a.tier, Valuation.goodTier(fam, 81).tier);
-    assert.ok(!/#/.test(a.lines.join(' ')));
+  assert.ok(t && t.groups.length >= 1 && !t.unresolved.length);
+  const planned = an.strategies[an.recommended].final.planned.filter(p => p.category);
+  assert.equal(t.groups.reduce((n, g) => n + g.count, 0), planned.length - 0, 'every planned slot is in the search (duplicates are not collapsed)');
+  for (const g of t.groups) {
+    assert.ok(g.options.length >= g.count);
+    for (const o of g.options) {
+      const fam = an.pool.families.find(f => f.id === o.family);
+      assert.equal(fam.category, g.category); assert.equal(fam.side, g.side);
+      assert.equal(o.tier, Valuation.goodTier(fam, 81).tier);
+      assert.ok(!/#/.test(o.line));
+    }
+    assert.ok(!g.options.some(o => an.item.mods.some(m => m.family === o.family)), 'families already on the item are not offered again');
   }
-  assert.ok(!t.added.some(a => a.category === 'life'), 'existing Life is not added again');
+}, true);
+
+test('V56-MV-4 target groups become trade "count" filters; a group without enough stats is reported, not guessed', () => {
+  const idx = PC.statIndex({ result: [{ id: 'explicit', entries: [{ id: 'explicit.fire', text: '+#% to Fire Resistance' }, { id: 'explicit.cold', text: '+#% to Cold Resistance' }, { id: 'explicit.life', text: '+# to maximum Life' }] }] });
+  const q = PC.buildQuery({ itemClass: 'Rings', baseType: 'Iron Ring', mods: [{ lines: ['+60 to maximum Life'], side: 'Prefix' }],
+    groups: [{ side: 'Suffix', category: 'res', count: 2, options: [{ line: '+30% to Fire Resistance' }, { line: '+30% to Cold Resistance' }, { line: '+30% to Chaos Resistance' }] },
+             { side: 'Suffix', category: 'x', count: 1, options: [{ line: '+10% to Nothing' }] }] }, idx);
+  const cnt = q.query.query.stats.filter(g => g.type === 'count');
+  assert.equal(cnt.length, 1); assert.equal(cnt[0].value.min, 2); assert.deepEqual(cnt[0].filters.map(f => [f.id, f.value.min]), [['explicit.fire', 30], ['explicit.cold', 30]]);
+  assert.equal(q.groupsSkipped.length, 1);
+});
+
+test('V56-MV-5 listing age: stale listings left out when enough fresh ones remain; small samples flagged', () => {
+  const now = Date.parse('2026-12-19T12:00:00Z'), d = n => new Date(now - n * 86400000).toISOString();
+  const book = { chaosPerDivine: 100, byName: {} };
+  const L = (a, age) => ({ amount: a, currency: 'chaos', indexed: d(age) });
+  globalThis.PCL.Prices = Object.assign(globalThis.PCL.Prices || {}, { lookup: (b, n) => n === 'Chaos Orb' ? { chaos: 1 } : null });
+  const r = PC.summarize([L(1, 30), L(10, 1), L(12, 2), L(14, 3)], book, null, { now });
+  assert.equal(r.staleDropped, 1); assert.equal(r.sample, 3); assert.equal(r.estimateChaos, 12); assert.ok(!r.lowSample);
+  const r2 = PC.summarize([L(1, 30), L(10, 1)], book, null, { now });
+  assert.equal(r2.staleDropped, 0, 'too few fresh listings: all are kept'); assert.ok(r2.lowSample);
+});
+
+test('V56-GOAL-1 build goals, not 6/6: a sword with % phys, flat phys, +3 skills and attack speed is done; free slots optional', () => {
+  const sw = Parser.parse('Item Class: Two Hand Swords\nRarity: Rare\nT\nCorroded Longsword\n--------\nItem Level: 81\n--------\n155% increased Physical Damage\nAdds 40 to 70 Physical Damage\n+3 to Level of all Melee Skills\n16% increased Attack Speed');
+  const an = Engine.evaluate(sw, { build: 'attack_phys', fillAll: false }); // 5.6.2: "stop at the build goals" is an option
+  assert.equal(an.completion.grade, 'GOALS_MET');
+  for (const k of ['safe', 'optimal', 'high']) assert.ok(!an.strategies[k].steps.some(s => !s.optional), k + ': no mandatory step after the goals');
+  assert.ok(an.strategies[an.recommended].notes.some(n => n.code === 'goals_met'));
+  assert.ok(PC.isFinished(an), 'ready for the price check with open slots');
+  const all = Engine.evaluate(sw, { build: 'attack_phys' });
+  assert.ok(all.strategies[all.recommended].steps.some(s => !s.optional), 'default (fill every slot) keeps adding');
+}, true);
+
+test('V56-GOAL-2 an item short of its goals keeps a plan; it stops once the plan reaches them', () => {
+  const an = Engine.evaluate(item('Body Armours', 'Rusted Cuirass', BODY, 'Armour: 500\n--------\n'), { fillAll: false });
+  assert.notEqual(an.completion.grade, 'GOALS_MET');
+  const p = an.strategies[an.recommended];
+  assert.ok(p.steps.some(s => !s.optional) && p.reachesFull && p.goalMet);
+  assert.ok(p.final.count < p.final.max || p.full);
+  assert.ok(!PC.isFinished(an));
 }, true);
 
 test('V56-MV-2 synthetic lines are searched with their own value as the minimum (no 90 %)', () => {
@@ -116,7 +162,26 @@ test('V56-MV-3 verdicts: buy / sell / craft with break-even passes / unknown —
   assert.equal(Valuation.verdict({ now: 20, target: 200, pass: 30, randomSteps: 0 }).passes, null);
   assert.deepEqual(Valuation.verdict({ now: 20, target: null, pass: 30 }).missing, ['target']);
   assert.deepEqual(Valuation.verdict({ now: 20, target: 100, pass: null }).missing, ['pass']);
+  // 5.6.1: an unknown current price is never 0 — sell / craft need it; "buy" does not
+  assert.deepEqual(Valuation.verdict({ now: null, target: 200, pass: 30, randomSteps: 1 }).missing, ['now']);
+  assert.deepEqual(Valuation.verdict({ now: undefined, target: 35, pass: 30 }).missing, ['now']);
+  assert.equal(Valuation.verdict({ now: null, target: 20, pass: 30 }).code, 'buy');
 });
+
+test('V562-RES-1 user rule: resistances beat attributes — an attribute Suffix is junk on belts / armour / jewellery while an elemental resistance is missing', () => {
+  const belt = Parser.parse('Item Class: Belts\nRarity: Rare\nT\nHeavy Belt\n--------\nItem Level: 81\n--------\n+100 to maximum Life\n+19 to Strength\n+40% to Cold Resistance\n+35% to Fire Resistance');
+  const an = Engine.evaluate(belt);
+  const q = an.quality.find(x => /Strength/.test(an.item.mods[x.index].lines[0]));
+  assert.equal(q.rec, 'REPLACE'); assert.ok(q.factors.resistRule.includes('res_lightning'));
+  const p = an.strategies.optimal.steps;
+  const fm = p.find(s => s.kind === 'forgemark');
+  assert.ok(fm && !fm.optional && fm.removes.index === q.index, 'junk attribute → Forgemark (mandatory step)');
+  assert.ok(p.some(s => s.kind === 'reforge' && s.components.some(c => c.id === 'conquerors_reforging_bench')), "→ Varric's Reforging Bench");
+  for (const k of ['optimal', 'high']) assert.ok(!an.strategies[k].steps.some(s => s.method === 'whittling' || (s.options || []).some(o => o.method === 'whittling')), 'no Whittling on a cheap item');
+  for (const c of ['Belts', 'Rings', 'Amulets', 'Helmets']) { const pr = Data.profileFor(c).suffix; for (const r of ['res_fire', 'res_cold', 'res_lightning']) assert.ok(pr[r] > pr.attribute, c + ': ' + r + ' outweighs attributes'); }
+  const three = Engine.evaluate(Parser.parse('Item Class: Belts\nRarity: Rare\nT\nHeavy Belt\n--------\nItem Level: 81\n--------\n+100 to maximum Life\n+40% to Lightning Resistance\n+40% to Cold Resistance\n+35% to Fire Resistance'));
+  assert.ok(!three.quality.some(x => x.factors && x.factors.resistRule), 'all three resistances present → the rule does not apply');
+}, true);
 
 console.log('\n' + passed + '/' + (passed + failed) + ' v5.6 checks passed' + (skipped ? ' (' + skipped + ' need the imported snapshot)' : ''));
 process.exit(failed ? 1 : 0);

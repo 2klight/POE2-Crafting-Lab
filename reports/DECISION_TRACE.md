@@ -1,4 +1,4 @@
-# Decision Trace — examples (PoE2 Crafting Lab 5.2.0)
+# Decision Trace — examples (PoE2 Crafting Lab 5.7.0)
 
 Generated from the current engine and data snapshot. Probabilities stay "unknown": spawn weights are not published.
 
@@ -96,21 +96,7 @@ Strategy: optimal · actions considered: 605 (passed 25, rejected 580)
 Rejected (sample): Perfect Essence of the Body — class: Нет исхода для Boots; Perfect Essence of the Mind — class: Нет исхода для Boots; Perfect Essence of Enhancement — class: Нет исхода для Boots; Perfect Essence of Abrasion — class: Нет исхода для Boots; Perfect Essence of Flames — class: Нет исхода для Boots; Perfect Essence of Ice — class: Нет исхода для Boots; Perfect Essence of Electricity — class: Нет исхода для Boots; Perfect Essence of Ruin — class: Нет исхода для Boots
 
 Routes compared (criteria: KEEP risk → side blocking → 6/6 and number of targets → steps with no target in the pool → Reveal choice → Chaos cost → resources):
-- ordinary **(chosen)**: {"keepRisk":0,"sideBlock":false,"reachesFull":true,"plannedTargets":0,"blindAdds":0,"choiceSteps":0,"randomSteps":0,"usesAbyss":false,"usesForge":false,"resources":0,"cost":null,"ops":0}
+- ordinary **(chosen)**: {"keepRisk":0,"sideBlock":false,"reachesFull":true,"plannedTargets":1,"blindAdds":0,"choiceSteps":0,"randomSteps":1,"usesAbyss":false,"usesForge":true,"resources":1,"cost":null,"ops":2}
 
 Abyss: full (not used)
-
-### Step 1 · replace_options · random
-
-Components: omen-whittling + chaos
-
-Whittling candidates (lowest modifier level): +14 to Strength (lvl 22)
-
-Replacement options:
-- whittling: removal exact [5], result random, KEEP at risk 0
-- forgemark: removal exact, result random_fractured, KEEP at risk 0
-- annul_exalt: removal random, result random, KEEP at risk 2
-- abyss_replace: removal random, result choice_of_3, KEEP at risk 2
-
-Probability: unknown
 

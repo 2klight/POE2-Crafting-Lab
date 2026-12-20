@@ -150,7 +150,7 @@
   }
   function targetSummary(an) {
     const out = { Prefix: [], Suffix: [] };
-    for (const s of SIDES) for (const t of an.target[s] || []) out[s].push({ category: t.category, label: t.category ? L(t.category) : _T('любой (6/6)'), done: t.existing !== null && t.existing !== undefined, kind: t.kind });
+    for (const s of SIDES) for (const t of an.target[s] || []) out[s].push({ category: t.category, label: t.category ? L(t.category) : _T('любой (необязательно)'), done: t.existing !== null && t.existing !== undefined, kind: t.kind });
     return out;
   }
 
@@ -197,7 +197,7 @@
       out.recommend = out.continue.reachesFull && (out.continue.resources <= out.restart.resources || out.keepers >= 2) ? 'continue' : !out.continue.reachesFull && out.restart.reachesFull ? 'restart' : out.continue.resources <= out.restart.resources ? 'continue' : 'restart';
       out.text = out.recommend === 'continue'
         ? _T('Продолжить: ') + out.continue.steps + _T(' шаг(ов), ') + out.continue.resources + _T(' ресурс(ов), сохраняются ') + out.keepers + _T(' ценных мод(а). Новая попытка с базы: ') + out.restart.steps + _T(' шаг(ов), ') + out.restart.resources + _T(' ресурс(ов) и все случайные шаги заново.')
-        : _T('Новая попытка: план с чистой базы (') + out.restart.steps + _T(' шаг(ов), ') + out.restart.resources + _T(' ресурс(ов)) короче или надёжнее продолжения (') + out.continue.steps + _T(' шаг(ов), ') + out.continue.resources + _T(' ресурс(ов)') + (out.continue.reachesFull ? '' : _T(', 6/6 не достигается')) + ').';
+        : _T('Новая попытка: план с чистой базы (') + out.restart.steps + _T(' шаг(ов), ') + out.restart.resources + _T(' ресурс(ов)) короче или надёжнее продолжения (') + out.continue.steps + _T(' шаг(ов), ') + out.continue.resources + _T(' ресурс(ов)') + (out.continue.reachesFull ? '' : _T(', цель не достигается')) + ').';
     } else if (out.continue) { out.recommend = 'continue'; out.text = _T('База для новой попытки не распознана — сравнение недоступно; продолжение: ') + out.continue.steps + _T(' шаг(ов).'); }
     return out;
   }

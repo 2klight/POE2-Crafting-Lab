@@ -76,11 +76,12 @@ test('C — suitable Rare: Abyss candidate analysed (bone, pools, slots, omens, 
   assert.ok(mag.abyss.reasons.includes('after_regal') || mag.abyss.decision.code === 'after_regal' || mag.steps.some(s => s.kind === 'desecrate'));
 });
 
-test('D — valuable KEEP mods: no Abyss / Forgemark without assessing the risk of losing them', () => {
+test('D — valuable KEEP mods: no random-removal Abyss; Forgemark only on the junk mod (5.6.2), never on a KEEP mod', () => {
   const it = item([MS, LIFE, INC, COLD, FIRE, REGEN]);
   const an = Engine.evaluate(it);
   const o = an.strategies.optimal;
-  assert.ok(!o.steps.some(s => !s.optional && ['abyss_replace', 'forgemark', 'reforge'].includes(s.kind)));
+  assert.ok(!o.steps.some(s => !s.optional && s.kind === 'abyss_replace'));
+  for (const f of o.steps.filter(s => s.kind === 'forgemark')) { const q = an.quality.find(x => x.index === f.removes.index); assert.equal(q.rec, 'REPLACE'); assert.deepEqual(f.atRisk, []); }
   assert.ok(o.abyss.sides.every(s => s.effect === 'removes_random'), 'a full item: Bone would remove a random mod');
   assert.ok(o.abyss.sides.some(s => s.keepersAtRisk > 0), 'the KEEP mods at risk are counted');
   assert.equal(o.abyss.decision.used, false);

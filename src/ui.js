@@ -25,8 +25,10 @@
   const store = State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
-  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', optMode: p.optMode || 'resource' }; })());
-  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, optMode: S.optMode })); } catch (e) { /* ignore */ } };
+  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optMode || 'resource' }; })());
+  // 5.6.2: the plan fills every slot by default (as before 5.6.1); "stop at the build goals" is an option
+  Object.defineProperty(S, 'fillAll', { get: () => !S.stopGoals, enumerable: true });
+  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, stopGoals: S.stopGoals, optMode: S.optMode })); } catch (e) { /* ignore */ } };
   const modKey = m => (m.side || '?') + ':' + (m.family || m.text);
 
   // ------------------------------------------------------------------ small helpers
@@ -106,8 +108,8 @@
 
   function analyze(rev, runId, fresh) {
     const pr = prices();
-    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, build: S.build, optMode: S.optMode, prices: S.optMode === 'cost' ? pr : null } };
-    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, build: S.build, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? pr : null });
+    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.itemValue[rev.item.fingerprint] === undefined ? null : S.itemValue[rev.item.fingerprint], market: S.market[rev.item.fingerprint] || null, optMode: S.optMode, prices: S.optMode === 'cost' ? pr : null } };
+    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.itemValue[rev.item.fingerprint], market: S.market[rev.item.fingerprint] || null, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? pr : null });
     let an;
     try { an = fresh ? compute() : store.cached(rev, settings, compute); } catch (e) { console.error(e); toast(_T('Ошибка расчёта: ') + e.message); return; }
     if (!store.isLatest(runId)) return; // a newer paste already started — never overwrite it
@@ -125,7 +127,7 @@
     const { an } = S;
     $('#welcome').classList.add('hidden');
     $('#revline').innerHTML = _T('Ревизия <b>#') + esc(S.rev.seq) + '</b> · ' + esc(new Date(S.rev.at).toLocaleTimeString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined))) + _T(' · отпечаток <code>') + esc(S.rev.fingerprint.slice(0, 10)) + '</code>';
-    renderItem(an.item, an); renderBanner(); renderProgress(an); renderTarget(an); renderPlan(an); renderPrice(an); renderValuation(an); renderAbyss(an); if (S.compact) renderCompact(an); renderForge(an); renderFinal(an);
+    renderItem(an.item, an); renderBanner(); renderProgress(an); renderTarget(an); renderPlan(an); renderPrice(an); renderSwap(an); renderValuation(an); renderAbyss(an); if (S.compact) renderCompact(an); renderForge(an); renderFinal(an);
     renderEmu(); renderCalc(); renderSim(); renderActions(an); renderTech(an); renderHistory();
     wireIcons(document);
     flow(an.canPlan ? 3 : 2);
@@ -165,11 +167,12 @@
       '<div class="item-name">' + esc(item.name || item.baseType || _T('Название неизвестно')) + '</div><div class="base">' + esc(item.baseType || _T('Base Type неизвестен')) + ' · iLvl ' + esc(item.itemLevel || '—') + '</div>' +
       '<div class="itemsum">' + esc((c.maxPrefixes !== null ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : c.explicit + ' mods') + (item.flags.corrupted ? ' · Corrupted' : '') + (item.desecration.unrevealed.length ? ' · Unrevealed' : '')) + '</div>' +
       _T('<details class="fieldmore"><summary>Все поля предмета</summary><div class="fieldgrid">') + fields.map(([k, v, cf]) => '<div class="field"><small>' + esc(k) + conf(cf) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div></details>' + msgs +
-      _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><label>' + esc(_T('Билд')) + ' <select id="buildSel" class="select mini">' + Object.entries(Quality.BUILDS).map(([k, b]) => '<option value="' + k + '"' + (S.build === k ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</select></label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note + (S.build !== 'auto' && Quality.BUILDS[S.build] ? ' ' + Quality.BUILDS[S.build].note : '')) + '</span></div>' +
+      _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><label>' + esc(_T('Билд')) + ' <select id="buildSel" class="select mini">' + Object.entries(Quality.BUILDS).map(([k, b]) => '<option value="' + k + '"' + (S.build === k ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</select></label><label class="setcheck inl" title="' + esc(_T('С галочкой план останавливается, когда главные моды билда и 4 полезных мода из 6 на месте; свободные слоты остаются на ваше усмотрение. Без галочки план заполняет все слоты.')) + '"><input type="checkbox" id="stopGoalsChk"' + (S.stopGoals ? ' checked' : '') + '> ' + esc(_T('Останавливаться на целях билда')) + '</label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note + (S.build !== 'auto' && Quality.BUILDS[S.build] ? ' ' + Quality.BUILDS[S.build].note : '')) + '</span></div>' +
       '<div class="sectionlabel modhead">Explicit Modifiers <button class="btn mini ghost" id="whyToggle" aria-pressed="' + (S.showWhy ? 'true' : 'false') + '">' + esc(S.showWhy ? _T('Скрыть причины') : _T('Почему?')) + '</button></div>' + mods + extra.join('') + '</div>';
     $('#itemCard').querySelectorAll('.modGoal').forEach(sel => sel.addEventListener('change', e => { const k = e.target.dataset.key; if (e.target.value) S.labels[k] = e.target.value; else delete S.labels[k]; recompute(); }));
     const ps = $('#purpose'); if (ps) ps.addEventListener('change', e => { S.purpose = e.target.value; savePrefs(); recompute(); });
     const bs = $('#buildSel'); if (bs) bs.addEventListener('change', e => { S.build = e.target.value; savePrefs(); recompute(); });
+    const fa = $('#stopGoalsChk'); if (fa) fa.addEventListener('change', e => { S.stopGoals = e.target.checked; savePrefs(); recompute(); });
     $('#itemCard').classList.toggle('showwhy', !!S.showWhy);
     const wt = $('#whyToggle'); if (wt) wt.addEventListener('click', () => { S.showWhy = !S.showWhy; renderItem(S.an.item, S.an); });
   }
@@ -225,17 +228,90 @@
     if (S.tradeView && S.tradeView.key === fp + '|' + league) { $('#priceBody').innerHTML = S.tradeView.html; return; }
     runPrice(an, false);
   }
+  /**
+   * The item's own trade price feeds the plan (5.6.2 user rule): Divine Orb and Whittling + Chaos are offered only for an
+   * item worth ≥ Engine.EXPENSIVE_DIVINE. When the price crosses that line the plan is rebuilt once.
+   */
+  function noteItemValue(fp, sm) {
+    const div = sm && sm.estimateDivine !== null && sm.estimateDivine !== undefined ? sm.estimateDivine : null;
+    const was = S.itemValue[fp];
+    S.itemValue[fp] = div;
+    const lim = Engine.EXPENSIVE_DIVINE, side = v => typeof v === 'number' && v >= lim;
+    if (side(was) !== side(div) && S.rev && S.rev.item.fingerprint === fp) setTimeout(() => recompute(), 0);
+  }
   function runPrice(an, force) {
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league;
     S.tradeView = { key, html: '<p class="muted pcwait">' + esc(_T('Ищу похожие предметы на официальном трейде…')) + '</p>' };
     $('#priceBody').innerHTML = S.tradeView.html;
     S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, force }).then(r => {
+      noteItemValue(fp, PCL.PriceCheck.summarize(r.listings, S.priceClient.book(), r.names));
       const html = priceHTML(r, an); if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) { $('#priceBody').innerHTML = html; if (S.compact) renderCompact(S.an); } }
     }).catch(e => {
       const html = priceErrHTML(e); if (S.tradeView && S.tradeView.key === key) { S.tradeView = { key: null, html }; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; }
     });
   }
   // ------------------------------------------------------------------ MARKET VALUATION (unfinished Rare items, desktop app)
+  // ------------------------------------------------------------------ market check of a replacement (5.7.0)
+  // Runs by itself (desktop app): for at most 2 mods "under question" it compares the trade price of the item now, with a
+  // better mod instead, and without the mod; the verdict goes back into the analysis (Quality opts.market) and the plan.
+  function swapKey(an, cands) { return an.item.fingerprint + '|' + (S.priceClient.state.league || '') + '|' + cands.map(c => c.index + ':' + c.good.join(',')).join(';'); }
+  function renderSwap(an) {
+    const card = $('#swapCard'); if (!card) return;
+    const ST = PCL.SwapTest;
+    const cands = an && an.item && an.strategies && !an.item.flags.corrupted && ST ? ST.candidates(an) : [];
+    card.classList.toggle('hidden', !cands.length); if (!cands.length) return;
+    $('#swapNote').textContent = cands.length + _T(' мод(а) под вопросом');
+    if (!S.tradeClient.available) { $('#swapBody').innerHTML = '<p class="muted">' + esc(_T('Проверка замены по ценам трейда работает в приложении для Windows (EXE). Здесь моды под вопросом оцениваются по правилам: резисты ценнее характеристик.')) + '</p>'; return; }
+    const key = swapKey(an, cands);
+    if (S.swapView && S.swapView.key === key) { $('#swapBody').innerHTML = S.swapView.html; return; }
+    if (S.swapRun === key) return;
+    $('#swapBody').innerHTML = '<p class="muted">' + esc(_T('Проверяю на трейде, стоит ли заменять: ')) + esc(cands.map(c => '«' + c.line + '»').join(', ')) + '…</p>';
+    runSwap(an, cands, key);
+  }
+  async function runSwap(an, cands, key) {
+    S.swapRun = key;
+    const ST = PCL.SwapTest, PC = PCL.PriceCheck;
+    const fp = an.item.fingerprint, league = S.priceClient.state.league || '';
+    const book = S.priceClient.book();
+    const est = r => { const sm = PC.summarize(r.listings, book, r.names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl }; };
+    const money = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
+    let now = null;
+    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league })); noteItemValue(fp, now.sm); } catch (e) { now = { chaos: null, url: e.searchUrl }; }
+    const verdicts = {}, rows = [];
+    for (const c of cands) {
+      const v = ST.variants(an, c);
+      let good = null, bad = null;
+      if (v.good) { try { good = est(await S.tradeClient.check(v.good, { fingerprint: fp + '|swap|' + c.index + '|good', ninjaLeague: league, noRelax: true })); } catch (e) { good = { chaos: null, url: e.searchUrl }; } }
+      try { bad = est(await S.tradeClient.check(v.bad, { fingerprint: fp + '|swap|' + c.index + '|bad', ninjaLeague: league, noRelax: true })); } catch (e) { bad = { chaos: null, url: e.searchUrl }; }
+      const fc = ST.forgeCost(an, c, book);
+      const vd = ST.verdict({ now: now.chaos, good: good && good.chaos, bad: bad && bad.chaos, cost: fc.chaos, lowSample: [now, good, bad].some(x => x && x.sm && x.sm.lowSample) });
+      verdicts[c.index] = { code: vd.code, text: vd.text, threshold: vd.threshold };
+      rows.push({ c, v, vd, good, bad, fc, share: ST.poolShare(an, c) });
+    }
+    if (!S.an || S.an.item.fingerprint !== fp) { S.swapRun = null; return; } // a newer item is on screen
+    const head = { replace: _T('Заменить'), risk: _T('Риск — решайте сами'), keep: _T('Оставить'), unknown: _T('Нет вывода') };
+    const cls = { replace: 'mv-craft', risk: 'mv-buy', keep: 'mv-sell', unknown: 'mv-unknown' };
+    const row = (label, val, extra, url) => '<div class="mvrow"><span>' + esc(label) + '</span><b>' + esc(val) + '</b>' + (extra ? '<small>' + esc(extra) + '</small>' : '') + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('поиск')) + '</a>' : '') + '</div>';
+    const lots = e => e && e.total ? e.total + _T(' лотов') + (e.sm && e.sm.lowSample ? _T(' · мало предложений') : '') : '';
+    const html = rows.map(({ c, v, vd, good, bad, fc, share }) =>
+      '<div class="swrow"><div class="mvverdict ' + cls[vd.code] + '"><b>' + esc(head[vd.code]) + ': «' + esc(c.line) + '»' + (c.tier ? ' T' + c.tier : '') + '</b><span>' + esc(vd.code === 'unknown' ? _T('Недостаточно цен: ') + vd.missing.map(m => ({ now: _T('предмет сейчас'), good: _T('с заменой'), bad: _T('без мода') })[m]).join(', ') + '.' : vd.text.charAt(0).toUpperCase() + vd.text.slice(1)) + '</span></div>' +
+      row(_T('Сейчас'), money(now.chaos), lots(now), now.url) +
+      row(_T('Удачная замена'), v.good ? money(good && good.chaos) : _T('нет подходящих модов в пуле'), lots(good), good && good.url) +
+      row(_T('Неудачная (без этого мода)'), money(bad && bad.chaos), lots(bad), bad && bad.url) +
+      row('Forgemark' + (fc.name ? ' (' + fc.name + ')' : ''), fc.chaos === null ? _T('цена неизвестна — не учтена') : money(fc.chaos), _T('Reforging бесплатный'), null) +
+      '<details class="pcmore"><summary>' + esc(_T('Как считается')) + '</summary><ul class="pcnotes">' +
+        '<li>' + esc(_T('Удачная замена — любой из: ') + v.options.slice(0, 5).map(o => o.line).join(' · ') + (v.options.length > 5 ? ' · …(+' + (v.options.length - 5) + ')' : '') + _T(' (нижняя граница хорошего тира).')) + '</li>' +
+        '<li>' + esc(_T('Порог = (стоимость + потеря при неудаче) / (выигрыш при удаче + потеря при неудаче). Заменить — до 25%, риск — до 60%, дальше — оставить.')) + '</li>' +
+        (share ? '<li>' + esc(_T('В пуле этой стороны подходящих исходов: ') + share.good + _T(' из ') + share.total + _T(' — это количество вариантов, а не вероятность: настоящие веса выпадения неизвестны.')) + '</li>' : '') +
+        '<li>' + esc(_T('Цены — медиана самых дешёвых запрашиваемых цен на трейде, не цены сделок.')) + '</li></ul></details></div>').join('') +
+      '<p class="muted small">' + esc(_T('Вывод сразу учтён в плане: «Заменить» → Varric\'s Reforging Bench, «Оставить» → мод сохраняется.')) + '</p>';
+    S.swapView = { key, html }; S.swapRun = null;
+    if (S.an && S.an.item.fingerprint === fp) $('#swapBody').innerHTML = html;
+    const was = JSON.stringify(S.market[fp] || null);
+    S.market[fp] = verdicts;
+    if (JSON.stringify(verdicts) !== was) recompute();
+  }
+
   function renderValuation(an) {
     const card = $('#mvCard'); if (!card) return;
     const show = an && an.item && an.item.rarity === 'Rare' && an.strategies && !PCL.PriceCheck.isFinished(an) && !an.item.flags.corrupted;
@@ -253,25 +329,32 @@
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league + '|' + an.recommended + '|' + (an.build || '');
     $('#mvBody').innerHTML = '<p class="muted">' + esc(_T('Ищу на трейде: предмет сейчас и готовый предмет…')) + '</p>';
     const book = S.priceClient.book(), names = null;
-    const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed }; };
+    const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed, groupsSkipped: (r.groupsSkipped || []).length }; };
     let now = null, target = null; const errs = [];
-    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league })); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
+    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league })); noteItemValue(fp, now.sm); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
     const tItem = V.targetItem(an);
-    if (tItem) { try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; } }
+    if (tItem && !tItem.unresolved.length) {
+      try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; }
+      if (target && target.groupsSkipped) target.chaos = null; // a planned slot could not be put into the search: no price is claimed for it
+    } else if (!tItem && now) target = now; // the plan adds nothing: the finished item is this item
     const plan = an.strategies[an.recommended];
     const cost = Prices.planCost(plan, book, manualPrices(), budgetState().inventory);
     const pass = cost.complete ? cost.marketValue : null;
     const v = V.verdict({ now: now ? now.chaos : null, target: target ? target.chaos : null, pass, randomSteps: cost.randomSteps });
     const money = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
     const row = (label, val, extra, url) => '<div class="mvrow"><span>' + esc(label) + '</span><b>' + esc(val) + '</b>' + (extra ? '<small>' + esc(extra) + '</small>' : '') + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('поиск')) + '</a>' : '') + '</div>';
-    const verdictText = v.code === 'unknown' ? _T('Недостаточно данных для вывода: ') + v.missing.map(m => m === 'target' ? _T('нет цены готового предмета') : _T('неизвестна цена части ресурсов') + (cost.unknown.length ? ' (' + cost.unknown.slice(0, 3).join(', ') + ')' : '')).join('; ') + '.' : v.text;
+    const verdictText = v.code === 'unknown' ? _T('Недостаточно данных для вывода: ') + v.missing.map(m => m === 'target' ? (tItem && tItem.unresolved.length ? _T('готовый предмет нельзя точно описать для поиска') : _T('нет цены готового предмета')) : m === 'now' ? _T('нет цены предмета сейчас') : _T('неизвестна цена части ресурсов') + (cost.unknown.length ? ' (' + cost.unknown.slice(0, 3).join(', ') + ')' : '')).join('; ') + '.' : v.text;
+    const lotsText = e => e && e.total ? e.total + _T(' лотов') + (e.sm && e.sm.lowSample ? _T(' · мало предложений') : '') : '';
     const head = { sell: _T('Продать сейчас'), craft: _T('Крафтить дальше'), buy: _T('Купить готовый'), unknown: _T('Нет вывода') }[v.code];
     const html = '<div class="mvverdict mv-' + v.code + '"><b>' + esc(head) + '</b><span>' + esc(verdictText) + '</span></div>' +
-      row(_T('Предмет сейчас'), money(now && now.chaos), now && now.total ? now.total + _T(' лотов') : '', now && now.url) +
-      row(_T('Готовый предмет'), tItem ? money(target && target.chaos) : _T('= предмет сейчас'), target && target.total ? target.total + _T(' лотов') : '', target && target.url) +
+      row(_T('Предмет сейчас'), money(now && now.chaos), lotsText(now), now && now.url) +
+      row(_T('Готовый предмет'), tItem ? money(target && target.chaos) : _T('= предмет сейчас'), tItem ? lotsText(target) : '', tItem && target && target.url) +
       row(_T('Один проход плана'), money(pass), cost.randomSteps ? cost.randomSteps + _T(' случайн. шаг(ов) — могут потребоваться повторы') : _T('без случайных шагов'), null) +
-      '<details class="pcmore"><summary>' + esc(_T('Как считается')) + '</summary><ul class="pcnotes"><li>' + esc(_T('Цены — медиана самых дешёвых запрашиваемых цен на трейде; ресурсы — poe.ninja той же лиги.')) + '</li>' +
-      (tItem ? '<li>' + esc(_T('Готовый предмет: ваши моды без «заменить» + ') + tItem.added.map(a => a.lines.join(' / ') + ' (T' + a.tier + ')').join('; ') + esc(_T(' — нижняя граница хорошего тира для уровня предмета.'))) + '</li>' : '') +
+      '<details class="pcmore"' + (v.code === 'unknown' ? ' open' : '') + '><summary>' + esc(_T('Как считается')) + '</summary><ul class="pcnotes"><li>' + esc(_T('Цены — медиана самых дешёвых запрашиваемых цен продавцов на трейде (не цены сделок), объявления старше ') + PC.STALE_DAYS + _T(' дн. не учитываются, если есть свежие; ресурсы — poe.ninja той же лиги.')) + '</li>' +
+      (tItem ? '<li>' + esc(_T('Готовый предмет для поиска: ваши моды без «заменить», плюс для каждого запланированного слота — любой мод этой категории не ниже нижней границы хорошего тира:')) + '<ul>' +
+        tItem.groups.map(g => '<li>' + esc(g.side + ', ' + Advisor.label(g.category) + ': ' + (g.all ? _T('все: ') : g.count > 1 ? _T('любые ') + g.count + _T(' из ') : _T('любой из ')) + g.options.slice(0, 4).map(o => o.line).join(' · ') + (g.options.length > 4 ? ' · …(+' + (g.options.length - 4) + ')' : '')) + '</li>').join('') +
+        tItem.unresolved.map(u => '<li>' + esc(u.side + ', ' + Advisor.label(u.category) + _T(': в пуле базы не хватает подходящих модов для поиска — цена готового предмета не считается.')) + '</li>').join('') +
+        (target && target.groupsSkipped ? '<li>' + esc(_T('Часть запланированных модов не найдена среди статов трейда — цена готового предмета не считается.')) + '</li>' : '') + '</ul></li>' : '') +
       '<li>' + esc(_T('Вероятности исходов в данных игры не подтверждены, поэтому вместо «ожидаемой стоимости» — сколько проходов крафт может занять и остаться в плюсе.')) + '</li></ul></details>' +
       '<div class="pcbtns"><button class="btn mini ghost" id="mvRun">' + esc(_T('Оценить снова')) + '</button></div>';
     S.mvView = { key, html };
@@ -279,6 +362,7 @@
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#mvRun')) runValuation(); });
 
+  function fmtAge(d) { return d < 1 ? Math.max(1, Math.round(d * 24)) + _T(' ч') : Math.round(d) + _T(' дн.'); }
   function fmtNum(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
   function priceHTML(r, an) {
     const PC = PCL.PriceCheck, sm = PC.summarize(r.listings, S.priceClient.book(), r.names);
@@ -290,6 +374,11 @@
     const line = r.total ? _T('Медиана ') + n + _T(' самых дешёвых из ') + r.total + _T(' похожих лотов') + (sm.lowChaos !== null ? ' · ' + fmtNum(sm.lowChaos) + '–' + fmtNum(sm.highChaos) + ' Chaos' : '') : '';
     const more = [];
     if (r.relaxed) more.push(_T('Точных совпадений нет: в поиске один мод мог отличаться.'));
+    if (sm.lowSample) more.push(_T('Мало предложений (') + sm.sample + _T(') — оценка ненадёжна.'));
+    if (sm.staleDropped) more.push(_T('Объявления старше ') + PC.STALE_DAYS + _T(' дн. не учтены: ') + sm.staleDropped + '.');
+    if (sm.oldestDays !== null) more.push(_T('Возраст учтённых объявлений: ') + fmtAge(sm.newestDays) + ' – ' + fmtAge(sm.oldestDays) + '.');
+    const fsl = an.completion && an.completion.grade === 'GOALS_MET' ? PC.freeSlots(an) : null;
+    if (fsl && fsl.prefixes + fsl.suffixes > 0) more.push(_T('Свободные слоты (P ') + fsl.prefixes + ', S ' + fsl.suffixes + _T(') в поиске не учитываются: похожие предметы могут быть заполнены полностью, поэтому цена — ориентир.'));
     more.push(_T('Учтено модов: ') + r.used.length + (r.skipped.length ? _T('; не найдено среди статов трейда: ') + r.skipped.join('; ') : '') + _T('. Значения — от 90% ваших.'));
     const plan = an.strategies ? an.strategies[an.recommended] : null;
     if (plan && plan.steps.some(s => s.kind === 'rune')) more.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
@@ -390,7 +479,7 @@
       (b.limit !== null ? ' <span class="' + (b.over ? 'warnpill' : b.uncertain ? 'warnpill' : 'okpill') + '">' + esc(b.over ? _T('сверх бюджета на ') + fmtC(-b.remaining) + ' c' : b.uncertain ? _T('бюджет: нельзя подтвердить') : _T('в бюджете, остаток ') + fmtC(b.remaining) + ' c') + '</span>' : '') + '</div>';
     const rows = cost.resources.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + r.qty + '</td><td><input class="num inv" type="number" min="0" step="1" data-id="' + esc(r.id) + '" value="' + (bud.inventory && bud.inventory[r.id] ? bud.inventory[r.id] : '') + '" placeholder="0" aria-label="' + esc(_T('есть у вас: ') + r.name) + '"></td><td>' + (r.unit === null ? 'Price unavailable' : fmtC(r.unit)) + '</td><td>' + (r.value === null ? '—' : fmtC(r.value)) + '</td><td>' + (r.purchase === null ? '—' : fmtC(r.purchase)) + '</td></tr>').join('');
     const shares = b.shares.map(x => esc(x.name) + ' ' + Math.round(x.share * 100) + '%').join(' · ');
-    const altHtml = (b.over || b.uncertain) ? (b.alternatives.length ? '<div class="sectionlabel">' + esc(_T('Маршруты в пределах бюджета (цели не меняются автоматически)')) + '</div><ul class="plain">' + b.alternatives.map(a => '<li><b>' + esc(a.name) + '</b> — ' + fmtC(a.cost) + ' c' + (a.lost.length ? ' · ' + esc(_T('потеряете: ') + a.lost.join(', ')) : ' · ' + esc(_T('те же цели'))) + (a.reachesFull ? '' : ' · ' + esc(_T('не до 6/6'))) + '</li>').join('') + '</ul>' : '<p class="muted">' + esc(_T('Нет маршрута, который укладывается в бюджет с известными ценами.')) + '</p>') : '';
+    const altHtml = (b.over || b.uncertain) ? (b.alternatives.length ? '<div class="sectionlabel">' + esc(_T('Маршруты в пределах бюджета (цели не меняются автоматически)')) + '</div><ul class="plain">' + b.alternatives.map(a => '<li><b>' + esc(a.name) + '</b> — ' + fmtC(a.cost) + ' c' + (a.lost.length ? ' · ' + esc(_T('потеряете: ') + a.lost.join(', ')) : ' · ' + esc(_T('те же цели'))) + (a.reachesFull ? '' : ' · ' + esc(_T('не до цели'))) + '</li>').join('') + '</ul>' : '<p class="muted">' + esc(_T('Нет маршрута, который укладывается в бюджет с известными ценами.')) + '</p>') : '';
     const det = '<details class="budget" id="budgetBox"' + (b.over ? ' open' : '') + '><summary>' + esc(_T('Бюджет и запасы')) + '</summary>' +
       '<div class="budgetctl"><label>' + esc(_T('Общий лимит (Chaos)')) + ' <input class="num" id="budTotal" type="number" min="0" step="1" value="' + (bud.total ?? '') + '"></label><label>' + esc(_T('Лимит на предмет / маршрут (Chaos)')) + ' <input class="num" id="budRoute" type="number" min="0" step="1" value="' + (bud.perRoute ?? '') + '"></label></div>' +
       (any ? '<table class="costtable"><tr><th>' + esc(_T('Ресурс')) + '</th><th>' + esc(_T('Нужно')) + '</th><th>' + esc(_T('Есть')) + '</th><th>' + esc(_T('Цена, c')) + '</th><th>' + esc(_T('Стоимость, c')) + '</th><th>' + esc(_T('Докупить, c')) + '</th></tr>' + rows + '</table>' +
@@ -442,7 +531,7 @@
     const key = an.recommended;
     $('#tabs').innerHTML = an.revealOnly ? '' : ['optimal', 'safe', 'high'].map(k => {
       const sd = Advisor.describeStrategy(k, an.strategies[k]);
-      return '<button class="tab ' + (k === key ? 'on' : '') + '" role="tab" aria-selected="' + (k === key) + '" data-k="' + k + '"><b>' + esc(sd.name) + (k === an.autoRecommended ? _T(' <span class="rec">· рекомендован</span>') : '') + '</b><span>' + esc(sd.short + (sd.usesAbyss ? ' · Abyss' : '') + ' · ' + (sd.reachesFull ? _T('итог ') + sd.final : _T('не доходит до 6/6'))) + '</span></button>';
+      return '<button class="tab ' + (k === key ? 'on' : '') + '" role="tab" aria-selected="' + (k === key) + '" data-k="' + k + '"><b>' + esc(sd.name) + (k === an.autoRecommended ? _T(' <span class="rec">· рекомендован</span>') : '') + '</b><span>' + esc(sd.short + (sd.usesAbyss ? ' · Abyss' : '') + ' · ' + (sd.reachesFull ? _T('итог ') + sd.final : _T('не доходит до цели'))) + '</span></button>';
     }).join('');
     $('#tabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { S.strategy = b.dataset.k; recompute(); }));
     const plan = an.strategies[key], sd = Advisor.describeStrategy(key, plan);
@@ -454,7 +543,7 @@
     const steps = plan.steps.map(st => { const d = Advisor.describeStep(st, an); d.cost = costBy.get(st.n) || null; return stepHTML(d, false); }).join('');
     const finished = !plan.steps.some(s => !s.optional);
     const planNotes = (plan.notes || []).filter(n => n.text).map(n => '<div class="notice inline">' + esc(n.text) + '</div>').join('');
-    $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.')) + '</div>' : '');
+    $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : (an.completion.grade === 'GOALS_MET' ? _T('Цели билда выполнены: обязательных шагов нет, свободные слоты — по желанию.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.'))) + '</div>' : '');
     $('#planNote').textContent = sd.name.toUpperCase() + _T(' · ревизия #') + S.rev.seq;
     const val = plan.validation;
     if (val) {
@@ -605,7 +694,7 @@
   function renderFinal(an) {
     const card = $('#finalCard'), item = an.item;
     const rare = Data.capacityFor(item.itemClass, 'Rare');
-    if (item.rarity !== 'Rare' || !rare || item.counts.explicit < rare.max || item.desecration.unrevealed.length || item.forge.pending) { card.classList.add('hidden'); return; }
+    if (item.rarity !== 'Rare' || !rare || (item.counts.explicit < rare.max && an.completion.grade !== 'GOALS_MET') || item.desecration.unrevealed.length || item.forge.pending) { card.classList.add('hidden'); return; }
     card.classList.remove('hidden');
     const rows = item.mods.map(m => {
       const a = an.mods.find(x => x.index === m.index);
@@ -619,7 +708,7 @@
       if (['low', 'bad', 'filler'].includes(a.verdict) && (an.quality || []).some(q => q.index === a.index && q.rec === 'REPLACE')) improve.push(_T('Нецелевой мод «') + t + _T('» — варианты замены в Optimal/High.'));
     }
     const low = an.mods.filter(a => a.lowRoll && (a.verdict === 'core' || a.verdict === 'target'));
-    if (low.length) improve.push(_T('Необязательно (не часть плана): низкие роллы ') + low.map(a => '«' + item.mods[a.index].lines.join(' / ') + '»').join(', ') + _T(' — Divine Orb можно проверить в Эмуляторе.'));
+    if (low.length && an.expensive) improve.push(_T('Необязательно (не часть плана): низкие роллы ') + low.map(a => '«' + item.mods[a.index].lines.join(' / ') + '»').join(', ') + _T(' — Divine Orb можно проверить в Эмуляторе.'));
     $('#final').innerHTML = '<div class="muted">' + esc(an.completion.checks.map(c => (c.ok ? '✓ ' : '✗ ') + c.text).join(' · ')) + '</div>' + rows +
       _T('<div class="sectionlabel">Пройденные этапы</div>') + (completedSteps().map(r => '<div class="muted">#' + r.seq + ' · ' + esc(r.actual.step) + ' · ' + esc(r.actual.verdict === 'off_target' ? _T('нецелевой исход') : _T('по плану')) + '</div>').join('') || _T('<div class="muted">История этапов этой линии пуста.</div>')) +
       _T('<div class="sectionlabel">Что ещё можно улучшить</div>') + (improve.length ? improve.map(t => '<div class="muted">' + esc(t) + '</div>').join('') : _T('<div class="muted">Все моды целевые и на лучших доступных тирах.</div>'));

@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 let acorn, walk;
-try { acorn = require('acorn'); walk = require('acorn-walk'); } catch (e) { acorn = require('/opt/npm-tools/node_modules/acorn'); walk = require('/opt/npm-tools/node_modules/acorn-walk'); }
+// acorn is a devDependency (npm install); PCL_ACORN_DIR may point at another node_modules. Without it the source scan is skipped, not crashed.
+for (const base of [null, process.env.PCL_ACORN_DIR].filter(x => x !== undefined)) { try { acorn = require(base ? require('path').join(base, 'acorn') : 'acorn'); walk = require(base ? require('path').join(base, 'acorn-walk') : 'acorn-walk'); break; } catch (e) { acorn = walk = null; } }
 globalThis.PCL = {};
 require('../src/i18n-dict.js'); const I18N = require('../src/i18n.js');
 I18N.set('uk', { noSave: true, silent: true }); // modules below load with Ukrainian tables, like in the browser
@@ -11,12 +12,13 @@ for (const m of ['data', 'parser', 'state', 'emulator', 'calc', 'omens', 'qualit
 const { Data, Parser, Engine, Advisor, Methods, Guides } = globalThis.PCL;
 const SRC = path.join(__dirname, '..', 'src');
 const DICT = globalThis.PCL.I18N_DICT;
-let passed = 0, failed = 0;
-const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
+let passed = 0, failed = 0, skipped = 0;
+const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { if (e && e.skip) { skipped++; console.log('SKIP ' + n + ' — ' + e.message); return; } failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
 const CY = /[А-Яа-яЁёІіЇїЄєҐґ]/, RU_ONLY = /[ыэъёЫЭЪЁ]/;
-const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'pricecheck.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'tools.js', 'ui.js', 'settings-ui.js'];
+const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'pricecheck.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'tools.js', 'ui.js', 'settings-ui.js'];
 
 function literals(file) {
+  if (!acorn) throw Object.assign(new Error('acorn is not installed (npm install, or PCL_ACORN_DIR=<node_modules>)'), { skip: true });
   const src = fs.readFileSync(path.join(SRC, file), 'utf8'); const out = [];
   walk.full(acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }), n => { if (n.type === 'Literal' && typeof n.value === 'string' && CY.test(n.value)) out.push(n.value); });
   return out;
@@ -143,5 +145,5 @@ test('Best Guides: guide bases exist in the imported data (when loaded) and buil
     assert.ok(!it.errors.length, g.id + ' ' + JSON.stringify(it.errors)); assert.ok(Engine.evaluate(it).canPlan, g.id);
   }
 });
-console.log('\n' + passed + '/' + (passed + failed) + ' i18n & guides tests passed');
+console.log('\n' + passed + '/' + (passed + failed) + ' i18n & guides tests passed' + (skipped ? ' (' + skipped + ' skipped: acorn not installed)' : ''));
 process.exitCode = failed ? 1 : 0;

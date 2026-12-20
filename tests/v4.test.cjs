@@ -43,7 +43,7 @@ test('TEST A — two free Suffixes, goal two Suffixes: engine compares Greater+D
 test('TEST B — two allowed free slots, side not important → Greater + one Exalted, no side Omen', () => {
   // P: MS, LIFE (1 free, defence wanted) · S: COLD, FIRE (1 free, lightning wanted)
   const it = item('Rare', [MS, LIFE, COLD, FIRE]);
-  const an = Engine.evaluate(it);
+  const an = Engine.evaluate(it, { fillAll: true }); // 5.6.1: 4 useful mods meet the build goals; this checks the fill machinery
   const sr = Omens.search(Omens.inputFromItem(it, an, {}));
   assert.equal(sr.best.id, 'gr'); assert.equal(sideOmens(sr.best).length, 0, 'no Dextral/Sinistral wasted');
   // Optimal compares complete routes (an Abyss route may win); the ordinary-currency route is the one checked here (Safe = ordinary only).
@@ -148,9 +148,13 @@ test('TEST C — low value modifier: Fire/Cold/MS KEEP, low Life Regeneration RE
 test('No automatic removal of everything outside the main priority list', () => {
   // Suffix side not full → nothing competes for slots → utility mods are NEUTRAL/CONDITIONAL, not REPLACE
   const an = Engine.evaluate(item('Rare', [MS, COLD, STR]));
-  assert.equal(q(an, 'strength').rec, 'CONDITIONAL');
-  assert.equal(q(Engine.evaluate(item('Rare', [MS, COLD, '+150 to Stun Threshold'])), 'stun_threshold').rec, 'NEUTRAL');
-  assert.ok(!an.strategies.optimal.steps.some(s => ['replace', 'forgemark', 'abyss_replace'].includes(s.kind)));
+  // 5.6.2 user rule: resistances beat attributes — Strength is junk while a resistance is missing (not "everything else")
+  assert.equal(q(an, 'strength').rec, 'REPLACE'); assert.ok(q(an, 'strength').factors.resistRule);
+  // 5.7.0 user rule: Stun Threshold is one of the worst mods — junk on any gear, whatever the slot situation
+  { const st = q(Engine.evaluate(item('Rare', [MS, COLD, '+150 to Stun Threshold'])), 'stun_threshold'); assert.equal(st.rec, 'REPLACE'); assert.equal(st.factors.junk, 'stun_threshold'); }
+  // only the junk Strength is removed, and only at the bench (exact, never a random removal)
+  const st = an.strategies.optimal.steps.filter(s => s.removes);
+  assert.ok(st.every(s => s.kind === 'forgemark' && q(an, 'strength').index === s.removes.index), st.map(s => s.kind).join(','));
   // with a full Suffix side and missing resistances the same mods compete for the slot → REPLACE
   const full = Engine.evaluate(item('Rare', [MS, COLD, '+150 to Stun Threshold', STR]));
   assert.equal(q(full, 'strength').rec, 'REPLACE'); assert.ok(q(full, 'strength').factors.competition);
@@ -223,7 +227,7 @@ const MAGIC = 'Item Class: Boots\nRarity: Magic\nCheetah\'s Faithful Leggings of
 
 test('TEST G — AI Crafting Coach shows exactly one next action and recalculates after a new paste', () => {
   const it = item('Rare', [MS, LIFE, COLD, FIRE]);
-  const an = Engine.evaluate(it, { strategy: 'safe' }); // ordinary-currency route (Optimal may prefer an Abyss route now)
+  const an = Engine.evaluate(it, { strategy: 'safe', fillAll: true }); // ordinary-currency route; "fill every slot" (4 useful mods already meet the goals)
   const v = Tools.coach({ an });
   assert.equal(v.status, 'ok'); assert.ok(v.main && v.main.title && v.main.components.length); assert.equal(v.stepNo, 1);
   assert.ok(v.main.components.some(c => c.id === 'omen-greater-exaltation'), 'Coach uses the optimized omen combination');
@@ -268,7 +272,7 @@ test('TEST H — What-If compares several routes, each on its own copy; the real
   assert.deepEqual(Tools.runWhatIf(it, an, routes[0], { trials: 200, seed: 3 }).appear, Tools.runWhatIf(it, an, routes[0], { trials: 200, seed: 3 }).appear);
 });
 test('TEST I — Batch Simulator: identical results for the same seed, also when stopped and continued', () => {
-  const it = Parser.parse(MAGIC); const an = Engine.evaluate(it);
+  const it = Parser.parse(MAGIC); const an = Engine.evaluate(it, { fillAll: true }); // the long 6/6 route gives a varied sample
   const cfg = Tools.batchConfig(it, an, 'route:optimal', { seed: 12345, runs: 600 });
   const one = Tools.batchSummary(Tools.batchRun(it, Tools.batchState(cfg), 600));
   const st = Tools.batchState(Tools.batchConfig(it, an, 'route:optimal', { seed: 12345, runs: 600 }));

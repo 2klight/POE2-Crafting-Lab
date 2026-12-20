@@ -1,4 +1,8 @@
-# Root-cause audit — PoE2 Crafting Lab 5.2.0 (Master Spec v3.3)
+# Audit log — PoE2 Crafting Lab (5.2.0 → 5.7.0)
+
+> Entries are cumulative and dated by version. Older entries describe the state at their version: e.g. "Market Valuation stays removed" (5.2.0) was superseded in 5.6.0, where it was re-added (#35, reworked in 5.6.1 #40–#42).
+
+## 5.2.0 — root-cause audit (Master Spec v3.3)
 
 Each finding: where it was, which module, why earlier fixes did not hold, the shared fix, and the regression test that now guards it. Tests are in `tests/v33.test.cjs` unless named otherwise; all of them were run (see `TEST_RESULTS.md`).
 
@@ -21,7 +25,7 @@ Each finding: where it was, which module, why earlier fixes did not hold, the sh
 New: `src/knowledge.js`, `src/catalyst.js`, `src/validator.js`, `tests/v33.test.cjs`, `tests/e2e-ui-buttons.mjs`, `tools/v33-reports.cjs`.
 Changed: `src/parser.js`, `src/state.js`, `src/data.js` (Catalysing Omen, category errata), `src/importer-core.js`, `src/data-snapshot.js` + `data/snapshots/*` (re-import), `src/emulator.js`, `src/engine.js`, `src/advisor.js`, `src/optimizer.js`, `src/ui.js`, `src/tools-ui.js`, `src/index.html`, `src/styles.css`, `tools/i18n/*` (translations; stale entries removed), `build.mjs`, `package.json`, `tests/e2e.mjs`, `tests/e2e-crafted.mjs`.
 
-Market Valuation stays removed; no new windows, tabs or navigation were added — new information lives in the existing plan, its Advanced area and the existing Catalyst panel.
+Market Valuation stays removed *(5.2.0; re-added in 5.6.0)*; no new windows, tabs or navigation were added — new information lives in the existing plan, its Advanced area and the existing Catalyst panel.
 
 ## 5.2.1 — follow-up: Magic gloves "Durable … of Archaeology"
 
@@ -110,3 +114,37 @@ Archetype items for every class of the reference were planned and compared with 
 | 37 | Compact window on top of the game | Setting "overlay": the hotkey opens/raises `?view=compact` (title "PCL Overlay…") top-right, topmost, without activation (SetWindowPos HWND_TOPMOST + SWP_NOACTIVATE); new window reads the newest item from `/api/clip/last` (10 min). Header button in the desktop app. Go TestOverlayAndLastClip; e2e COMPACT 1–3. Not run on real Windows here. |
 | 38 | What's new | First start of a newer version shows the release notes since the last seen version, once. e2e WHATSNEW 1/2. |
 | 39 | For friends | docs/INSTALL.md with screenshots; docs/CODE-SIGNING.md (SignPath Foundation, Microsoft Artifact Signing, OV certificate — conditions as published, prices to be checked); optional `PCL_SIGN_CMD` hook in build.sh (launcher signed before it goes into Setup, both before checksums and latest.json). |
+
+## 5.6.1 — external audit of 5.6.0 (2026-12-19)
+
+| # | Finding | Decision and evidence |
+|---|---|---|
+| 40 | Plan drives every Rare to 6/6 even when the build goals are met | **Fixed.** `Engine.goalCheck`: done = the profile's main mods (weight ≥ 100) present + useful mods ≥ ⌈⅔·capacity⌉ (4 of 6) — the user's own rule (sword: % phys, flat phys, +3 skills, one more). The planner stops there with a "goals met" note listing optional additions; nothing useful left → "free slots left open". New grade GOALS_MET. "Fill every slot" (item panel, saved) restores the 6/6 route. Simulator goal follows the same rule. Tests V56-GOAL-1/2, e2e tools "5.6.1 goals", engine/v2/v4 fill-mechanics tests now run with fill-all. |
+| 41 | Divine Orb never offered | **Fixed within the earlier rule "no Divine in the plan":** optional final polish step only when no mandatory step is left, the item meets its goals (or is full) and kept mods rolled below the middle of their tier; names those mods, says every number is rerolled, never adds a mod. Validator NEG-11 still rejects Divine as a plan step. |
+| 42 | Market Valuation target may differ from the plan; missing current price counted as 0 | **Fixed.** Every planned slot is searched as a trade `count` group "any N of these families" at good-tier minimums (duplicates kept, families on the item excluded, hybrid mods only when all are needed); unresolvable slots → no target price. The card lists the exact search. `verdict()` returns unknown/now when the current price is missing (only "buy" can be decided without it). V56-MV-1/3/4. |
+| 43 | Price check refused for items with open slots | **Fixed** with #40: priced when the goals are met; the card says that open slots are not part of the search. e2e PRICE 6. |
+| 44 | Listing age ignored | **Fixed.** Listings indexed > 7 days ago are left out when ≥ 3 fresher remain; sample size, dropped count and age range shown; small samples flagged; wording "asking prices, not sales". V56-MV-5. |
+| 45 | Tests not portable | **Fixed:** ZIP via plain Node (`lib/zip.cjs`, also used by the importer instead of unzip/Python); acorn as devDependency, scan skipped (not crashed) without it; CRLF normalised in the CSS test. **Left:** lock file (needs the registry — not reachable from this build environment) and CI — planned together with SignPath (GitHub Actions build is required there). |
+| 46 | Outdated reports | **Fixed:** root-level 4.9–5.2 reports moved to `docs/archive/` with a note; `reports/DATA_COVERAGE.md`, `DECISION_TRACE.md` and the v3.3 reports regenerated for 5.6.1; this log retitled as cumulative. |
+| 47 | Database update covers RePoE only | **Left by design:** the other sources (essence outcomes, rules, guides) are reviewed knowledge shipped with each app release; no scraping or silent partial imports (project rules). The update dialog already names the RePoE snapshot it installs. |
+| 48 | Build profiles are coarse | **Left for later:** five archetypes are a first step; per-mod goals / SSF / build import are new features, not fixes. |
+| 49 | Name should be "POEBOTA LAB" | **Not changed:** POEBOTA LAB is the project's earlier name; the user's current name is PoE2 Crafting Lab (repo, installer, update channel). |
+
+## 5.6.2 — user review of 5.6.1 (2026-12-19)
+
+| # | Request | Change and evidence |
+|---|---|---|
+| 50 | Plan to 6/6 again | Default restored (`fillAll` unless `fillAll: false`); #40 is now the option "Зупинятися на цілях білда" (saved). Simulator default goal is 6/6 again. Tests: REGRESSION, V56-GOAL-1/2, v2 calculator, e2e tools / PRICE 6 use the option explicitly. |
+| 51 | Divine Orb only for an item worth > ~15 Divine | `Engine.EXPENSIVE_DIVINE = 15`; the optional Divine step (#41) and the "low rolls" note of the final card need the item's own trade price ≥ 15 Divine (desktop price check / Market Valuation "now"); no price → never offered. When the price arrives and crosses the line the plan is rebuilt once. Engine test "5.6.2 user rule: Divine…". |
+| 52 | Whittling + Chaos only for such items | Same gate for the Whittling option and the High-route Whittling step; and it is used only when the bench is unavailable (#53). Tests 14, master 1, TZ 4.7 8. |
+| 53 | Junk mods always to Varric's Reforging Bench | Optimal and High mark every junk mod that blocks a target with a Forgemark and run the single Reforging — before random adds; the other methods are listed only when the bench is unavailable (Fractured / reforged / corrupted). Safe still never removes. Final-TZ 5/6, v2 7, v3, optimal D, e2e-crafted updated to the new rule. |
+| 54 | Resistances beat attributes (most items) | Quality rule: on armour, belts, rings and amulets an attribute Suffix is REPLACE while an elemental resistance is missing and can roll there — also for strong tiers (explicit user rule; invariant I1 notes the exception). Profiles: attributes below every resistance (belts 30, rings / amulets 35, armour 35). V562-RES-1; Vortex Hold test now expects only the T2 Strength to go to the bench. Saved to the user's notes. |
+
+## 5.7.0 — market check of a replacement (2026-12-20)
+
+| # | Request | Change and evidence |
+|---|---|---|
+| 55 | The worst mods are junk without a check | `Quality.JUNK` by RePoE family (text fallback): reduced Attribute Requirements, Light Radius hybrids, Stun Threshold, Thorns (not on weapons), reduced ailment duration on you, % Life Regeneration rate (unless the regen purpose), Mana Regeneration (unless the caster build). REPLACE whatever the tier, never sent to the market; hybrids with a real stat and Fractured mods excluded. V57-JUNK-1/2; invariant I1 notes the exception. |
+| 56 | Decide questionable mods by trade, with risk and payback | `SwapTest`: a strong mod that a better one could replace (resist rule, or slot competition) is "under question". Three measured prices — now (shared with the price check), good (the mod replaced by ANY better family at good-tier minimums, one trade count group), bad (without the mod) — plus the Forgemark price. Break-even chance = (cost + loss) / (gain + loss); ≤ 25 % replace, ≤ 60 % risk, else keep; even the good outcome not paying → keep; a missing price → unknown; a small sample never says replace. No spawn weights invented: the card shows the number of good outcome families as a count, "not a probability". V57-Q-1/2, V57-V-1. |
+| 57 | Automatic, light on the trade | Runs by itself in the desktop app after the analysis: ≤ 2 mods per item → ≤ 5 searches, sequential, no relaxed retry, service rate limits + cache, per-session memo (the same item again: 0 searches). e2e SWAP 1–5 (mock trade). |
+| 58 | Verdict feeds the plan | `opts.market` → Quality: replace → REPLACE (Forgemark → Reforging), keep → KEEP, risk → CONDITIONAL (player decides); reason "Ринок: …" on the mod. V57-M-1, e2e SWAP 4. |
