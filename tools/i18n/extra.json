@@ -2846,5 +2846,45 @@
  " · оценка ": [
   " · оцінка ",
   " · score "
+ ],
+ "поднимает цену": [
+  "піднімає ціну",
+  "raises the price"
+ ],
+ "брать при T1–T3 (≥ ": [
+  "брати при T1–T3 (≥ ",
+  "take at T1–T3 (≥ "
+ ],
+ "топ-мод, поднимает цену": [
+  "топ-мод, піднімає ціну",
+  "top mod, raises the price"
+ ],
+ "множитель урона": [
+  "множник шкоди",
+  "damage multiplier"
+ ],
+ "под архетип": [
+  "під архетип",
+  "archetype-specific"
+ ],
+ "Мало пользы для этого предмета": [
+  "Мало користі для цього предмета",
+  "Little use on this item"
+ ],
+ "Мало пользы": [
+  "Мало користі",
+  "Little use"
+ ],
+ "Ради ": [
+  "Заради ",
+  "For "
+ ],
+ " лучше Ancient-кость: мод уровня ≥ 40, худший тир — T": [
+  " краще Ancient-кістка: мод рівня ≥ 40, найгірший тир — T",
+  " an Ancient bone is better: mod level ≥ 40, worst tier T"
+ ],
+ "Ценность Desecrated-модов для подсказок Reveal: S — уровни умений, Spirit, макс. сопротивления; A — множители урона; B — архетип и защита; C — утилити; D — атрибуты": [
+  "Цінність Desecrated-модів для підказок Reveal: S — рівні вмінь, Spirit, макс. опори; A — множники шкоди; B — архетип і захист; C — утиліті; D — атрибути",
+  "Value of Desecrated mods for Reveal hints: S — skill levels, Spirit, maximum resistances; A — damage multipliers; B — archetype and defence; C — utility; D — attributes"
  ]
 }

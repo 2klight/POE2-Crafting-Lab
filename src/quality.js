@@ -44,11 +44,11 @@
 
   // Role of a category per class group (2.3 / 2.4). Purpose adjustments are applied in roleOf().
   const ROLES = {
-    armour: { speed: 'keep', defence: 'keep', res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', life: 'conditional', mana: 'conditional', regen: 'conditional', attribute: 'conditional',
+    armour: { spirit: 'keep', speed: 'keep', defence: 'keep', res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', life: 'conditional', mana: 'conditional', regen: 'conditional', attribute: 'conditional',
       defence_utility: 'neutral', stun: 'neutral', ailment: 'neutral', utility: 'neutral', rarity: 'neutral', damage: 'replace', speed_attack: 'conditional', speed_cast: 'neutral', crit: 'neutral' },
     belt: { life: 'keep', res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', defence: 'keep', attribute: 'conditional', mana: 'conditional', regen: 'conditional', stun: 'neutral', utility: 'neutral', rarity: 'neutral', damage: 'conditional' },
-    jewellery: { res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', life: 'keep', attribute: 'conditional', mana: 'conditional', damage: 'conditional', crit: 'conditional', speed_attack: 'conditional', speed_cast: 'conditional', regen: 'conditional', rarity: 'conditional', utility: 'neutral', defence: 'conditional', stun: 'neutral', ailment: 'neutral' },
-    weapon: { damage: 'keep', speed_attack: 'keep', crit: 'keep', speed_cast: 'conditional', attribute: 'conditional', utility: 'neutral', mana: 'conditional', life: 'neutral', rarity: 'neutral', ailment: 'neutral', stun: 'neutral', res_fire: 'replace', res_cold: 'replace', res_lightning: 'replace', res_chaos: 'replace', defence: 'replace', regen: 'neutral' },
+    jewellery: { spirit: 'keep', res_fire: 'keep', res_cold: 'keep', res_lightning: 'keep', res_chaos: 'conditional', life: 'keep', attribute: 'conditional', mana: 'conditional', damage: 'conditional', crit: 'conditional', speed_attack: 'conditional', speed_cast: 'conditional', regen: 'conditional', rarity: 'conditional', utility: 'neutral', defence: 'conditional', stun: 'neutral', ailment: 'neutral' },
+    weapon: { spirit: 'keep', damage: 'keep', speed_attack: 'keep', crit: 'keep', speed_cast: 'conditional', attribute: 'conditional', utility: 'neutral', mana: 'conditional', life: 'neutral', rarity: 'neutral', ailment: 'neutral', stun: 'neutral', res_fire: 'replace', res_cold: 'replace', res_lightning: 'replace', res_chaos: 'replace', defence: 'replace', regen: 'neutral' },
     jewel: {}, other: {}
   };
 

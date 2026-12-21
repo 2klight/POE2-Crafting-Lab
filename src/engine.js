@@ -398,6 +398,27 @@
    * opts: { side, minLevel }
    */
   const fillRanges = (text, ranges) => { let i = 0; return String(text).replace(/#/g, () => { const r = ranges && ranges[i++]; return r ? (r[0] === r[1] ? String(r[0]) : r[0] + '–' + r[1]) : '#'; }); };
+  /**
+   * 5.8.4 Desecrated value tiers (ConquestCapped "Abyss and Desecrated Modifier Tier List", rated from game data; user
+   * rule: Spirit T3 and better is always the pick and raises the price most). S: skill levels, Spirit, maximum
+   * resistances. A: "more" / "Extra" damage multipliers and extra chains. B: archetype limits; defence and recovery
+   * (recoup, global defences, crit chance against you). C: utility (reservation / cost efficiency, cooldowns, skill
+   * quality, reload, on-kill gains, flask and charm charges). D: attributes. Junk (Quality.JUNK) stays "skip".
+   */
+  const lineOf = f => (f.text || []);
+  const ABYSS_VALUE = [
+    { id: 'skill_level', tier: 'S', score: 130, test: (f, t) => f.category === 'skill_level' || /to Level of all .*Skills/.test(t) },
+    { id: 'spirit', tier: 'S', score: 135, test: f => lineOf(f).some(l => /^\+# to Spirit$|^#% increased Spirit$/.test(l)) },
+    { id: 'max_res', tier: 'S', score: 125, test: (f, t) => /to (all )?Maximum .*Resistances?\b|maximum Resistances/i.test(t) && !/Monster|Player/.test(t) },
+    { id: 'multiplier', tier: 'A', score: 105, test: (f, t) => /\bmore\b(?! Waystones)|of Damage as Extra|Chain # additional|Chain \d+ additional/i.test(t) && !/Monster|Waystones|Recovery if used/.test(t) },
+    { id: 'archetype', tier: 'B', score: 50, test: (f, t) => /\bLimit\b|maximum number of Summoned|Summoned Totems|additional Combo/i.test(t) },
+    { id: 'defence', tier: 'B', score: 50, test: (f, t) => /Recouped|taken from Mana before Life|increased Global (Armour|Evasion|Energy Shield|Defences)|increased Armour, Evasion and Energy Shield|Critical Hit Chance against you/i.test(t) },
+    { id: 'utility', tier: 'C', score: 30, test: (f, t) => /Reservation Efficiency|Cost Efficiency|Cooldown Recovery|Quality of all Skills|Reload Speed|on Kill|per enemy killed|Flask|Charm|charges per Second/i.test(t) }
+  ];
+  const valueOf = (f, text) => ABYSS_VALUE.find(v => v.test(f, text)) || null;
+  // Spirit is the pick at T1–T3 (user rule): the smallest value of tier 3 on this base, for the hint "take at ≥ N"
+  const spiritFloor = f => { const t3 = f.tiers.find(t => t.tier === 3) || f.tiers[f.tiers.length - 1]; return t3 && t3.ranges && t3.ranges[0] ? t3.ranges[0][0] : null; };
+
   function abyssPicks(an, opts = {}) {
     const item = an && an.item;
     if (!item || !an.pool || !an.profile || !an.target) return null;
@@ -438,15 +459,23 @@
         const offType = g === 'weapon' && physWeapon && /Fire|Cold|Lightning|Elemental/.test(text) && !/Physical/.test(text);
         const role = Quality.roleOf(f.category, item.itemClass, an.purpose);
         const need = needed.has(f.category);
-        const score = junk || role === 'replace' ? -1 : w + (need ? 15 : 0) - (conditional ? 30 : 0) - (offType ? 25 : 0);
-        const rank = score < 0 || w < FILLER_MIN ? 'skip' : score >= 70 && !conditional && !offType ? 'best' : score >= TARGET_MIN ? 'good' : 'filler';
-        return { family: f.id, side: sd, category: f.category, label: label(f.category), text, conditional, offType,
+        const value = valueOf(f, text);
+        const top = value && (value.tier === 'S' || value.tier === 'A');
+        // S / A families are worth the slot whatever the profile says; B / C give a floor so they are never "skip"
+        let score = junk ? -1 : Math.max(role === 'replace' && !top ? -1 : w + (need ? 15 : 0), value ? value.score : -1);
+        if (score >= 0) score -= (conditional ? (top ? 15 : 30) : 0) + (offType && !top ? 25 : 0);
+        // skip = junk or a category that is wrong for the class; low = harmless but of little use to this item
+        const rank = score < 0 ? 'skip' : score < FILLER_MIN && !value ? 'low' : score >= 70 && (top || (!conditional && !offType)) ? 'best' : score >= TARGET_MIN ? 'good' : 'filler';
+        return { family: f.id, side: sd, category: f.category, label: label(f.category), text, conditional, offType, value: value ? value.id : null, valueTier: value ? value.tier : null,
+          spiritMin: value && value.id === 'spirit' ? spiritFloor(f) : null,
+          // with an Ancient bone (mod level ≥ 40) the worst tier that can still appear
+          ancientWorst: top && minLevel < 40 ? (f.tiers.filter(t => t.ilvl <= (ctx.ilvl || 100) && t.ilvl >= 40).slice(-1)[0] || null) : null,
           best: best ? { tier: best.tier, name: best.name, ranges: best.ranges, text: fillRanges((f.text || [f.id]).join(' / '), best.ranges) } : null,
           tiers: tiers.length, exclusive: exclusive.has(f.id), lord: best && /Amanamu|Kurgal|Ulaman/.test(best.name || '') ? (best.name.match(/Amanamu|Kurgal|Ulaman/) || [])[0] : null,
           weight: w, needed: need, junk: junk ? junk.id : null, score, rank };
       }).sort((a, b) => b.score - a.score || (a.best && b.best ? a.best.tier - b.best.tier : 0) || b.tiers - a.tiers);
       out.sides.push({ side: sd, free: item.rarity === 'Rare' ? free(ctx, st, sd) : null, needed: [...needed], rows,
-        best: rows.filter(r => r.rank === 'best'), good: rows.filter(r => r.rank === 'good'), filler: rows.filter(r => r.rank === 'filler'), skip: rows.filter(r => r.rank === 'skip') });
+        best: rows.filter(r => r.rank === 'best'), good: rows.filter(r => r.rank === 'good'), filler: rows.filter(r => r.rank === 'filler'), low: rows.filter(r => r.rank === 'low'), skip: rows.filter(r => r.rank === 'skip') });
     }
     return out;
   }
@@ -1255,7 +1284,7 @@
         pAllUseful: r.model ? r.model.pAllUseful : null, expectedUseful: r.model ? r.model.expectedUseful : null, pSpoil: r.model ? r.model.pSpoil : null })) };
   }
 
-  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, abyssPicks, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
+  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, abyssPicks, ABYSS_VALUE, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
   PCL.Engine = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

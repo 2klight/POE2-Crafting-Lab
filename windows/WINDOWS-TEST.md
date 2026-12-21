@@ -124,3 +124,4 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 1. Paste a Rare with free slots on both sides and open "Abyss Crafting": "Що брати на Reveal" shows two columns (Prefix / Suffix) and names the Necromancy Omen for each side.
 2. Paste the same item with "Unrevealed Desecrated Suffix": the hints and the Well of Souls list show Suffix mods only; the top row is marked "Найкращий вибір", regeneration is "Не брати".
 3. In the plan, the Reveal step names the three best mods for that side.
+4. A Vile Robe with an open Prefix: "+57–61 to Spirit" is the first pick, tagged "піднімає ціну · брати при T1–T3 (≥ 51)". A robe that already has Spirit: the mod is core, the plan never removes it.

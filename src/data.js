@@ -41,6 +41,7 @@
     poe2wiki_greater: { name: 'PoE2 Wiki — Omen of Greater Exaltation', url: 'https://www.poe2wiki.net/wiki/Omen_of_Greater_Exaltation', use: _T('Страница предмета (из песочницы недоступна — bot-protection)'), confidence: 'low' },
     mobalytics_abyss: { name: 'Mobalytics — Abyss crafting', url: 'https://mobalytics.gg/poe-2/guides/abyss-crafting', use: 'Bones, Reveal, Essence of the Abyss', confidence: 'medium' },
     poe2wiki_desecrated: { name: 'PoE2 Wiki — Desecrated modifier', url: 'https://www.poe2wiki.net/wiki/Desecrated_mod', use: _T('Обычные веса в Reveal, нет эксклюзивных Prefix у брони'), confidence: 'medium' },
+    conquest_abyss_tiers: { name: 'ConquestCapped — Abyss and Desecrated Modifier Tier List', url: 'https://conquestcapped.com/guides/path-of-exile-2/abyss-tier-list/', use: _T('Ценность Desecrated-модов для подсказок Reveal: S — уровни умений, Spirit, макс. сопротивления; A — множители урона; B — архетип и защита; C — утилити; D — атрибуты'), confidence: 'medium' },
     poe2wiki_mark: { name: 'PoE2 Wiki — Mark of the Abyssal Lord', url: 'https://www.poe2wiki.net/wiki/Mark_of_the_Abyssal_Lord', use: _T('Сторона Mark выбирается при применении; ошибка при занятой стороне'), confidence: 'medium' },
     coe_calculator:   { name: 'Craft of Exile — Calculator usage', url: 'https://beta.craftofexile.com/calculator-usage', use: _T('Группы AND/OR/NOT, «tier X or better», расчёт в Worker'), confidence: 'high' },
     coe_simulator:    { name: 'Craft of Exile — Simulator usage', url: 'https://beta.craftofexile.com/simulator-usage', use: _T('Маршруты, Restart/Loop/End, режимы Real-time/Fixed/Debug'), confidence: 'high' },
@@ -396,17 +397,17 @@
   const ARMOUR_SUFFIX = { res_fire: 90, res_cold: 90, res_lightning: 90, res_chaos: 45, attribute: 35, regen: 25, defence_utility: 25, stun: 20, ailment: 20, utility: 15, rarity: 15 };
   const PROFILES = {
     Boots:          { label: 'Boots', prefix: { speed: 100, life: 75, defence: 60, mana: 10 }, suffix: ARMOUR_SUFFIX },
-    'Body Armours': { label: 'Body Armour', prefix: { life: 85, defence: 80, mana: 10 }, suffix: ARMOUR_SUFFIX },
+    'Body Armours': { label: 'Body Armour', prefix: { life: 85, defence: 80, spirit: 70, mana: 10 }, suffix: ARMOUR_SUFFIX },
     Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX) },
     Gloves:         { label: 'Gloves', prefix: { life: 80, defence: 70, damage: 40, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { speed_attack: 40 }) },
     Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX) },
     Rings:          { label: 'Ring', prefix: { life: 75, damage: 50, mana: 35 }, suffix: { res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, res_chaos: 50, speed_attack: 40, speed_cast: 40, rarity: 20 } },
-    Amulets:        { label: 'Amulet', prefix: { life: 75, defence: 50, damage: 45, mana: 35 }, suffix: { skill_level: 100, res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, crit: 55, res_chaos: 45, speed_cast: 40, rarity: 20 } },
+    Amulets:        { label: 'Amulet', prefix: { life: 75, spirit: 70, defence: 50, damage: 45, mana: 35 }, suffix: { skill_level: 100, res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, crit: 55, res_chaos: 45, speed_cast: 40, rarity: 20 } },
     Belts:          { label: 'Belt', prefix: { life: 85, defence: 45, mana: 20 }, suffix: { res_fire: 85, res_cold: 85, res_lightning: 85, attribute: 30, res_chaos: 45, stun: 25 } },
     // skill_level (+# to Level of all Attack Skills — Perfect Essence of Battle) is the top attack-weapon suffix; it only becomes a target where the class has that Essence.
     Weapons:        { label: 'Weapon', prefix: { damage: 100, mana: 10 }, suffix: { skill_level: 100, speed_attack: 90, crit: 80, speed_cast: 60, attribute: 25 } },
     // 1.0: "+# to Level of all Spell Skills" on wands / staves / foci / sceptres is a PREFIX (reference 1.0 + imported pool).
-    Casters:        { label: 'Caster weapon', prefix: { skill_level: 100, damage: 90, defence: 60, mana: 30 }, suffix: { speed_cast: 85, crit: 70, attribute: 25, mana: 20 } },
+    Casters:        { label: 'Caster weapon', prefix: { skill_level: 100, damage: 90, spirit: 70, defence: 60, mana: 30 }, suffix: { speed_cast: 85, crit: 70, attribute: 25, mana: 20 } },
     Jewels:         { label: 'Jewel', prefix: {}, suffix: {}, note: _T('Профиль Jewel требует ручной настройки: пул Jewel не загружен.') }
   };
   const WEAPON_CLASSES = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|Quivers|Foci)/i;

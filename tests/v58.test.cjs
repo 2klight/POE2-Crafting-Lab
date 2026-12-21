@@ -49,7 +49,7 @@ test('V58-AB-2 planned side: a Prefix Desecration lists Prefix mods only (life /
   const it = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+80 to maximum Energy Shield\n+35% to Cold Resistance\n+20% to Fire Resistance');
   const p = picks(it, { side: 'Prefix' });
   assert.equal(p.why, 'plan'); assert.deepEqual(p.sides.map(s => s.side), ['Prefix']);
-  assert.ok(p.sides[0].best.some(r => /maximum Life|Energy Shield/.test(r.text)));
+  assert.ok(p.sides[0].best.some(r => /maximum Life|Energy Shield/.test(r.text)) && /Spirit/.test(p.sides[0].best[0].text));
   const open = picks(it);
   assert.equal(open.why, 'open'); assert.deepEqual(open.sides.map(s => s.side), ['Prefix', 'Suffix'], 'both sides open → both listed');
 }, true);
@@ -65,6 +65,33 @@ test('V58-AB-4 Magic ring: hints wait for Regal and "+% to all Elemental Resista
   assert.equal(p.why, 'after_regal');
   const suf = p.sides.find(s => s.side === 'Suffix');
   assert.ok(suf.best.some(r => /all Elemental Resistances/.test(r.text)));
+}, true);
+test('V58-AB-6 Spirit (user rule: T3+ Spirit is always the pick) — first on a robe and an amulet, kept as a core mod, never "skip"', () => {
+  const robe = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+80 to maximum Energy Shield\n+35% to Cold Resistance\n+20% to Fire Resistance');
+  const sd = picks(robe, { side: 'Prefix' }).sides[0];
+  assert.ok(/to Spirit$/.test(sd.best[0].text), 'Spirit is the first pick: ' + sd.best[0].text);
+  assert.equal(sd.best[0].value, 'spirit'); assert.equal(sd.best[0].spiritMin, 51, 'T3 on body armour starts at 51');
+  assert.ok(!sd.skip.concat(sd.low).some(r => /Spirit$/.test(r.text)));
+  const amu = abyssItem('Item Class: Amulets\nRarity: Rare\nT\nGold Amulet\n--------\nItem Level: 82\n--------\n+80 to maximum Life\n+35% to Cold Resistance');
+  const ap = picks(amu, { side: 'Prefix' }).sides[0];
+  assert.ok(/to Spirit$/.test(ap.best[0].text), ap.best[0].text);
+  const owned = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+55 to Spirit\n+80 to maximum Energy Shield\n+35% to Cold Resistance');
+  const an = PCL.Engine.evaluate(owned, { strategy: 'optimal' });
+  const m = an.mods.find(x => /Spirit/.test(owned.mods[x.index].lines.join(' ')));
+  assert.equal(m.verdict, 'core', 'an existing Spirit mod is core, never replaced');
+}, true);
+test('V58-AB-7 value tiers from the Desecrated tier list: skill levels / max res are S, utility is never "Не брать", junk is', () => {
+  const V = PCL.Engine.ABYSS_VALUE, f = (text, category) => ({ text: [text], category, tiers: [] });
+  const of = (t, c) => (V.find(v => v.test(f(t, c), t)) || {}).tier || null;
+  assert.equal(of('+# to Level of all Skills', 'skill_level'), 'S');
+  assert.equal(of('+#% to all maximum Resistances', null), 'S');
+  assert.equal(of('+# to Spirit', 'spirit'), 'S');
+  assert.equal(of('Gain #% of Damage as Extra Chaos Damage', 'damage'), 'A');
+  assert.equal(of('#% increased Spirit Reservation Efficiency of Skills', 'spirit'), 'C', 'reservation efficiency is utility, not Spirit');
+  const robe = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+80 to maximum Energy Shield\n+35% to Cold Resistance\n+20% to Fire Resistance\nUnrevealed Desecrated Suffix');
+  const sd = picks(robe).sides[0];
+  assert.ok(sd.skip.every(r => r.junk), 'only junk is "skip"');
+  assert.ok(sd.rows.filter(r => /Recouped|Reservation Efficiency|Critical Hit Chance against you/.test(r.text)).every(r => r.rank !== 'skip' && r.rank !== 'low'));
 }, true);
 test('V58-AB-5 the Abyss card, the Desecration step and the Reveal step show concrete mods for that side', () => {
   const ui = SRC('src/ui.js'), adv = SRC('src/advisor.js');

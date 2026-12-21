@@ -665,26 +665,32 @@
   };
   function pickRow(r) {
     const tags = [];
+    if (r.valueTier === 'S' || r.valueTier === 'A') tags.push('<em class="pkneed">' + esc(r.value === 'spirit' ? _T('поднимает цену') + (r.spiritMin ? ' · ' + _T('брать при T1–T3 (≥ ') + r.spiritMin + ')' : '') : r.valueTier === 'S' ? _T('топ-мод, поднимает цену') : _T('множитель урона')) + '</em>');
     if (r.needed) tags.push('<em class="pkneed">' + esc(_T('нужен плану')) + '</em>');
+    if (r.value === 'archetype') tags.push('<em>' + esc(_T('под архетип')) + '</em>');
     if (r.lord) tags.push('<em class="pklord">' + esc(r.lord) + '</em>');
     if (r.conditional) tags.push('<em>' + esc(_T('с условием')) + '</em>');
     if (r.offType) tags.push('<em>' + esc(_T('не ваш тип урона')) + '</em>');
     return '<li><span>' + esc(r.best ? r.best.text : r.text) + '</span><small>' + esc(r.label) + (r.best ? ' · T' + r.best.tier : '') + '</small>' + tags.join('') + '</li>';
   }
+  const fillR = rs => (rs || []).map(r => r[0] === r[1] ? r[0] : r[0] + '–' + r[1]).join(' / ');
   function picksHTML(p) {
     if (!p || !p.sides.length) return '';
     const why = p.why === 'open' ? (p.sides.length > 1 ? PICK_WHY.open2() : PICK_WHY.open1(p.sides[0].side)) : (PICK_WHY[p.why] || (() => ''))(p.sides[0].side);
     const col = sd => {
       const best = sd.best.slice(0, 5), good = sd.good.slice(0, best.length ? 4 : 6), filler = best.length + good.length < 3 ? sd.filler.slice(0, 4) : [];
-      const skip = sd.skip.slice().sort((a, b) => (b.junk ? 1 : 0) - (a.junk ? 1 : 0)).slice(0, 6);
+      const skip = sd.skip.slice(0, 6), low = sd.low.slice(0, 6);
       return '<div class="pkside"><b class="pkh">' + esc(sd.side) + (sd.free !== null ? ' · ' + _T('свободно ') + sd.free : '') + '</b>' +
         (best.length ? '<div class="pkgrp best"><span>' + esc(_T('Лучший выбор')) + '</span><ul>' + best.map(pickRow).join('') + '</ul></div>' : '') +
         (good.length ? '<div class="pkgrp good"><span>' + esc(best.length ? _T('Тоже хорошо') : _T('Лучшее из доступного')) + '</span><ul>' + good.map(pickRow).join('') + '</ul></div>' : '') +
         (filler.length ? '<div class="pkgrp filler"><span>' + esc(_T('Если нет лучше')) + '</span><ul>' + filler.map(pickRow).join('') + '</ul></div>' : '') +
         (!best.length && !good.length && !filler.length ? '<p class="muted small">' + esc(_T('Полезных Desecrated-модов для этой стороны нет — Abyss сюда не нужен.')) + '</p>' : '') +
-        (skip.length ? '<div class="pkskip"><span>' + esc(_T('Не брать')) + ':</span> ' + esc(skip.map(r => r.best ? r.best.text : r.text).join('; ')) + '</div>' : '') + '</div>';
+        (skip.length ? '<div class="pkskip"><span>' + esc(_T('Не брать')) + ':</span> ' + esc(skip.map(r => r.best ? r.best.text : r.text).join('; ')) + '</div>' : '') +
+        (low.length ? '<div class="pkskip"><span>' + esc(_T('Мало пользы для этого предмета')) + ':</span> ' + esc(low.map(r => r.best ? r.best.text : r.text).join('; ')) + (sd.low.length > low.length ? ' …' : '') + '</div>' : '') + '</div>';
     };
-    return '<div class="abysspicks"><div class="pktitle">' + esc(_T('Что брать на Reveal')) + '</div><p class="muted small">' + esc(why) + (p.minLevel ? ' ' + _T('Уровень мода ≥ ') + p.minLevel + '.' : '') + '</p>' +
+    const topRow = p.sides.flatMap(sd => sd.best).find(r => r.ancientWorst && r.ancientWorst.tier < (r.tiers + (r.best ? r.best.tier : 1) - 1));
+    const ancient = topRow ? ' ' + _T('Ради ') + (topRow.value === 'spirit' ? 'Spirit' : topRow.label) + _T(' лучше Ancient-кость: мод уровня ≥ 40, худший тир — T') + topRow.ancientWorst.tier + ' (' + fillR(topRow.ancientWorst.ranges) + ').' : '';
+    return '<div class="abysspicks"><div class="pktitle">' + esc(_T('Что брать на Reveal')) + '</div><p class="muted small">' + esc(why) + (p.minLevel ? ' ' + _T('Уровень мода ≥ ') + p.minLevel + '.' : '') + esc(ancient) + '</p>' +
       '<div class="pkcols' + (p.sides.length > 1 ? ' two' : '') + '">' + p.sides.map(col).join('') + '</div></div>';
   }
 
@@ -698,10 +704,10 @@
     for (const c of cands) { const f = fams[c.family.id] = fams[c.family.id] || { family: c.family, tiers: [] }; f.tiers.push(c.tier); }
     const prof = an.profile ? an.profile[u.side === 'Prefix' ? 'prefix' : 'suffix'] : {};
     const rows = {}; for (const r of ((picks && picks.sides.find(x => x.side === u.side)) || { rows: [] }).rows) rows[r.family] = r;
-    const RANK = { best: 3, good: 2, filler: 1, skip: 0 };
+    const RANK = { best: 4, good: 3, filler: 2, low: 1, skip: 0 };
     const list = Object.values(fams).map(f => { const r = rows[f.family.id]; return { f, r, w: r ? Math.max(0, r.score) : prof[f.family.category] || 0, best: f.tiers[0] }; })
       .sort((a, b) => (a.r && b.r ? RANK[b.r.rank] - RANK[a.r.rank] : 0) || b.w - a.w || a.best.tier - b.best.tier);
-    const badge = r => !r ? '' : '<em class="pkb ' + r.rank + '">' + esc({ best: _T('Лучший выбор'), good: _T('Хорошо'), filler: _T('Запасной'), skip: _T('Не брать') }[r.rank]) + '</em>';
+    const badge = r => !r ? '' : '<em class="pkb ' + r.rank + '">' + esc({ best: _T('Лучший выбор'), good: _T('Хорошо'), filler: _T('Запасной'), low: _T('Мало пользы'), skip: _T('Не брать') }[r.rank]) + '</em>';
     return '<div class="well"><b>REVEAL AT THE WELL OF SOULS · ' + esc(u.side) + _T('</b><p class="muted">Игра предложит 3 варианта. Отметьте те, что видите, — приложение подскажет лучший. Сверху — лучшие моды для этого предмета.</p>') +
       '<div class="wellopts">' + list.map((x, i) => '<label class="wopt"><input type="checkbox" class="wellpick" data-f="' + esc(x.f.family.id) + '" data-w="' + x.w + '"><span>' + badge(x.r) + '<b>' + esc(L(x.f.family.category)) + '</b> — ' + esc((x.f.family.text || [x.f.family.id]).join(' / ').replace(/#/g, '…')) + '<small>T' + x.best.tier + '–T' + x.f.tiers[x.f.tiers.length - 1].tier + ' · ' + esc(x.best.ranges.map(r => r[0] + '–' + r[1]).join(' / ')) + _T(' · оценка ') + x.w + '</small></span></label>').join('') + '</div>' +
       _T('<div id="wellRec" class="wellrec">Отметьте 1–3 варианта.</div>') +
