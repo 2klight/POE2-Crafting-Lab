@@ -2687,12 +2687,48 @@
   "Далі — урон-префікси через Exalted / Jawbone.",
   "Next: damage Prefixes with Exalts / a Jawbone."
  ],
- "Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3). Энергощит, броня, уклонение и DPS — по значениям предмета. Минимумы — 90% ваших.": [
-  "Опори, атрибути, життя й мана шукаються сумою — псевдо-статами трейду «total …» (враховують fractured, desecrated, руни та implicit; «усі опори» = 3). Енергощит, броня, ухилення й DPS — за значеннями предмета. Мінімуми — 90% ваших.",
-  "Resistances, attributes, life and mana are searched as sums — the trade site's \"total …\" pseudo stats (they count fractured, desecrated, runes and implicits; \"all resistances\" = 3). Energy shield, armour, evasion and DPS use the item's own values. Minimums are 90% of yours."
- ],
  "Сопротивление хаосу": [
   "Опір хаосу",
   "Chaos resistance"
+ ],
+ "Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3; в «total Life» трейд добавляет 2 × Сила). Энергощит, броня, уклонение и физ. DPS — при 20% качества, как их сравнивает трейд. Минимумы — 90% ваших.": [
+  "Опори, атрибути, життя й мана шукаються сумою — псевдо-статами трейду «total …» (враховують fractured, desecrated, руни та implicit; «усі опори» = 3; у «total Life» трейд додає 2 × Сила). Енергощит, броня, ухилення й фіз. DPS — при 20% якості, як їх порівнює трейд. Мінімуми — 90% ваших.",
+  "Resistances, attributes, life and mana are searched as sums — the trade site's \"total …\" pseudo stats (they count fractured, desecrated, runes and implicits; \"all resistances\" = 3; the site's \"total Life\" adds 2 × Strength). Energy shield, armour, evasion and physical DPS at 20% quality, as the site compares them. Minimums are 90% of yours."
+ ],
+ "Сила": [
+  "Сила",
+  "Strength"
+ ],
+ "Ловкость": [
+  "Спритність",
+  "Dexterity"
+ ],
+ "Интеллект": [
+  "Інтелект",
+  "Intelligence"
+ ],
+ "Все атрибуты": [
+  "Усі атрибути",
+  "All attributes"
+ ],
+ "(при 20% качества)": [
+  "(при 20% якості)",
+  "(at 20% quality)"
+ ],
+ "сейчас": [
+  "зараз",
+  "now"
+ ],
+ " при ": [
+  " при ",
+  " at "
+ ],
+ "вкл. ": [
+  "вкл. ",
+  "incl. "
+ ],
+ "Добавки гибридных модов (идут вместе с защитой или уроном) в поиск не включены: ": [
+  "Додатки гібридних модів (ідуть разом із захистом або уроном) до пошуку не включено: ",
+  "Add-ons of hybrid mods (riding along with defence or damage) are left out of the search: "
  ]
 }

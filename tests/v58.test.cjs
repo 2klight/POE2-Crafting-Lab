@@ -38,8 +38,8 @@ test('V58-B-1 user example: three resistances adding up to 100 are ONE Weighted 
   assert.ok(res, 'a resistance Weighted Sum'); assert.equal(res.value.min, 90);
   const w = id => (res.filters.find(f => f.id === id) || { value: {} }).value.weight;
   assert.equal(w('explicit.fire'), 1); assert.equal(w('explicit.fc'), 2); assert.equal(w('explicit.all'), 3);
-  for (const g of ['explicit', 'fractured', 'desecrated']) assert.equal(w(g + '.light'), 1, g + ' variant counts too');
-  assert.equal(w('crafted.light'), undefined, 'fallback Weighted Sum keeps the filter count down (no crafted variant)');
+  assert.equal(w('explicit.light'), 1);
+  for (const g of ['fractured', 'desecrated', 'crafted']) assert.equal(w(g + '.light'), undefined, 'fallback Weighted Sum: explicit ids only (they match ' + g + ' mods on the site)');
   assert.ok(!res.filters.some(f => /^pseudo\./.test(f.id) || /chaos/.test(f.id)), 'no pseudo, chaos is not elemental');
   assert.ok(!r.query.query.stats.some(g => g.type === 'and' && g.filters.some(f => /resist|fire|cold|light/.test(f.id))), 'no per-resistance filter left');
   assert.equal(r.summary.find(x => /сопротивлений/.test(x.label)).total, 100);
@@ -49,9 +49,13 @@ test('V58-B-2 "all elemental" counts 3×, a double resistance 2×; attributes th
   const it = item('Amulets', 'Gold Amulet', ['+15% to all Elemental Resistances', '+20% to Fire and Cold Resistances', '+12 to all Attributes', '+30 to Strength', '+60 to maximum Mana']);
   const r = PC.buildQuery(it, idx), by = Object.fromEntries(r.buckets.map(b => [b.id, b]));
   assert.equal(by.res_ele.total, 85); assert.equal(by.res_ele.min, 76);
-  assert.equal(by.attr.total, 66); assert.equal(by.attr.min, 59);
-  assert.equal(by.mana.total, 60); assert.equal(by.mana.min, 54);
-  assert.equal(weights(r).length, 3);
+  // 5.8.3: one total per attribute (EE2): Str 12 + 30 = 42; Dex 12 and Int 12 are below 30% of it → left out
+  assert.equal(by.str.total, 42); assert.ok(!by.dex && !by.int && !by.attr_all);
+  // without the site's pseudo totals (fallback Weighted Sum) Mana is its own sum …
+  assert.equal(by.mana.total, 60);
+  // … with them, as the site counts "total maximum Mana": + 2 × Intelligence (12 from all Attributes) → 84
+  const live = PC.statIndex(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'trade2-stats-live-subset.json'), 'utf8')));
+  const lm = PC.buildQuery(it, live).buckets.find(b => b.id === 'mana'); assert.equal(lm.total, 84); assert.equal(lm.min, 75);
 });
 
 test('V58-B-3 junk mods are left out of the search; the relaxed search lowers every minimum to 80% and drops nothing', () => {
@@ -68,12 +72,12 @@ test('V58-B-3 junk mods are left out of the search; the relaxed search lowers ev
 test('V58-B-4 armour and weapons: the item\'s own Armour / DPS become equipment filters and the local lines that make them are not searched twice', () => {
   const ar = item('Body Armours', 'Rusted Cuirass', ['+120 to Armour', '+100 to maximum Life'], 'Armour: 520 (augmented)\n--------\n');
   const r = PC.buildQuery(ar, idx);
-  assert.deepEqual(r.query.query.filters.equipment_filters.filters, { ar: { min: 468 } });
+  assert.deepEqual(r.query.query.filters.equipment_filters.filters, { ar: { min: 561 } }, '520 at 0% quality → 624 at 20% → ≥ 561');
   assert.ok(!r.used.some(u => /ar_l$/.test(u.id)), 'local Armour line covered by the Armour filter');
   const wp = item('Two Hand Maces', 'Felled Greatclub', ['Adds 20 to 40 Physical Damage', '10% increased Attack Speed', '+25% to Cold Resistance'],
     'Physical Damage: 60-120 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.10 (augmented)\n--------\n');
   const w = PC.buildQuery(wp, idx);
-  assert.equal(w.equipment.pdps.min, Math.floor(90 * 1.1 * 0.9));
+  assert.equal(w.equipment.pdps.min, Math.floor(Math.round(90 * 1.1 * 1.2 * 10) / 10 * 0.9), 'physical DPS at 20% quality');
   assert.ok(!w.used.some(u => /phys_l|ias_l/.test(u.id)), 'damage lines are inside the DPS');
   assert.ok(w.buckets.some(b => b.id === 'res_ele'));
   const noEq = PC.buildQuery(ar, idx, { equipment: false });
@@ -167,7 +171,7 @@ test('V58-G-1 (5.8.1) profit guides: own category, every route with steps, econo
   if (I && I.UI) for (const k of ['g.cat.profit', 'g.labels.profit', 'g.economy', 'g.engine']) assert.ok(I.UI[k], k);
 });
 
-test('V58-L-1 (5.8.2) live trade texts have no "+": the user\'s Vile Robe is searched by its resistance sums, chaos, life and ES — not by ES alone', () => {
+test('V58-L-1 (5.8.2/5.8.3) live trade texts have no "+": the user\'s Vile Robe is searched by its resistance sums, chaos and ES at 20% quality — not by ES alone', () => {
   const live = PC.statIndex(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'trade2-stats-live-subset.json'), 'utf8')));
   const ROBE = ['Item Class: Body Armours', 'Rarity: Rare', 'Doom Pelt', 'Vile Robe', '--------', 'Energy Shield: 510 (augmented)', '--------', 'Requires: Level 65, 116 (augmented) Int', '--------', 'Sockets: S S ', '--------', 'Item Level: 79', '--------',
     '36% increased Armour, Evasion and Energy Shield (rune)', '--------',
@@ -181,23 +185,57 @@ test('V58-L-1 (5.8.2) live trade texts have no "+": the user\'s Vile Robe is sea
   const q = PC.buildQuery(it, live);
   const by = Object.fromEntries(q.buckets.map(b => [b.id, b]));
   assert.equal(by.res_ele.total, 66, 'lightning 27 + cold 23 + cold part of cold/chaos 16'); assert.equal(by.res_ele.min, 59);
-  assert.equal(by.res_chaos.total, 16); assert.equal(by.life.total, 15);
-  assert.deepEqual(q.query.query.filters.equipment_filters.filters, { es: { min: 459 } });
+  assert.equal(by.res_chaos.total, 16);
+  // 5.8.3 user rules: the +15 Life of the "% ES + Life" hybrid is an add-on → not searched; ES at 20% quality
+  assert.ok(!by.life, 'no Life filter from a hybrid add-on'); assert.deepEqual(q.addons, ['+15(11-19) to maximum Life']);
+  assert.deepEqual(q.query.query.filters.equipment_filters.filters, { es: { min: 550 } }, '510 at 0% quality → 612 at 20% → ≥ 550');
   assert.deepEqual(q.skipped, [], 'every line found among the live stats');
   // the live site refuses ~40-filter Weighted Sums without a login ("Query is too complex"): its own pseudo totals are used
   assert.equal(q.query.query.stats.filter(g => g.type === 'weight').length, 0);
   const and = q.query.query.stats.find(g => g.type === 'and');
   const pf = Object.fromEntries(and.filters.filter(f => /^pseudo\./.test(f.id)).map(f => [f.id, f.value.min]));
-  assert.deepEqual(pf, { 'pseudo.pseudo_total_elemental_resistance': 59, 'pseudo.pseudo_total_chaos_resistance': 14, 'pseudo.pseudo_total_life': 13 });
+  assert.deepEqual(pf, { 'pseudo.pseudo_total_elemental_resistance': 59, 'pseudo.pseudo_total_chaos_resistance': 14 });
   assert.ok(q.query.query.stats.reduce((n, g) => n + g.filters.length, 0) <= 10, 'a small query');
   assert.ok(!JSON.stringify(q.query).includes('rune.'));
   // every single line of a simple ring also resolves (the old "+" key missed them all)
   const ring = Parser.parse('Item Class: Rings\nRarity: Rare\nX\nIron Ring\n--------\nItem Level: 80\n--------\n+60 to maximum Life\n+32 to Strength\n+12% to all Elemental Resistances\n+20% to Fire and Cold Resistances');
   const rq = PC.buildQuery(ring, live);
-  assert.deepEqual(rq.skipped, []); assert.deepEqual(Object.fromEntries(rq.buckets.map(b => [b.id, b.total])), { res_ele: 76, attr: 32, life: 60 });
+  assert.deepEqual(rq.skipped, []); assert.deepEqual(Object.fromEntries(rq.buckets.map(b => [b.id, b.total])), { res_ele: 76, str: 32, life: 124 }, 'total Life = 60 + 2 × 32 Strength, as the site counts it');
   // a socketed resistance rune counts in the total, as on the trade site
   const rr = Parser.parse('Item Class: Boots\nRarity: Rare\nX\nRough Greaves\n--------\nArmour: 120\n--------\nSockets: S \n--------\nItem Level: 80\n--------\n+12% to Cold Resistance (rune)\n--------\n30% increased Movement Speed\n+30% to Fire Resistance');
   assert.equal(PC.buildQuery(rr, live).buckets.find(b => b.id === 'res_ele').total, 42);
+});
+
+test('V58-Q-1 (5.8.3) defences and physical DPS at 20% quality (1% more per point); 20%+ and corrupted items keep their value', () => {
+  const live = PC.statIndex(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'trade2-stats-live-subset.json'), 'utf8')));
+  const body = (q, extra) => Parser.parse('Item Class: Body Armours\nRarity: Rare\nX\nVile Robe\n--------\n' + (q !== null ? 'Quality: +' + q + '% (augmented)\n' : '') + 'Energy Shield: 436\n--------\nItem Level: 80\n--------\n+30% to Fire Resistance' + (extra || ''));
+  const es = it => PC.buildQuery(it, live).equipment.es.min;
+  assert.equal(es(body(null)), Math.floor(Math.round(436 * 1.2) * 0.9));
+  assert.equal(es(body(9)), Math.floor(Math.round(436 * 1.2 / 1.09) * 0.9));
+  assert.equal(es(body(20)), Math.floor(436 * 0.9));
+  const cor = body(5, '\n--------\nCorrupted'); assert.ok(cor.flags.corrupted);
+  assert.equal(es(cor), Math.floor(436 * 0.9), 'a corrupted item cannot get more quality');
+  assert.equal(PC.buildQuery(body(9), live).summary.find(x => x.label === 'Энергощит').q20.now, 436);
+});
+
+test('V58-H-1 (5.8.3) hybrid add-ons: the Life / Stun / Accuracy part of a defence or damage mod is not searched; a real Life mod is', () => {
+  const live = PC.statIndex(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'trade2-stats-live-subset.json'), 'utf8')));
+  const it = Parser.parse(['Item Class: Body Armours', 'Rarity: Rare', 'X', 'Vile Robe', '--------', 'Energy Shield: 300', '--------', 'Item Level: 80', '--------',
+    '{ Prefix Modifier "Prior\'s" (Tier: 5) — Life, Energy Shield }', '18% increased Energy Shield', '+15 to maximum Life',
+    '{ Prefix Modifier "Virile" (Tier: 2) — Life }', '+120 to maximum Life', '+30% to Fire Resistance'].join('\n'));
+  const q = PC.buildQuery(it, live);
+  assert.deepEqual(q.addons, ['+15 to maximum Life']);
+  assert.equal(q.buckets.find(b => b.id === 'life').total, 120, 'only the real Life mod (no Strength here)');
+});
+
+test('V58-A-1 (5.8.3) attributes: per-attribute totals, all three equal → "total to all Attributes"', () => {
+  const live = PC.statIndex(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'trade2-stats-live-subset.json'), 'utf8')));
+  const ring = lines => PC.buildQuery(Parser.parse('Item Class: Rings\nRarity: Rare\nX\nIron Ring\n--------\nItem Level: 80\n--------\n' + lines.join('\n')), live);
+  const a = ring(['+10 to all Attributes', '+30% to Fire Resistance']);
+  assert.deepEqual(a.buckets.filter(b => /str|dex|int|attr_all/.test(b.id)).map(b => [b.id, b.total]), [['attr_all', 10]]);
+  const b = ring(['+20 to Strength and Dexterity', '+25 to Intelligence']);
+  assert.deepEqual(b.buckets.filter(x => /str|dex|int|attr_all/.test(x.id)).map(x => [x.id, x.total]), [['str', 20], ['dex', 20], ['int', 25]]);
+  assert.ok(JSON.stringify(b.query).includes('pseudo.pseudo_total_intelligence'));
 });
 
 Promise.all(pending).then(() => {

@@ -1,4 +1,4 @@
-# Audit log — PoE2 Crafting Lab (5.2.0 → 5.8.2)
+# Audit log — PoE2 Crafting Lab (5.2.0 → 5.8.3)
 
 > Entries are cumulative and dated by version. Older entries describe the state at their version: e.g. "Market Valuation stays removed" (5.2.0) was superseded in 5.6.0, where it was re-added (#35, reworked in 5.6.1 #40–#42).
 
@@ -176,4 +176,17 @@ Archetype items for every class of the reference were planned and compared with 
 | 69 | Hybrid "Cold and Chaos Resistances" | Counts ×1 into the elemental total and ×1 into a new chaos total. |
 
 Tests: V58-L-1 (the user's robe with live texts: sums 66 / 16 / 15, ES ≥ 459, nothing skipped, ≤ 10 filters, rune resistance counted), V53 / V58 updated, e2e PRICE 7 now checks the pseudo total against a mock that serves live-style texts.
+
+## 5.8.3 — search like other price checkers (2026-12-21)
+
+Studied: Exiled Exchange 2 (open-source PoE 2 fork of Awakened PoE Trade, commit a025aeb of 17 Dec 2026): `renderer/src/web/price-check/filters/pseudo/index.ts`, `pseudo/item-property.ts`, `parser/calc-q20.ts`, `create-stat-filters.ts`; PoE2DB "Quality" (armour: 1% more Armour / Evasion / ES per quality). Code was read, not copied; the rules below are re-implemented.
+
+| # | User request / finding | Change and evidence |
+|---|---|---|
+| 70 | Defence must be compared at +20% quality | `q20Factor`: value / (1 + q) × (1 + max(20, q)) for AR / EV / ES and physical DPS; corrupted items keep their quality. Live check: the site matched a listing with displayed ES 546 to "ES ≥ 550", i.e. it compares at 20%. Robe: 510 → 612 → ≥ 550. V58-Q-1. |
+| 71 | Small Life on a defence hybrid is an add-on | In a multi-line mod with a defence / damage / accuracy line, the other lines are not searched (listed on the card). Robe: "+15 Life" of "Prior's" → no Life filter. V58-H-1, V58-L-1. |
+| 72 | Totals must match the site's definitions | EE2 pseudo rules: total Life includes 2 × Strength, total Mana 2 × Intelligence, both only when a real Life / Mana mod exists; elemental total counts all-res × 3 and "X and Chaos" × 1; per-attribute totals, a total under 30% of the largest dropped, all three equal → "total to all Attributes". V58-B-2, V58-A-1, V58-L-1 (ring: Life 60 + 2 × 32 = 124). |
+| 73 | Fractured / desecrated mods on other items | Single filters use the explicit id first (EE2 maps fractured / desecrated / crafted to explicit ids); the fallback Weighted Sum uses explicit ids only. |
+
+Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos ≥ 14, ES@20 ≥ 550) → 1052 listings, cheapest 1–4 Chaos with comparable mods — the low price is the market, not a search error.
 

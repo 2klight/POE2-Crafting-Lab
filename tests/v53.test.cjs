@@ -68,7 +68,7 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
     const W = q.query.query.stats.filter(g => g.type === 'weight');
     const life = q.buckets.find(b => b.id === 'life'), res = q.buckets.find(b => b.id === 'res_ele');
     assert.equal(life.min, 112); assert.equal(res.min, 33);
-    assert.ok(W.some(g => g.value.min === 33 && g.filters.some(f => f.id === 'fractured.stat_cold') && g.filters.some(f => f.id === 'explicit.stat_cold')), 'resist bucket covers explicit + fractured');
+    assert.ok(W.some(g => g.value.min === 33 && g.filters.some(f => f.id === 'explicit.stat_cold')), 'resist sum by the explicit id (it also matches fractured mods on the site)');
     assert.equal(by['explicit.stat_armour_l'], 54, 'Local variant on armour');
     assert.deepEqual(q.skipped, ['Something Unknown 5']);
     assert.ok(!q.used.some(u => /^rune\./.test(u.id)));

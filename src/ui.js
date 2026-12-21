@@ -396,14 +396,19 @@
     const fsl = an.completion && an.completion.grade === 'GOALS_MET' ? PC.freeSlots(an) : null;
     if (fsl && fsl.prefixes + fsl.suffixes > 0) more.push(_T('Свободные слоты (P ') + fsl.prefixes + ', S ' + fsl.suffixes + _T(') в поиске не учитываются: похожие предметы могут быть заполнены полностью, поэтому цена — ориентир.'));
     if (r.junkLeft && r.junkLeft.length) more.push(_T('Мусорные моды в поиск не включены: ') + r.junkLeft.join('; ') + '.');
+    if (r.addons && r.addons.length) more.push(_T('Добавки гибридных модов (идут вместе с защитой или уроном) в поиск не включены: ') + r.addons.map(l => l.replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, '')).join('; ') + '.');
     if (r.skipped.length) more.push(_T('Не найдено среди статов трейда: ') + r.skipped.join('; ') + '.');
     const plan = an.strategies ? an.strategies[an.recommended] : null;
     if (plan && plan.steps.some(s => s.kind === 'rune')) more.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
     more.push(_T('Это запрашиваемые цены продавцов на ') + new Date(r.fetchedAt || Date.now()).toLocaleString() + (r.cached ? _T(' (повтор из кэша)') : '') + _T(' — ориентир, а не гарантия продажи.'));
     const link = r.url || r.searchUrl;
-    const sumList = (r.summary || []).map(x => '<li>' + esc(_T(x.label)) + (x.min !== null && x.min !== undefined ? ' ≥ ' + fmtNum(x.min) : '') + (x.total !== undefined && x.total !== null && x.total !== x.min ? ' <small>(' + esc(_T('у вас')) + ' ' + fmtNum(x.total) + ')</small>' : '') + '</li>').join('');
+    const ATTR_NAME = { str: _T('Сила'), int: _T('Интеллект') };
+    const sumList = (r.summary || []).map(x => '<li>' + esc(_T(x.label)) + (x.q20 ? ' ' + esc(_T('(при 20% качества)')) : '') + (x.min !== null && x.min !== undefined ? ' ≥ ' + fmtNum(x.min) : '') +
+      (x.total !== undefined && x.total !== null && x.total !== x.min ? ' <small>(' + esc(_T('у вас')) + ' ' + fmtNum(x.total) +
+        (x.q20 ? '; ' + esc(_T('сейчас')) + ' ' + fmtNum(x.q20.now) + _T(' при ') + x.q20.quality + '%' : '') +
+        (x.note ? '; ' + esc(_T('вкл. ')) + x.note.amount + ' = 2 × ' + esc(ATTR_NAME[x.note.plus] || x.note.plus) : '') + ')</small>' : '') + '</li>').join('');
     return '<div class="pchead">' + head + '</div>' + (line ? '<p class="pcline">' + esc(line) + '</p>' : '') +
-      (sumList ? '<details class="pcmore pcsum"><summary>' + esc(_T('Что искали на трейде')) + '</summary><ul class="pcnotes">' + sumList + '</ul><p class="muted small">' + esc(_T('Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3). Энергощит, броня, уклонение и DPS — по значениям предмета. Минимумы — 90% ваших.')) + '</p></details>' : '') +
+      (sumList ? '<details class="pcmore pcsum"><summary>' + esc(_T('Что искали на трейде')) + '</summary><ul class="pcnotes">' + sumList + '</ul><p class="muted small">' + esc(_T('Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3; в «total Life» трейд добавляет 2 × Сила). Энергощит, броня, уклонение и физ. DPS — при 20% качества, как их сравнивает трейд. Минимумы — 90% ваших.')) + '</p></details>' : '') +
       '<div class="pcbtns">' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
       '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>' +
       '<details class="pcmore"><summary>' + esc(_T('Подробнее')) + '</summary><ul class="pcnotes">' + more.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';

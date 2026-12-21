@@ -59,8 +59,10 @@
   }
 
   function pickStat(cands, mod, weaponOrArmour) {
+    // explicit ids also match fractured / desecrated / crafted mods on the site (Exiled Exchange 2 maps them so):
+    // a fractured T1 must not exclude the same mod rolled normally on other listings
     const pref = mod.fractured ? 'fractured' : mod.desecrated ? 'desecrated' : mod.crafted ? 'crafted' : 'explicit';
-    const order = [pref, 'explicit'];
+    const order = ['explicit', pref];
     const pool = c => cands.filter(x => x.group === c);
     for (const g of order) {
       const p = pool(g); if (!p.length) continue;
@@ -97,31 +99,50 @@
   const BUCKETS = [
     { id: 'res_ele', pseudo: 'pseudo.pseudo_total_elemental_resistance', label: 'Σ сопротивлений стихиям', parts: [[/^#% to (fire|cold|lightning) resistance$/, 1], [/^#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$/, 2], [/^#% to all elemental resistances$/, 3], [/^#% to (fire|cold|lightning) and chaos resistances$/, 1]] },
     { id: 'res_chaos', pseudo: 'pseudo.pseudo_total_chaos_resistance', label: 'Сопротивление хаосу', parts: [[/^#% to chaos resistance$/, 1], [/^#% to (fire|cold|lightning) and chaos resistances$/, 1]] },
-    { id: 'attr', pseudo: 'pseudo.pseudo_total_attributes', label: 'Σ атрибутов', parts: [[/^# to (strength|dexterity|intelligence)$/, 1], [/^# to (strength|dexterity|intelligence) and (strength|dexterity|intelligence)$/, 2], [/^# to all attributes$/, 3]] },
-    { id: 'life', pseudo: 'pseudo.pseudo_total_life', label: 'Жизнь', parts: [[/^# to maximum life$/, 1]] },
-    { id: 'mana', pseudo: 'pseudo.pseudo_total_mana', label: 'Мана', parts: [[/^# to maximum mana$/, 1]] }
+    // 5.8.3: one total per attribute, as Exiled Exchange 2 does (the site's "total to Attributes" is not used)
+    { id: 'str', pseudo: 'pseudo.pseudo_total_strength', label: 'Сила', attr: true, parts: [[/^# to strength$/, 1], [/^# to (strength and (dexterity|intelligence)|(dexterity|intelligence) and strength)$/, 1], [/^# to all attributes$/, 1]] },
+    { id: 'dex', pseudo: 'pseudo.pseudo_total_dexterity', label: 'Ловкость', attr: true, parts: [[/^# to dexterity$/, 1], [/^# to (dexterity and (strength|intelligence)|(strength|intelligence) and dexterity)$/, 1], [/^# to all attributes$/, 1]] },
+    { id: 'int', pseudo: 'pseudo.pseudo_total_intelligence', label: 'Интеллект', attr: true, parts: [[/^# to intelligence$/, 1], [/^# to (intelligence and (strength|dexterity)|(strength|dexterity) and intelligence)$/, 1], [/^# to all attributes$/, 1]] },
+    { id: 'attr_all', pseudo: 'pseudo.pseudo_total_all_attributes', label: 'Все атрибуты', attr: true, onlyWhenEqual: true, parts: [[/^# to all attributes$/, 1]] },
+    // the site's "total maximum Life / Mana" also count 2 × Strength / Intelligence (Exiled Exchange 2 pseudo rules);
+    // they are searched only when the item has a real Life / Mana mod
+    { id: 'life', pseudo: 'pseudo.pseudo_total_life', label: 'Жизнь', parts: [[/^# to maximum life$/, 1]], plus: ['str', 2] },
+    { id: 'mana', pseudo: 'pseudo.pseudo_total_mana', label: 'Мана', parts: [[/^# to maximum mana$/, 1]], plus: ['int', 2] }
   ];
   const ARMOUR_CLASS = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Foci)/;
   const WEAPON_CLASS = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans)/;
   const LOCAL_DEFENCE = /(armour|evasion rating|energy shield)/;
   const LOCAL_DAMAGE = /^(adds # to # (physical|fire|cold|lightning|chaos) damage|#% increased physical damage|#% increased attack speed)$/;
-  const BUCKET_GROUPS = ['explicit', 'fractured', 'desecrated'];
+  // a line that makes a mod a "defence / damage" mod: the other lines of that hybrid are only an add-on (user rule 5.8.3)
+  const MAIN_HYBRID = key => (LOCAL_DEFENCE.test(key) && !/resist/.test(key)) || LOCAL_DAMAGE.test(key) || /accuracy rating$/.test(key);
+  const BUCKET_GROUPS = ['explicit']; // fallback Weighted Sum: explicit ids also match fractured / desecrated mods (EE2)
   const prop = (item, re) => { const p = (Array.isArray(item.properties) ? item.properties : []).find(x => re.test(x)); return p ? p.replace(re, '').replace(/\(augmented\)|\(unmet\)/gi, '').trim() : null; };
   const avgRanges = str => str ? str.split(',').map(x => x.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/)).filter(Boolean).reduce((a, m) => a + (Number(m[1]) + Number(m[2])) / 2, 0) : 0;
 
   /** Defence / DPS of the item as shown in its text — the trade site's equipment filters. */
+  /**
+   * Quality factor to 20% (5.8.3). In PoE 2 each quality point is 1% MORE Armour / Evasion / ES (armour) or physical
+   * damage (martial weapons), a separate multiplier — so value@20 = value / (1 + q) × (1 + 20%). The trade site's
+   * defence / pDPS filters compare at 20% quality (Exiled Exchange 2 does the same). A corrupted item keeps its own quality.
+   */
+  function q20Factor(item) {
+    const q = Math.max(0, Number(item.quality) || 0), target = item.flags && item.flags.corrupted ? q : Math.max(20, q);
+    return (1 + target / 100) / (1 + q / 100);
+  }
   function equipmentOf(item, cls) {
-    const out = {};
+    const out = {}, raw = {}, f = q20Factor(item);
     if (ARMOUR_CLASS.test(cls)) {
-      for (const [k, re] of [['ar', /^Armour\s*:\s*/i], ['ev', /^Evasion Rating\s*:\s*/i], ['es', /^Energy Shield\s*:\s*/i]]) { const v = parseFloat(prop(item, re)); if (v > 0) out[k] = v; }
+      for (const [k, re] of [['ar', /^Armour\s*:\s*/i], ['ev', /^Evasion Rating\s*:\s*/i], ['es', /^Energy Shield\s*:\s*/i]]) { const v = parseFloat(prop(item, re)); if (v > 0) { raw[k] = v; out[k] = Math.round(v * f); } }
     } else if (WEAPON_CLASS.test(cls)) {
       const aps = parseFloat(prop(item, /^Attacks per Second\s*:\s*/i));
       if (aps > 0) {
         const p = avgRanges(prop(item, /^Physical Damage\s*:\s*/i)) * aps, e = avgRanges(prop(item, /^(Elemental|Fire|Cold|Lightning) Damage\s*:\s*/i)) * aps;
-        if (p > 0) out.pdps = Math.round(p * 10) / 10;
-        if (e > 0) out.edps = Math.round(e * 10) / 10;
+        if (p > 0) { raw.pdps = Math.round(p * 10) / 10; out.pdps = Math.round(p * f * 10) / 10; }
+        if (e > 0) { raw.edps = Math.round(e * 10) / 10; out.edps = raw.edps; }
       }
     }
+    Object.defineProperty(out, '_raw', { value: raw, enumerable: false });
+    Object.defineProperty(out, '_q', { value: { now: Math.max(0, Number(item.quality) || 0), factor: f }, enumerable: false });
     return out;
   }
 
@@ -140,11 +161,16 @@
     const isArmour = ARMOUR_CLASS.test(cls), isWeapon = WEAPON_CLASS.test(cls);
     const used = [], skipped = [], junkLeft = [];
     const bucketSum = {};
+    const addons = [];
     for (const m of item.mods || []) {
       if (m.implicit || m.unrevealed || m.marker) continue;
       if (o.junk && o.junk.has((m.lines || [m.text]).join(' / '))) { junkLeft.push((m.lines || [m.text]).join(' / ')); continue; }
-      for (const line of m.lines || [m.text]) {
+      const mLines = m.lines || [m.text];
+      const hybridMain = !m.exact && wa && mLines.length > 1 && mLines.some(l => MAIN_HYBRID(normText(l)));
+      for (const line of mLines) {
         const key = normText(line);
+        // user rule (5.8.3): "% Energy Shield + Life" — the small Life only rides along on a defence mod; not searched
+        if (hybridMain && !MAIN_HYBRID(key)) { addons.push(line); continue; }
         // local defence / damage lines are already inside the item's Armour / DPS numbers
         if (isArmour && (eq.ar || eq.ev || eq.es) && LOCAL_DEFENCE.test(key) && !/resist/.test(key)) continue;
         if (isWeapon && (eq.pdps || eq.edps) && LOCAL_DAMAGE.test(key)) continue;
@@ -214,16 +240,27 @@
       stats.push({ type: 'count', value: { min: g.count }, filters: gf });
       groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: gf.length });
     }
+    // attributes: keep the totals that matter (EE2: drop one below 30% of the largest; all three equal → "all Attributes")
+    const at = ['str', 'dex', 'int'].map(id => bucketSum[id] || 0), atMax = Math.max(...at);
+    if (atMax > 0) {
+      const allEq = at.every(v => v === at[0]) && bucketSum.attr_all > 0;
+      if (allEq) { delete bucketSum.str; delete bucketSum.dex; delete bucketSum.int; }
+      else { delete bucketSum.attr_all; ['str', 'dex', 'int'].forEach((id, k) => { if (at[k] < atMax * 0.3) delete bucketSum[id]; }); }
+    } else delete bucketSum.attr_all;
+    const lifeStr = { str: at[0], int: at[2] }; // for the Life / Mana totals, before any attribute was dropped above
     const buckets = [];
     for (const b of BUCKETS) {
       if (!(bucketSum[b.id] > 0)) continue;
-      const min = scaled(bucketSum[b.id]);
-      // 5.8.2: the trade site's own pseudo total — one filter, counts every mod kind, implicits and runes (a Weighted Sum
-      // over all variants needs ~40 filters and the site refuses it without a login: "Query is too complex")
+      const own = bucketSum[b.id], extra = b.plus && !o.legacy ? lifeStr[b.plus[0]] * b.plus[1] : 0;
+      const total = own + extra;
+      const min = scaled(total);
+      const note = extra ? { plus: b.plus[0], amount: extra } : null;
+      // the trade site's own pseudo total — one filter, counts every mod kind, implicits and runes (a Weighted Sum over
+      // all variants needs ~40 filters and the site refuses it without a login: "Query is too complex")
       if (b.pseudo && index.pseudo && index.pseudo.has(b.pseudo)) {
         let andG = stats.find(g => g.type === 'and'); if (!andG) { andG = { type: 'and', filters: [] }; stats.unshift(andG); }
         andG.filters.push({ id: b.pseudo, disabled: false, value: { min } });
-        buckets.push({ id: b.id, label: b.label, total: bucketSum[b.id], min, via: 'pseudo' });
+        buckets.push({ id: b.id, label: b.label, total, min, via: 'pseudo', note });
         continue;
       }
       const bf = [];
@@ -233,19 +270,20 @@
         for (const c of cands) if (BUCKET_GROUPS.includes(c.group) && !c.local && !bf.some(x => x.id === c.id)) bf.push({ id: c.id, disabled: false, value: { weight: part[1] } });
       }
       if (!bf.length) { skipped.push(b.label); continue; }
-      stats.push({ type: 'weight', value: { min }, filters: bf });
-      buckets.push({ id: b.id, label: b.label, total: bucketSum[b.id], min, via: 'weight' });
+      stats.push({ type: 'weight', value: { min: scaled(own) }, filters: bf });
+      buckets.push({ id: b.id, label: b.label, total: own, min: scaled(own), via: 'weight' });
     }
     const equipment = {};
     for (const k of Object.keys(eq)) equipment[k] = { min: Math.floor(eq[k] * share) };
     const filtersObj = { type_filters: { filters: { rarity: { option: 'nonunique' } } } };
     if (Object.keys(equipment).length) filtersObj.equipment_filters = { filters: equipment };
     const EQ_LABEL = { ar: 'Броня', ev: 'Уклонение', es: 'Энергощит', pdps: 'Физ. DPS', edps: 'Стихийный DPS' };
-    const summary = buckets.map(b => ({ label: b.label, min: b.min, total: b.total }))
-      .concat(Object.keys(equipment).map(k => ({ label: EQ_LABEL[k], min: equipment[k].min, total: eq[k] })))
+    const q = eq._q || { now: 0, factor: 1 }, raw = eq._raw || {};
+    const summary = buckets.map(b => ({ label: b.label, min: b.min, total: b.total, note: b.note }))
+      .concat(Object.keys(equipment).map(k => ({ label: EQ_LABEL[k], min: equipment[k].min, total: eq[k], q20: k !== 'edps' && q.factor !== 1 ? { now: raw[k], quality: q.now } : null })))
       .concat(singles.map(u => ({ label: u.line.replace(LINE_TAG, '').replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, ''), min: u.min })));
     const query = { query: { status: { option: o.status || 'securable' }, type: item.baseType, stats, filters: filtersObj }, sort: { price: 'asc' } };
-    return { query, used, skipped, junkLeft, extraLines, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped };
+    return { query, used, skipped, junkLeft, addons, extraLines, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped, q20: q };
   }
 
   const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -368,7 +406,7 @@
         }
         // nothing at 90 %: every minimum at 80 % — no stat or sum is dropped, so "100 resistance" keeps its meaning
         if (!r.total && !ctx.noRelax && (q.used.length + Object.keys(q.equipment || {}).length) >= 2) { q = buildQuery(item, stats, Object.assign({}, qo, { relaxed: true })); r = await post(q); }
-        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, summary: q.summary, buckets: q.buckets, junkLeft: q.junkLeft, names };
+        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, summary: q.summary, buckets: q.buckets, junkLeft: q.junkLeft, addons: q.addons, names };
       })();
       memo.set(key, p);
       p.catch(() => memo.delete(key)); // errors are not remembered: the next action may try again

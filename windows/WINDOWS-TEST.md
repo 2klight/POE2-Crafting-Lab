@@ -113,3 +113,8 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 1. Paste the Vile Robe from the report (or any armour with 2–3 resistances). "Що шукали на трейді" lists "Σ опорів стихіям ≥ …", chaos and life next to Energy Shield; "Відкрити пошук на трейді" shows the pseudo "total" filters on the site.
 2. A ring / belt with resistances and attributes: sums for resistances, attributes and life, nothing under "Не знайдено серед статів трейду".
 
+## 5.8.3 — quality and hybrids (manual, live trade)
+
+1. Armour without 20% quality: "Що шукали" shows "Енергощит (при 20% якості) ≥ …" with "зараз … при …%".
+2. An armour with "% ES + Life" hybrid: the Life part is listed under "Додатки гібридних модів…" and is not in the search.
+

@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "5.8.2",
+  "version": "5.8.3",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "5.8.3 — Пошук ціни як у Exiled Exchange 2: енергощит, броня, ухилення й фіз. DPS порівнюються при 20% якості (як на трейді: 1% «more» за пункт якості; корумпований предмет — за своєю якістю). Додатки гібридних модів (життя в моді «% ES + Life», «Armour + Life» тощо) у пошук не йдуть — лише справжні моди. «Total Life» / «total Mana» рахуються так, як їх рахує трейд (+2 × Сила / Інтелект), і лише коли на предметі є справжній мод життя / мани. Атрибути — окремі суми для кожного; дрібний атрибут не обмежує пошук. Explicit-id знаходять і fractured / desecrated моди на інших предметах.",
+      "en": "5.8.3 — Price search modelled on Exiled Exchange 2: energy shield, armour, evasion and physical DPS are compared at 20% quality (as the trade site does: 1% \"more\" per quality point; a corrupted item keeps its own quality). Add-ons of hybrid mods (the Life of a \"% ES + Life\" or \"Armour + Life\" mod and the like) are left out — only real mods are searched. \"Total Life\" / \"total Mana\" are counted the way the site counts them (+2 × Strength / Intelligence) and only when the item has a real Life / Mana mod. Attributes are separate totals; a small one does not narrow the search. Explicit ids also find fractured / desecrated mods on other listings."
+    },
     {
       "uk": "5.8.2 — Виправлено оцінку на трейді: живий сайт пише стати без «+» («#% to Cold Resistance»), а застосунок шукав «+#%…», тому опори, життя й атрибути не знаходилися і в пошуку лишався тільки енергощит. Тепер суми шукаються власними псевдо-статами трейду («+#% total Elemental Resistance», «total to Chaos Resistance», «total maximum Life», «total to Attributes», «total maximum Mana»): один фільтр на суму, враховує fractured, desecrated, руни й implicit. Weighted Sum по всіх варіантах модів сайт без входу в акаунт відхиляє («Query is too complex»), тому він лишився лише запасним варіантом. Гібрид «Cold and Chaos» рахується і в стихійні, і в хаос.",
       "en": "5.8.2 — Trade estimate fixed: the live site writes stats without \"+\" (\"#% to Cold Resistance\") while the app searched \"+#%…\", so resistances, life and attributes were never found and only energy shield was left in the search. Sums now use the trade site's own pseudo stats (\"+#% total Elemental Resistance\", \"total to Chaos Resistance\", \"total maximum Life\", \"total to Attributes\", \"total maximum Mana\"): one filter per sum, counting fractured, desecrated, runes and implicits. A Weighted Sum over every mod variant is refused without a login (\"Query is too complex\"), so it is only the fallback. A \"Cold and Chaos\" hybrid counts towards both the elemental and the chaos sum."
