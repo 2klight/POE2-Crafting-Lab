@@ -108,3 +108,8 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. Paste a Magic wand with cast speed: the Optimal plan contains «Omen of Sinistral Crystallisation + Perfect Essence of Sorcery»; in game check that the Essence really removes the Prefix and adds +2.
 3. If you craft a staff: after Perfect Essence of Sorcery hold Alt and note whether the +3 is a Prefix or a Suffix (open question #66).
 
+## 5.8.2 — trade sums (manual, live trade)
+
+1. Paste the Vile Robe from the report (or any armour with 2–3 resistances). "Що шукали на трейді" lists "Σ опорів стихіям ≥ …", chaos and life next to Energy Shield; "Відкрити пошук на трейді" shows the pseudo "total" filters on the site.
+2. A ring / belt with resistances and attributes: sums for resistances, attributes and life, nothing under "Не знайдено серед статів трейду".
+

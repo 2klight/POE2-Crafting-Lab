@@ -28,17 +28,18 @@
   function normText(line) {
     return String(line || '').replace(LINE_TAG, '').replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, '')
       .replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
-      .replace(/\d+(?:\.\d+)?/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
+      .replace(/\d+(?:\.\d+)?/g, '#').replace(/[+-]#/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
   }
   function lineValues(line) {
     return (String(line || '').replace(LINE_TAG, '').replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, '').match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
   }
 
   function statIndex(json) {
-    const byText = new Map();
+    const byText = new Map(), pseudo = new Set();
     const groups = (json && json.result) || [];
     for (const g of groups) {
       const gid = String(g.id || '').toLowerCase();
+      if (gid === 'pseudo') { for (const e of g.entries || []) if (e && e.id) pseudo.add(e.id); continue; } // sums only, never a line match
       if (SKIP_GROUPS.has(gid)) continue;
       for (const e of g.entries || []) {
         if (!e || !e.id || !e.text) continue;
@@ -48,7 +49,7 @@
         byText.get(key).push({ id: e.id, group: gid, local });
       }
     }
-    return { byText, size: byText.size };
+    return { byText, pseudo, size: byText.size };
   }
 
   function currencyNames(json) {
@@ -90,17 +91,21 @@
    * the bucket, in every variant (explicit / fractured / desecrated / crafted), with its weight, and one minimum for the
    * sum. No per-stat minimums are set, so Weighted Sum v1 and v2 give the same result.
    */
+  // Keys are normalised without the sign: the trade site's own texts are "#% to Cold Resistance", "# to maximum Life"
+  // (5.8.2 — the 5.8.0 patterns expected "+#…" and matched nothing on the live site). A hybrid "Cold and Chaos" line
+  // adds to both the elemental and the chaos sum.
   const BUCKETS = [
-    { id: 'res_ele', label: 'Σ сопротивлений стихиям', parts: [[/^\+#% to (fire|cold|lightning) resistance$/, 1], [/^\+#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$/, 2], [/^\+#% to all elemental resistances$/, 3]] },
-    { id: 'attr', label: 'Σ атрибутов', parts: [[/^\+# to (strength|dexterity|intelligence)$/, 1], [/^\+# to (strength|dexterity|intelligence) and (strength|dexterity|intelligence)$/, 2], [/^\+# to all attributes$/, 3]] },
-    { id: 'life', label: 'Жизнь', parts: [[/^\+# to maximum life$/, 1]] },
-    { id: 'mana', label: 'Мана', parts: [[/^\+# to maximum mana$/, 1]] }
+    { id: 'res_ele', pseudo: 'pseudo.pseudo_total_elemental_resistance', label: 'Σ сопротивлений стихиям', parts: [[/^#% to (fire|cold|lightning) resistance$/, 1], [/^#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$/, 2], [/^#% to all elemental resistances$/, 3], [/^#% to (fire|cold|lightning) and chaos resistances$/, 1]] },
+    { id: 'res_chaos', pseudo: 'pseudo.pseudo_total_chaos_resistance', label: 'Сопротивление хаосу', parts: [[/^#% to chaos resistance$/, 1], [/^#% to (fire|cold|lightning) and chaos resistances$/, 1]] },
+    { id: 'attr', pseudo: 'pseudo.pseudo_total_attributes', label: 'Σ атрибутов', parts: [[/^# to (strength|dexterity|intelligence)$/, 1], [/^# to (strength|dexterity|intelligence) and (strength|dexterity|intelligence)$/, 2], [/^# to all attributes$/, 3]] },
+    { id: 'life', pseudo: 'pseudo.pseudo_total_life', label: 'Жизнь', parts: [[/^# to maximum life$/, 1]] },
+    { id: 'mana', pseudo: 'pseudo.pseudo_total_mana', label: 'Мана', parts: [[/^# to maximum mana$/, 1]] }
   ];
   const ARMOUR_CLASS = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Foci)/;
   const WEAPON_CLASS = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans)/;
   const LOCAL_DEFENCE = /(armour|evasion rating|energy shield)/;
   const LOCAL_DAMAGE = /^(adds # to # (physical|fire|cold|lightning|chaos) damage|#% increased physical damage|#% increased attack speed)$/;
-  const BUCKET_GROUPS = ['explicit', 'fractured', 'desecrated', 'crafted'];
+  const BUCKET_GROUPS = ['explicit', 'fractured', 'desecrated'];
   const prop = (item, re) => { const p = (Array.isArray(item.properties) ? item.properties : []).find(x => re.test(x)); return p ? p.replace(re, '').replace(/\(augmented\)|\(unmet\)/gi, '').trim() : null; };
   const avgRanges = str => str ? str.split(',').map(x => x.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/)).filter(Boolean).reduce((a, m) => a + (Number(m[1]) + Number(m[2])) / 2, 0) : 0;
 
@@ -143,10 +148,12 @@
         // local defence / damage lines are already inside the item's Armour / DPS numbers
         if (isArmour && (eq.ar || eq.ev || eq.es) && LOCAL_DEFENCE.test(key) && !/resist/.test(key)) continue;
         if (isWeapon && (eq.pdps || eq.edps) && LOCAL_DAMAGE.test(key)) continue;
-        const b = !m.exact && !o.legacy && BUCKETS.find(x => x.parts.some(([re]) => re.test(key)));
-        if (b) {
-          const w = b.parts.find(([re]) => re.test(key))[1], v = lineValues(line)[0];
-          if (v > 0) { bucketSum[b.id] = (bucketSum[b.id] || 0) + v * w; used.push({ line, id: 'bucket.' + b.id, min: null, side: m.side, bucket: b.id }); continue; }
+        const bs = m.exact || o.legacy ? [] : BUCKETS.filter(x => x.parts.some(([re]) => re.test(key)));
+        const v0 = lineValues(line)[0];
+        if (bs.length && v0 > 0) {
+          for (const b of bs) bucketSum[b.id] = (bucketSum[b.id] || 0) + v0 * b.parts.find(([re]) => re.test(key))[1];
+          used.push({ line, id: 'bucket.' + bs.map(b => b.id).join('+'), min: null, side: m.side, bucket: bs[0].id, buckets: bs.map(b => b.id) });
+          continue;
         }
         const cands = index.byText.get(key);
         const st = cands ? pickStat(cands, m, wa) : null;
@@ -155,6 +162,15 @@
         const min = m.exact ? exactMin(lineValues(line), key) : (minFor(lineValues(line), key) === null ? null : scaled(exactMin(lineValues(line), key)));
         used.push({ line, id: st.id, min, side: m.side });
       }
+    }
+    // The trade site's totals ("+#% total Elemental Resistance" …) also count implicits and socketed runes: so do the sums.
+    const extraLines = [];
+    if (!o.legacy) for (const line of [].concat(item.implicits || [], item.runeMods || [])) {
+      const key = normText(line), v0 = lineValues(line)[0];
+      const bs = BUCKETS.filter(x => x.parts.some(([re]) => re.test(key)));
+      if (!bs.length || !(v0 > 0)) continue;
+      for (const b of bs) bucketSum[b.id] = (bucketSum[b.id] || 0) + v0 * b.parts.find(([re]) => re.test(key))[1];
+      extraLines.push(line);
     }
     const singles = used.filter(u => !u.bucket);
     const filters = singles.map(u => Object.assign({ id: u.id, disabled: false }, u.min !== null ? { value: { min: u.min } } : {}));
@@ -201,6 +217,15 @@
     const buckets = [];
     for (const b of BUCKETS) {
       if (!(bucketSum[b.id] > 0)) continue;
+      const min = scaled(bucketSum[b.id]);
+      // 5.8.2: the trade site's own pseudo total — one filter, counts every mod kind, implicits and runes (a Weighted Sum
+      // over all variants needs ~40 filters and the site refuses it without a login: "Query is too complex")
+      if (b.pseudo && index.pseudo && index.pseudo.has(b.pseudo)) {
+        let andG = stats.find(g => g.type === 'and'); if (!andG) { andG = { type: 'and', filters: [] }; stats.unshift(andG); }
+        andG.filters.push({ id: b.pseudo, disabled: false, value: { min } });
+        buckets.push({ id: b.id, label: b.label, total: bucketSum[b.id], min, via: 'pseudo' });
+        continue;
+      }
       const bf = [];
       for (const [key, cands] of index.byText) {
         const part = b.parts.find(([re]) => re.test(key));
@@ -208,9 +233,8 @@
         for (const c of cands) if (BUCKET_GROUPS.includes(c.group) && !c.local && !bf.some(x => x.id === c.id)) bf.push({ id: c.id, disabled: false, value: { weight: part[1] } });
       }
       if (!bf.length) { skipped.push(b.label); continue; }
-      const min = scaled(bucketSum[b.id]);
       stats.push({ type: 'weight', value: { min }, filters: bf });
-      buckets.push({ id: b.id, label: b.label, total: bucketSum[b.id], min });
+      buckets.push({ id: b.id, label: b.label, total: bucketSum[b.id], min, via: 'weight' });
     }
     const equipment = {};
     for (const k of Object.keys(eq)) equipment[k] = { min: Math.floor(eq[k] * share) };
@@ -221,7 +245,7 @@
       .concat(Object.keys(equipment).map(k => ({ label: EQ_LABEL[k], min: equipment[k].min, total: eq[k] })))
       .concat(singles.map(u => ({ label: u.line.replace(LINE_TAG, '').replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, ''), min: u.min })));
     const query = { query: { status: { option: o.status || 'securable' }, type: item.baseType, stats, filters: filtersObj }, sort: { price: 'asc' } };
-    return { query, used, skipped, junkLeft, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped };
+    return { query, used, skipped, junkLeft, extraLines, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped };
   }
 
   const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -333,7 +357,7 @@
         for (let tries = 0; !r; tries++) {
           try { r = await post(q); }
           catch (e) {
-            if (e.code !== 'http' || tries >= 2 || !(e.upstream === 400 || /invalid|unknown|option|filter|query/i.test(e.message || ''))) throw e; // only a refused query is retried
+            if (e.code !== 'http' || tries >= 2 || !(e.upstream === 400 || /invalid|unknown|option|filter|query|complex/i.test(e.message || ''))) throw e; // only a refused query is retried
             if (/status/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';
             else if (Object.keys(q.equipment || {}).length) { equipOK = false; qo.equipment = false; }
             else if ((q.buckets || []).length && !qo.legacy) { sumsOK = false; qo.legacy = true; }

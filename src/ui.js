@@ -403,7 +403,7 @@
     const link = r.url || r.searchUrl;
     const sumList = (r.summary || []).map(x => '<li>' + esc(_T(x.label)) + (x.min !== null && x.min !== undefined ? ' ≥ ' + fmtNum(x.min) : '') + (x.total !== undefined && x.total !== null && x.total !== x.min ? ' <small>(' + esc(_T('у вас')) + ' ' + fmtNum(x.total) + ')</small>' : '') + '</li>').join('');
     return '<div class="pchead">' + head + '</div>' + (line ? '<p class="pcline">' + esc(line) + '</p>' : '') +
-      (sumList ? '<details class="pcmore pcsum"><summary>' + esc(_T('Что искали на трейде')) + '</summary><ul class="pcnotes">' + sumList + '</ul><p class="muted small">' + esc(_T('Сопротивления, атрибуты, жизнь и мана ищутся суммой (Weighted Sum), как на сайте трейда: «все сопротивления» = 3, двойное = 2. Минимумы — 90% ваших значений.')) + '</p></details>' : '') +
+      (sumList ? '<details class="pcmore pcsum"><summary>' + esc(_T('Что искали на трейде')) + '</summary><ul class="pcnotes">' + sumList + '</ul><p class="muted small">' + esc(_T('Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3). Энергощит, броня, уклонение и DPS — по значениям предмета. Минимумы — 90% ваших.')) + '</p></details>' : '') +
       '<div class="pcbtns">' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
       '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>' +
       '<details class="pcmore"><summary>' + esc(_T('Подробнее')) + '</summary><ul class="pcnotes">' + more.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';

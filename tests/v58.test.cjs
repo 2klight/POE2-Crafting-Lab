@@ -38,7 +38,8 @@ test('V58-B-1 user example: three resistances adding up to 100 are ONE Weighted 
   assert.ok(res, 'a resistance Weighted Sum'); assert.equal(res.value.min, 90);
   const w = id => (res.filters.find(f => f.id === id) || { value: {} }).value.weight;
   assert.equal(w('explicit.fire'), 1); assert.equal(w('explicit.fc'), 2); assert.equal(w('explicit.all'), 3);
-  for (const g of ['explicit', 'fractured', 'desecrated', 'crafted']) assert.equal(w(g + '.light'), 1, g + ' variant counts too');
+  for (const g of ['explicit', 'fractured', 'desecrated']) assert.equal(w(g + '.light'), 1, g + ' variant counts too');
+  assert.equal(w('crafted.light'), undefined, 'fallback Weighted Sum keeps the filter count down (no crafted variant)');
   assert.ok(!res.filters.some(f => /^pseudo\./.test(f.id) || /chaos/.test(f.id)), 'no pseudo, chaos is not elemental');
   assert.ok(!r.query.query.stats.some(g => g.type === 'and' && g.filters.some(f => /resist|fire|cold|light/.test(f.id))), 'no per-resistance filter left');
   assert.equal(r.summary.find(x => /сопротивлений/.test(x.label)).total, 100);
@@ -164,6 +165,39 @@ test('V58-G-1 (5.8.1) profit guides: own category, every route with steps, econo
     assert.match(g.patch, /^1\.0/); assert.equal(g.checked, '2026-12-21');
   }
   if (I && I.UI) for (const k of ['g.cat.profit', 'g.labels.profit', 'g.economy', 'g.engine']) assert.ok(I.UI[k], k);
+});
+
+test('V58-L-1 (5.8.2) live trade texts have no "+": the user\'s Vile Robe is searched by its resistance sums, chaos, life and ES — not by ES alone', () => {
+  const live = PC.statIndex(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'trade2-stats-live-subset.json'), 'utf8')));
+  const ROBE = ['Item Class: Body Armours', 'Rarity: Rare', 'Doom Pelt', 'Vile Robe', '--------', 'Energy Shield: 510 (augmented)', '--------', 'Requires: Level 65, 116 (augmented) Int', '--------', 'Sockets: S S ', '--------', 'Item Level: 79', '--------',
+    '36% increased Armour, Evasion and Energy Shield (rune)', '--------',
+    '{ Fractured Prefix Modifier "Incandescent" (Tier: 2) — Energy Shield }', '+86(81-90) to maximum Energy Shield',
+    '{ Prefix Modifier "Prior\'s" (Tier: 5) — Life, Energy Shield }', '18(14-20)% increased Energy Shield', '+15(11-19) to maximum Life',
+    '{ Prefix Modifier "High Priest\'s" (Tier: 3) — Energy Shield }', '+20(17-20) to maximum Energy Shield', '30(27-32)% increased Energy Shield',
+    '{ Suffix Modifier "of the Tempest" (Tier: 4) — Elemental, Lightning, Resistance }', '+27(26-30)% to Lightning Resistance',
+    '{ Suffix Modifier "of the Yeti" (Tier: 5) — Elemental, Cold, Resistance }', '+23(21-25)% to Cold Resistance',
+    '{ Desecrated Suffix Modifier "of Kurgal" (Tier: 1) — Elemental, Cold, Chaos, Resistance }', '+16(13-17)% to Cold and Chaos Resistances', '--------', 'Fractured Item'].join('\n');
+  const it = Parser.parse(ROBE);
+  const q = PC.buildQuery(it, live);
+  const by = Object.fromEntries(q.buckets.map(b => [b.id, b]));
+  assert.equal(by.res_ele.total, 66, 'lightning 27 + cold 23 + cold part of cold/chaos 16'); assert.equal(by.res_ele.min, 59);
+  assert.equal(by.res_chaos.total, 16); assert.equal(by.life.total, 15);
+  assert.deepEqual(q.query.query.filters.equipment_filters.filters, { es: { min: 459 } });
+  assert.deepEqual(q.skipped, [], 'every line found among the live stats');
+  // the live site refuses ~40-filter Weighted Sums without a login ("Query is too complex"): its own pseudo totals are used
+  assert.equal(q.query.query.stats.filter(g => g.type === 'weight').length, 0);
+  const and = q.query.query.stats.find(g => g.type === 'and');
+  const pf = Object.fromEntries(and.filters.filter(f => /^pseudo\./.test(f.id)).map(f => [f.id, f.value.min]));
+  assert.deepEqual(pf, { 'pseudo.pseudo_total_elemental_resistance': 59, 'pseudo.pseudo_total_chaos_resistance': 14, 'pseudo.pseudo_total_life': 13 });
+  assert.ok(q.query.query.stats.reduce((n, g) => n + g.filters.length, 0) <= 10, 'a small query');
+  assert.ok(!JSON.stringify(q.query).includes('rune.'));
+  // every single line of a simple ring also resolves (the old "+" key missed them all)
+  const ring = Parser.parse('Item Class: Rings\nRarity: Rare\nX\nIron Ring\n--------\nItem Level: 80\n--------\n+60 to maximum Life\n+32 to Strength\n+12% to all Elemental Resistances\n+20% to Fire and Cold Resistances');
+  const rq = PC.buildQuery(ring, live);
+  assert.deepEqual(rq.skipped, []); assert.deepEqual(Object.fromEntries(rq.buckets.map(b => [b.id, b.total])), { res_ele: 76, attr: 32, life: 60 });
+  // a socketed resistance rune counts in the total, as on the trade site
+  const rr = Parser.parse('Item Class: Boots\nRarity: Rare\nX\nRough Greaves\n--------\nArmour: 120\n--------\nSockets: S \n--------\nItem Level: 80\n--------\n+12% to Cold Resistance (rune)\n--------\n30% increased Movement Speed\n+30% to Fire Resistance');
+  assert.equal(PC.buildQuery(rr, live).buckets.find(b => b.id === 'res_ele').total, 42);
 });
 
 Promise.all(pending).then(() => {

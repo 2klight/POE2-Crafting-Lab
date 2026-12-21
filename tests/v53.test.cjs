@@ -118,7 +118,7 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
       if (url.endsWith('/api/trade/stats')) return ok(STATS);
       if (url.endsWith('/api/trade/static')) return ok({ result: [{ id: 'Currency', entries: [{ id: 'divine', text: 'Divine Orb' }] }] });
       if (url.endsWith('/api/trade/leagues')) return ok({ result: [{ id: 'Fate of the Vaal', realm: 'poe2', text: 'Fate of the Vaal' }, { id: 'Standard', realm: 'poe2', text: 'Standard' }] });
-      if (url.endsWith('/api/trade/price')) { const b = JSON.parse(init.body); const relaxed = b.query.query.stats.some(g => g.type === 'weight' && g.value.min === 100);
+      if (url.endsWith('/api/trade/price')) { const b = JSON.parse(init.body); const relaxed = JSON.stringify(b.query.query.stats).includes('"min":100'); // life at 80 % (pseudo total or Weighted Sum)
         return ok(relaxed ? { total: 7, url: 'https://www.pathofexile.com/trade2/search/poe2/x/Q', listings: [{ amount: 1, currency: 'divine' }] } : { total: totalFirst, listings: [] }); }
       return { ok: false, status: 404, json: async () => ({}) };
     };
@@ -159,7 +159,7 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
     assert.deepEqual(bodies, ['securable', 'online']);
     await assert.rejects(PC.createClient({ token: 't', fetch: mk('always') }).check(it, { fingerprint: 'c' }), e => /unexpected search response/.test(e.message) && /\?q=/.test(e.searchUrl));
     const q = JSON.parse(decodeURIComponent(r.searchUrl.split('?q=')[1]));
-    assert.equal(q.query.type, 'Rusted Cuirass'); assert.equal(q.query.stats[0].filters.length, 2);
+    assert.equal(q.query.type, 'Rusted Cuirass'); assert.ok(JSON.stringify(q.query.stats).includes('pseudo.pseudo_total_life') && JSON.stringify(q.query.stats).includes('stat_cold'), 'life (pseudo total) + cold (sum)');
   });
   console.log('\n' + passed + '/' + (passed + failed) + ' v5.3 checks passed');
   process.exit(failed ? 1 : 0);

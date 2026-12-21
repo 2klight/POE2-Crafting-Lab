@@ -1,4 +1,4 @@
-# Audit log — PoE2 Crafting Lab (5.2.0 → 5.8.1)
+# Audit log — PoE2 Crafting Lab (5.2.0 → 5.8.2)
 
 > Entries are cumulative and dated by version. Older entries describe the state at their version: e.g. "Market Valuation stays removed" (5.2.0) was superseded in 5.6.0, where it was re-added (#35, reworked in 5.6.1 #40–#42).
 
@@ -166,4 +166,14 @@ Archetype items for every class of the reference were planned and compared with 
 |---|---|---|
 | 65 | Study the profitable 1.0 crafts, add detailed guides, find more | 9 routes from ConquestCapped (13 and 21 Dec), bugfree.gg (10 Dec), Mobalytics / animeprincess (18 Dec) and Mythras (12/15 Dec), every page opened on 21 Dec. New category `profit`. Every record has steps, `economy` (the source's numbers, marked as such) and `engine` (what the app does with it). The guide card shows both. Older guides that need Omen of Homogenising Exaltation (unobtainable since 0.4) are not added. V58-G-1. Full analysis: reports/PROFIT_CRAFTS_ANALYSIS.md. |
 | 66 | Planner gap found by the analysis: Perfect Essence of Sorcery | `peobFor` covers Battle and Sorcery. The step takes its side from the data: wand spell levels are a Prefix in 1.0 → Omen of Sinistral Crystallisation, removal known when one Prefix is left. The Advisor has the Prefix variant. Staff side disagrees between RePoE (Suffix) and ConquestCapped (Prefix), so the data is followed and the staff step is not offered until checked in game. V58-W-1. |
+
+## 5.8.2 — trade estimate searched energy shield only (2026-12-21)
+
+| # | Problem (user report, Vile Robe 510 ES, 27/23 res + desecrated 16% cold/chaos) | Root cause and fix |
+|---|---|---|
+| 67 | "≈0.1 Chaos", search link with only Energy Shield ≥ 459 | **Root cause:** the live `/api/trade2/data/stats` texts have no sign ("#% to Cold Resistance", "# to maximum Life"); `normText` kept the "+" of the item line, so every "+…" line missed the index (this also affected 5.3–5.7 per-line searches), and the 5.8.0 bucket patterns required "+". The tests' mock stats had "+" and hid it. **Fix:** `normText` drops the sign before "#"; patterns are sign-free. Verified against the live stats list (ids copied to `tests/fixtures/trade2-stats-live-subset.json`). |
+| 68 | Weighted Sum is refused on the live site without a login | Live POST with the robe's Weighted Sum (44 filters) → HTTP 400 "Query is too complex. Logging in will increase this limit." The sums now use the site's pseudo totals (`pseudo_total_elemental_resistance`, `_chaos_resistance`, `_life`, `_attributes`, `_mana`) — one filter each; they count fractured, desecrated, runes and implicits, so rune / implicit lines are added to the item's own sums. Live POST of the fixed robe query: 200, 766 comparable listings. Weighted Sum (explicit / fractured / desecrated only) stays as the fallback when a pseudo stat is missing; "too complex" is a retryable refusal. |
+| 69 | Hybrid "Cold and Chaos Resistances" | Counts ×1 into the elemental total and ×1 into a new chaos total. |
+
+Tests: V58-L-1 (the user's robe with live texts: sums 66 / 16 / 15, ES ≥ 459, nothing skipped, ≤ 10 filters, rune resistance counted), V53 / V58 updated, e2e PRICE 7 now checks the pseudo total against a mock that serves live-style texts.
 

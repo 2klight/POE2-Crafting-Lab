@@ -45,8 +45,9 @@ try {
   // 5.8.0: resistances searched as one Weighted Sum (45+45+45 = 135 → ≥ 121), the card says what was searched
   await sleep(300);
   const lastQ = JSON.parse(await fetch('http://127.0.0.1:47691/__tradelast').then(r => r.text()) || '{}');
-  const wsum = ((lastQ.query || {}).stats || []).find(g => g.type === 'weight' && g.filters.some(f => /stat_cold/.test(f.id)));
-  check('PRICE 7: resistances are one Weighted Sum over fire / cold / lightning with the 90% minimum', !!wsum && wsum.value.min === 121 && ['stat_fire', 'stat_cold', 'stat_light'].every(id => wsum.filters.some(f => f.id.endsWith(id) && f.value.weight === 1)), JSON.stringify(lastQ).slice(0, 300));
+  const allF = ((lastQ.query || {}).stats || []).flatMap(g => g.filters);
+  const ele = allF.find(f => f.id === 'pseudo.pseudo_total_elemental_resistance');
+  check('PRICE 7: resistances are searched as the trade site\'s own total (pseudo), 90% of 135 → 121; life too; no per-line resistance filters', !!ele && ele.value.min === 121 && allF.some(f => f.id === 'pseudo.pseudo_total_life') && !allF.some(f => /stat_(cold|fire|light)$/.test(f.id)), JSON.stringify(lastQ).slice(0, 300));
   check('PRICE 8: the card lists what was searched (sums, minimums, your values)', /Σ/.test(await txt('#priceBody .pcsum')) && /121/.test(await txt('#priceBody .pcsum')), await txt('#priceBody'));
   check('PRICE 4: final socket step shown with its badge and noted in the price', /Greater Iron Rune/.test(await txt('#timeline')) && /(Фінал|Final)/.test(await txt('#timeline')) && /(Руна|rune)/i.test(pb));
   await paste(ITEM); await sleep(1500);

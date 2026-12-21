@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "5.8.1",
+  "version": "5.8.2",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "5.8.2 — Виправлено оцінку на трейді: живий сайт пише стати без «+» («#% to Cold Resistance»), а застосунок шукав «+#%…», тому опори, життя й атрибути не знаходилися і в пошуку лишався тільки енергощит. Тепер суми шукаються власними псевдо-статами трейду («+#% total Elemental Resistance», «total to Chaos Resistance», «total maximum Life», «total to Attributes», «total maximum Mana»): один фільтр на суму, враховує fractured, desecrated, руни й implicit. Weighted Sum по всіх варіантах модів сайт без входу в акаунт відхиляє («Query is too complex»), тому він лишився лише запасним варіантом. Гібрид «Cold and Chaos» рахується і в стихійні, і в хаос.",
+      "en": "5.8.2 — Trade estimate fixed: the live site writes stats without \"+\" (\"#% to Cold Resistance\") while the app searched \"+#%…\", so resistances, life and attributes were never found and only energy shield was left in the search. Sums now use the trade site's own pseudo stats (\"+#% total Elemental Resistance\", \"total to Chaos Resistance\", \"total maximum Life\", \"total to Attributes\", \"total maximum Mana\"): one filter per sum, counting fractured, desecrated, runes and implicits. A Weighted Sum over every mod variant is refused without a login (\"Query is too complex\"), so it is only the fallback. A \"Cold and Chaos\" hybrid counts towards both the elemental and the chaos sum."
+    },
     {
       "uk": "5.8.1 — «Найкращі гайди»: нова категорія «Прибуткові крафти» — 9 маршрутів 1.0 з покроковими кроками, економікою за джерелом і розбором «що з цього вміє застосунок»: чоботи зі швидкістю руху (≈15–35 Ex), жезл +2 (≈70–110 Ex), уся зброя крок за кроком, Fracture-снайпінг, fracture-крафт від ≈50 Div, перековування майже готового предмета, азарт Sanctification на скіпетрі +4, амулет +4 до заклинань і Spirit, три приклади Mythras. План тепер сам пропонує Omen of Sinistral Crystallisation + Perfect Essence of Sorcery на жезлах (у 1.0 рівні заклинань — Prefix).",
       "en": "5.8.1 — Best Guides: a new \"Profit crafts\" category — 9 routes for 1.0 with steps, the source's economics and \"what the app does with it\": movement speed boots (≈15–35 Ex), a +2 wand (≈70–110 Ex), every weapon step by step, fracture sniping, a fracture craft from ≈50 Div, reforging a near-finished item, the Sanctification gamble on +4 sceptres, a +4 spells / Spirit amulet, three Mythras examples. The plan now offers Omen of Sinistral Crystallisation + Perfect Essence of Sorcery on wands (spell levels are a Prefix in 1.0)."

@@ -2635,10 +2635,6 @@
   "Що шукали на трейді",
   "What was searched on trade"
  ],
- "Сопротивления, атрибуты, жизнь и мана ищутся суммой (Weighted Sum), как на сайте трейда: «все сопротивления» = 3, двойное = 2. Минимумы — 90% ваших значений.": [
-  "Опори, атрибути, життя й мана шукаються сумою (Weighted Sum), як на сайті трейду: «усі опори» = 3, подвійна = 2. Мінімуми — 90% ваших значень.",
-  "Resistances, attributes, life and mana are searched as sums (Weighted Sum), as on the trade site: \"all resistances\" counts 3, a double one 2. Minimums are 90% of your values."
- ],
  "Скрыть до следующего предмета": [
   "Сховати до наступного предмета",
   "Hide until the next item"
@@ -2690,5 +2686,13 @@
  "Дальше — урон-префиксы через Exalted / Jawbone.": [
   "Далі — урон-префікси через Exalted / Jawbone.",
   "Next: damage Prefixes with Exalts / a Jawbone."
+ ],
+ "Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3). Энергощит, броня, уклонение и DPS — по значениям предмета. Минимумы — 90% ваших.": [
+  "Опори, атрибути, життя й мана шукаються сумою — псевдо-статами трейду «total …» (враховують fractured, desecrated, руни та implicit; «усі опори» = 3). Енергощит, броня, ухилення й DPS — за значеннями предмета. Мінімуми — 90% ваших.",
+  "Resistances, attributes, life and mana are searched as sums — the trade site's \"total …\" pseudo stats (they count fractured, desecrated, runes and implicits; \"all resistances\" = 3). Energy shield, armour, evasion and DPS use the item's own values. Minimums are 90% of yours."
+ ],
+ "Сопротивление хаосу": [
+  "Опір хаосу",
+  "Chaos resistance"
  ]
 }
