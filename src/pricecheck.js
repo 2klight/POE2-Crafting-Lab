@@ -59,7 +59,7 @@
   }
 
   function pickStat(cands, mod, weaponOrArmour) {
-    // explicit ids also match fractured / desecrated / crafted mods on the site (Exiled Exchange 2 maps them so):
+    // explicit ids also match fractured / desecrated / crafted mods on the site:
     // a fractured T1 must not exclude the same mod rolled normally on other listings
     const pref = mod.fractured ? 'fractured' : mod.desecrated ? 'desecrated' : mod.crafted ? 'crafted' : 'explicit';
     const order = ['explicit', pref];
@@ -99,12 +99,12 @@
   const BUCKETS = [
     { id: 'res_ele', pseudo: 'pseudo.pseudo_total_elemental_resistance', label: 'Σ сопротивлений стихиям', parts: [[/^#% to (fire|cold|lightning) resistance$/, 1], [/^#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$/, 2], [/^#% to all elemental resistances$/, 3], [/^#% to (fire|cold|lightning) and chaos resistances$/, 1]] },
     { id: 'res_chaos', pseudo: 'pseudo.pseudo_total_chaos_resistance', label: 'Сопротивление хаосу', parts: [[/^#% to chaos resistance$/, 1], [/^#% to (fire|cold|lightning) and chaos resistances$/, 1]] },
-    // 5.8.3: one total per attribute, as Exiled Exchange 2 does (the site's "total to Attributes" is not used)
+    // 5.8.3: one total per attribute (the site's "total to Attributes" is not used)
     { id: 'str', pseudo: 'pseudo.pseudo_total_strength', label: 'Сила', attr: true, parts: [[/^# to strength$/, 1], [/^# to (strength and (dexterity|intelligence)|(dexterity|intelligence) and strength)$/, 1], [/^# to all attributes$/, 1]] },
     { id: 'dex', pseudo: 'pseudo.pseudo_total_dexterity', label: 'Ловкость', attr: true, parts: [[/^# to dexterity$/, 1], [/^# to (dexterity and (strength|intelligence)|(strength|intelligence) and dexterity)$/, 1], [/^# to all attributes$/, 1]] },
     { id: 'int', pseudo: 'pseudo.pseudo_total_intelligence', label: 'Интеллект', attr: true, parts: [[/^# to intelligence$/, 1], [/^# to (intelligence and (strength|dexterity)|(strength|dexterity) and intelligence)$/, 1], [/^# to all attributes$/, 1]] },
     { id: 'attr_all', pseudo: 'pseudo.pseudo_total_all_attributes', label: 'Все атрибуты', attr: true, onlyWhenEqual: true, parts: [[/^# to all attributes$/, 1]] },
-    // the site's "total maximum Life / Mana" also count 2 × Strength / Intelligence (Exiled Exchange 2 pseudo rules);
+    // the site's "total maximum Life / Mana" also count 2 × Strength / Intelligence;
     // they are searched only when the item has a real Life / Mana mod
     { id: 'life', pseudo: 'pseudo.pseudo_total_life', label: 'Жизнь', parts: [[/^# to maximum life$/, 1]], plus: ['str', 2] },
     { id: 'mana', pseudo: 'pseudo.pseudo_total_mana', label: 'Мана', parts: [[/^# to maximum mana$/, 1]], plus: ['int', 2] }
@@ -115,7 +115,7 @@
   const LOCAL_DAMAGE = /^(adds # to # (physical|fire|cold|lightning|chaos) damage|#% increased physical damage|#% increased attack speed)$/;
   // a line that makes a mod a "defence / damage" mod: the other lines of that hybrid are only an add-on (user rule 5.8.3)
   const MAIN_HYBRID = key => (LOCAL_DEFENCE.test(key) && !/resist/.test(key)) || LOCAL_DAMAGE.test(key) || /accuracy rating$/.test(key);
-  const BUCKET_GROUPS = ['explicit']; // fallback Weighted Sum: explicit ids also match fractured / desecrated mods (EE2)
+  const BUCKET_GROUPS = ['explicit']; // fallback Weighted Sum: explicit ids also match fractured / desecrated mods
   const prop = (item, re) => { const p = (Array.isArray(item.properties) ? item.properties : []).find(x => re.test(x)); return p ? p.replace(re, '').replace(/\(augmented\)|\(unmet\)/gi, '').trim() : null; };
   const avgRanges = str => str ? str.split(',').map(x => x.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/)).filter(Boolean).reduce((a, m) => a + (Number(m[1]) + Number(m[2])) / 2, 0) : 0;
 
@@ -123,7 +123,7 @@
   /**
    * Quality factor to 20% (5.8.3). In PoE 2 each quality point is 1% MORE Armour / Evasion / ES (armour) or physical
    * damage (martial weapons), a separate multiplier — so value@20 = value / (1 + q) × (1 + 20%). The trade site's
-   * defence / pDPS filters compare at 20% quality (Exiled Exchange 2 does the same). A corrupted item keeps its own quality.
+   * defence / pDPS filters compare at 20% quality (the trade site does the same). A corrupted item keeps its own quality.
    */
   function q20Factor(item) {
     const q = Math.max(0, Number(item.quality) || 0), target = item.flags && item.flags.corrupted ? q : Math.max(20, q);
@@ -240,7 +240,7 @@
       stats.push({ type: 'count', value: { min: g.count }, filters: gf });
       groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: gf.length });
     }
-    // attributes: keep the totals that matter (EE2: drop one below 30% of the largest; all three equal → "all Attributes")
+    // attributes: keep the totals that matter (drop one below 30% of the largest; all three equal → "all Attributes")
     const at = ['str', 'dex', 'int'].map(id => bucketSum[id] || 0), atMax = Math.max(...at);
     if (atMax > 0) {
       const allEq = at.every(v => v === at[0]) && bucketSum.attr_all > 0;

@@ -49,7 +49,7 @@ test('V58-B-2 "all elemental" counts 3×, a double resistance 2×; attributes th
   const it = item('Amulets', 'Gold Amulet', ['+15% to all Elemental Resistances', '+20% to Fire and Cold Resistances', '+12 to all Attributes', '+30 to Strength', '+60 to maximum Mana']);
   const r = PC.buildQuery(it, idx), by = Object.fromEntries(r.buckets.map(b => [b.id, b]));
   assert.equal(by.res_ele.total, 85); assert.equal(by.res_ele.min, 76);
-  // 5.8.3: one total per attribute (EE2): Str 12 + 30 = 42; Dex 12 and Int 12 are below 30% of it → left out
+  // 5.8.3: one total per attribute: Str 12 + 30 = 42; Dex 12 and Int 12 are below 30% of it → left out
   assert.equal(by.str.total, 42); assert.ok(!by.dex && !by.int && !by.attr_all);
   // without the site's pseudo totals (fallback Weighted Sum) Mana is its own sum …
   assert.equal(by.mana.total, 60);
