@@ -64,8 +64,11 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
     const it = item('Body Armours', 'Rusted Cuirass', ['18% increased Armour, Evasion and Energy Shield (rune)', '--------', '+125(115-129) to maximum Life', '+37(36-40)% to Cold Resistance (fractured)', '+60 to Armour', 'Something Unknown 5']);
     const q = PC.buildQuery(it, idx);
     const by = Object.fromEntries(q.used.map(u => [u.id, u.min]));
-    assert.equal(by['explicit.stat_life'], 112);
-    assert.equal(by['fractured.stat_cold'], 33);
+    // 5.8.0: life and resistances are Weighted Sum buckets over every stat variant
+    const W = q.query.query.stats.filter(g => g.type === 'weight');
+    const life = q.buckets.find(b => b.id === 'life'), res = q.buckets.find(b => b.id === 'res_ele');
+    assert.equal(life.min, 112); assert.equal(res.min, 33);
+    assert.ok(W.some(g => g.value.min === 33 && g.filters.some(f => f.id === 'fractured.stat_cold') && g.filters.some(f => f.id === 'explicit.stat_cold')), 'resist bucket covers explicit + fractured');
     assert.equal(by['explicit.stat_armour_l'], 54, 'Local variant on armour');
     assert.deepEqual(q.skipped, ['Something Unknown 5']);
     assert.ok(!q.used.some(u => /^rune\./.test(u.id)));
@@ -73,7 +76,8 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
     assert.equal(q.query.query.stats[0].type, 'and');
     assert.deepEqual(q.query.sort, { price: 'asc' });
     const rel = PC.buildQuery(it, idx, { relaxed: true });
-    assert.equal(rel.query.query.stats[0].type, 'count'); assert.equal(rel.query.query.stats[0].value.min, rel.used.length - 1);
+    assert.equal(rel.used.length, q.used.length, 'relaxed keeps every stat');
+    assert.equal(rel.buckets.find(b => b.id === 'life').min, 100, 'relaxed: 80 %');
   });
   await test('V53-PC-2 "Adds # to #" uses the average; small integers (skill levels) stay exact', () => {
     assert.equal(PC.normText('Adds 10(9-11) to 20 Physical Damage'), 'adds # to # physical damage');
@@ -114,7 +118,7 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
       if (url.endsWith('/api/trade/stats')) return ok(STATS);
       if (url.endsWith('/api/trade/static')) return ok({ result: [{ id: 'Currency', entries: [{ id: 'divine', text: 'Divine Orb' }] }] });
       if (url.endsWith('/api/trade/leagues')) return ok({ result: [{ id: 'Fate of the Vaal', realm: 'poe2', text: 'Fate of the Vaal' }, { id: 'Standard', realm: 'poe2', text: 'Standard' }] });
-      if (url.endsWith('/api/trade/price')) { const b = JSON.parse(init.body); const relaxed = b.query.query.stats[0].type === 'count';
+      if (url.endsWith('/api/trade/price')) { const b = JSON.parse(init.body); const relaxed = b.query.query.stats.some(g => g.type === 'weight' && g.value.min === 100);
         return ok(relaxed ? { total: 7, url: 'https://www.pathofexile.com/trade2/search/poe2/x/Q', listings: [{ amount: 1, currency: 'divine' }] } : { total: totalFirst, listings: [] }); }
       return { ok: false, status: 404, json: async () => ({}) };
     };

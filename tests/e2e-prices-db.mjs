@@ -24,7 +24,7 @@ startServer();
 await sleep(900);
 const URL0 = 'http://127.0.0.1:47698/';
 const browser = await playwright.chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+const ctx0 = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true }); const page = await ctx0.newPage();
 await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 const txt = s => page.textContent(s);
@@ -42,6 +42,12 @@ try {
   check('PRICE 1: finished item → estimate from trade listings, converted with the league rate', /≈ 3 Divine/.test(pb) && /60 Chaos/.test(pb), pb.slice(0, 200));
   check('PRICE 2: says how many listings and that prices are asking prices', /23/.test(pb) && /(запитувані|asking)/i.test(pb), pb.slice(0, 300));
   check('PRICE 3: 1.0 long search id accepted; link opens the same search on the trade site', /\/trade2\/search\/poe2\/Test%20League\/H4sIAAAA[A-Za-z0-9_-]+$/.test(await page.getAttribute('#priceBody a', 'href') || ''));
+  // 5.8.0: resistances searched as one Weighted Sum (45+45+45 = 135 → ≥ 121), the card says what was searched
+  await sleep(300);
+  const lastQ = JSON.parse(await fetch('http://127.0.0.1:47691/__tradelast').then(r => r.text()) || '{}');
+  const wsum = ((lastQ.query || {}).stats || []).find(g => g.type === 'weight' && g.filters.some(f => /stat_cold/.test(f.id)));
+  check('PRICE 7: resistances are one Weighted Sum over fire / cold / lightning with the 90% minimum', !!wsum && wsum.value.min === 121 && ['stat_fire', 'stat_cold', 'stat_light'].every(id => wsum.filters.some(f => f.id.endsWith(id) && f.value.weight === 1)), JSON.stringify(lastQ).slice(0, 300));
+  check('PRICE 8: the card lists what was searched (sums, minimums, your values)', /Σ/.test(await txt('#priceBody .pcsum')) && /121/.test(await txt('#priceBody .pcsum')), await txt('#priceBody'));
   check('PRICE 4: final socket step shown with its badge and noted in the price', /Greater Iron Rune/.test(await txt('#timeline')) && /(Фінал|Final)/.test(await txt('#timeline')) && /(Руна|rune)/i.test(pb));
   await paste(ITEM); await sleep(1500);
   check('PRICE 5: unfinished item → no price card', await page.$eval('#priceCard', e => e.classList.contains('hidden')));
@@ -103,13 +109,40 @@ try {
   check('COMPACT 1: compact window titled for the overlay finder and shows the newest item with its next step', (await cp.title()).startsWith('PCL Overlay') && /Kraken Track/.test(await cp.textContent('#compactBox')) && /(Наступний крок|Фінальний крок|Крафт завершено)/.test(await cp.textContent('#compactBox')), (await cp.title()) + ' | ' + (await cp.textContent('#compactBox')).slice(0, 160) + ' | ' + cpErr.join(' / ').slice(0, 300));
   check('COMPACT 2: only the compact panel is visible', await cp.evaluate(() => [...document.querySelectorAll('.top, .toolsnav, #planCard, #itemCard')].every(e => e.getClientRects().length === 0) && document.querySelector('#compactBox').getClientRects().length > 0));
   await cp.close();
+  // 5.8.0 mini overlay: the overlay page in the same browser profile follows items pasted in the main window, has a ✕
+  // that asks the service to hide it, and never writes the main window's history
+  const ov = await ctx0.newPage(); await ov.setViewportSize({ width: 400, height: 240 });
+  await ov.goto(URL0 + '?view=compact'); await sleep(800);
+  const histBefore = await page.evaluate(() => localStorage.getItem('poe2-crafting-lab-revisions-v4') || '');
+  const SYNC = 'Item Class: Boots\nRarity: Rare\nSync Stride\nFaithful Leggings\n--------\nItem Level: 81\n--------\n30% increased Movement Speed\n+30% to Fire Resistance';
+  await paste(SYNC);
+  await ov.waitForFunction(() => /Sync Stride/.test((document.querySelector('#compactBox') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  check('OVERLAY 1: a pasted item reaches the overlay window with its next step', /Sync Stride/.test(await ov.textContent('#compactBox')) && /(Наступний крок|Фінальний крок|Крафт завершено)/.test(await ov.textContent('#compactBox')), (await ov.textContent('#compactBox')).slice(0, 160));
+  const histAfter = await page.evaluate(() => localStorage.getItem('poe2-crafting-lab-revisions-v4') || '');
+  const revs = h => { try { return JSON.parse(h).revisions || []; } catch (e) { return []; } };
+  check('OVERLAY 2: the overlay did not add revisions to the main history', revs(histAfter).filter(r => /Sync Stride/.test(r.raw)).length === 1 && revs(histAfter).length === revs(histBefore).length + 1, revs(histBefore).length + ' → ' + revs(histAfter).length);
+  const hideReq = ov.waitForRequest(r => /\/api\/overlay\/hide$/.test(r.url()), { timeout: 4000 }).catch(() => null);
+  await ov.click('#cpClose');
+  check('OVERLAY 3: ✕ asks the service to hide the overlay until the next item', !!(await hideReq));
+  if (!ov.isClosed()) await ov.close();
+  await paste(ITEM); await sleep(1200); // back to the item the later checks expect
+  // 5.8.0 tutorial from the menu
+  await page.click('#tourBtn'); await page.waitForSelector('.tour .tourcard', { timeout: 4000 }).catch(() => {});
+  const tourN = await page.evaluate(() => (window.PCL.Tutorial._state.list || []).length);
+  check('TUTORIAL 1: the menu button opens the tour with its steps', tourN >= 8 && /1 \/ /.test(await txt('.tour .tourcard')), await txt('.tour .tourcard').catch(() => ''));
+  for (let i = 1; i < tourN; i++) await page.click('.tour [data-t=next]');
+  check('TUTORIAL 2: the last step closes the tour', /(Готово|Done)/.test(await txt('.tour .tourcard')));
+  await page.click('.tour .btn.primary'); await sleep(200);
+  check('TUTORIAL 3: closed, page usable again', !(await page.$('.tour')));
+  await page.click('#tourBtn'); await page.waitForSelector('.tour', { timeout: 4000 }).catch(() => {}); await page.keyboard.press('Escape'); await sleep(150);
+  check('TUTORIAL 4: Esc closes it', !(await page.$('.tour')));
   check('COMPACT 3: main window offers the overlay button in the desktop app', !(await page.$eval('#overlayBtn', e => e.classList.contains('hidden'))));
   // what's new: a stored older version shows the notes once
   const wn = await browser.newPage();
-  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.4.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
+  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.6.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
   await wn.goto(URL0); await sleep(1200);
   const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
-  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /5\.5\.1/.test(wnText) && /5\.5\.0/.test(wnText) && !/5\.4\.0/.test(wnText), wnText.slice(0, 120));
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /5\.7\.0/.test(wnText) && /5\.6\.2/.test(wnText) && !/5\.6\.0/.test(wnText), wnText.slice(0, 120));
   await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
   check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
   await wn.close();

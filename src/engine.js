@@ -141,7 +141,7 @@
     const quality = Quality.classify(item, { mods, target, capacity, profile, pool }, { purpose: opts.purpose, labels, build: opts.build, market: opts.market || null });
     for (const q of quality) {
       const a = mods.find(x => x.index === q.index); if (!a) continue;
-      a.quality = q.rec; a.replaceable = q.replaceable; a.locked = q.locked; a.qualityScore = q.score;
+      a.quality = q.rec; a.replaceable = q.replaceable; a.locked = q.locked; a.qualityScore = q.score; a.junk = !!(q.factors && q.factors.junk) && !a.fractured && !a.locked;
       if (q.rec === 'KEEP' || q.locked) a.protected = true;
       if (q.rec === 'REPLACE' && !a.fractured) a.protected = false;
     }
@@ -190,7 +190,7 @@
   // ------------------------------------------------------------------ abstract state
   function initialState(item, ax) {
     const toEntry = a => ({ index: a.index, side: a.side, category: a.mark ? 'abyssal_mark' : a.category, family: a.family, verdict: a.verdict, weight: a.weight, fractured: a.fractured, modLevel: a.modLevel, existing: true,
-      protected: a.protected, desecrated: a.desecrated, unrevealed: a.unrevealed, mark: a.mark, minModLevel: a.minModLevel, crafted: a.crafted, marker: a.marker, tier: a.tier, replaceable: a.replaceable, locked: a.locked, quality: a.quality, qualityScore: a.qualityScore });
+      protected: a.protected, desecrated: a.desecrated, unrevealed: a.unrevealed, mark: a.mark, minModLevel: a.minModLevel, crafted: a.crafted, marker: a.marker, tier: a.tier, replaceable: a.replaceable, locked: a.locked, junk: a.junk, quality: a.quality, qualityScore: a.qualityScore });
     return {
       rarity: item.rarity, P: ax.mods.filter(a => a.side === 'Prefix').map(toEntry), S: ax.mods.filter(a => a.side === 'Suffix').map(toEntry),
       unknown: ax.mods.filter(a => !a.side).length, desecrated: item.mods.some(m => m.desecrated), fractured: item.mods.some(m => m.fractured), corrupted: item.flags.corrupted,
@@ -214,7 +214,9 @@
    * and price when known. Resistance is not picked by default: the profile (e.g. Magic Find → Rarity) decides.
    */
   /** Perfect Essence of Battle record for an item class (data: melee / bow variants have different family ids). */
-  function peobFor(cls) { return cls ? Data.ESSENCES.find(e => e.name === 'Perfect Essence of Battle' && e.byClass && e.byClass[cls]) || null : null; }
+  // Perfect skill-level Essence of the class: Battle (+2/+3 Attack / Melee skills, martial) or, since 5.8.1, Sorcery
+  // (+2 wand / +3 staff Spell skills). Its side comes from the data (1.0 moved caster gem levels to Prefixes on wands).
+  function peobFor(cls) { return cls ? Data.ESSENCES.find(e => e.grade === 'perfect' && e.category === 'skill_level' && /^Perfect Essence of (Battle|Sorcery)$/.test(e.name) && e.byClass && e.byClass[cls]) || null : null; }
   function itemClassOf(profile) { return profile && profile.itemClass || null; }
 
   function chooseEssence(ctx, state) {
@@ -251,7 +253,7 @@
       const etype = (/(Physical|Fire|Cold|Lightning|Chaos)/.exec(e.template || '') || [])[1];
       const affinity = e.category === 'damage' && etype && ctx.damageTypes.size ? (ctx.damageTypes.has(etype) ? 20 : -20) : 0;
       // classes with Perfect Essence of Battle: the crafted slot / Suffix room is kept for it (user rule; Diztoh, Chiba)
-      const keepForBattle = e.side === 'Suffix' && peobFor(Data.normalizeClass(cls)) ? -40 : 0;
+      const peK = peobFor(Data.normalizeClass(cls)), keepForBattle = peK && e.side === peK.side && e.id !== peK.id ? -40 : 0;
       const score = w + (lifeFirst && e.category === 'life' ? 50 : 0) + affinity + keepForBattle;
       return { id: e.id, name: e.name, side: e.side, category: e.category, grade: e.grade, range: e.byClass[cls], weight: w, score, lifeFirst: lifeFirst && e.category === 'life', ok, why, price: prices && typeof prices[e.id] === 'number' ? prices[e.id] : null, icon: e.icon };
     });
@@ -636,14 +638,16 @@
       // ---- Perfect Essence of Battle (+2/+3 to Level of all Attack Skills) on an attack weapon — Diztoh 2H-sword route:
       // Omen of Dextral Crystallisation makes the Essence remove a Suffix; with exactly ONE Suffix that removal is known.
       // Essence mods are crafted: one crafted mod per item unless Astrid's Creativity is socketed (+1).
-      if (!s.peobDone && strategy !== 'safe' && s.S.some(m => !m.fractured && !m.unrevealed && !m.marker)) {
-        // deferred until the Suffix side holds at least one mod the Omen of Dextral Crystallisation can remove (Chiba crossbow: after the Exalts)
+      const peNow = !s.peobDone ? peobFor(Data.normalizeClass(ctx.itemClass)) : null;
+      const peSide = peNow ? peNow.side : 'Suffix', peKey = peSide === 'Prefix' ? 'P' : 'S';
+      if (!s.peobDone && strategy !== 'safe' && s[peKey].some(m => !m.fractured && !m.unrevealed && !m.marker)) {
+        // deferred until that side holds at least one mod the Crystallisation Omen can remove (Chiba crossbow: after the Exalts)
         s.peobDone = true;
-        const pe = peobFor(Data.normalizeClass(ctx.itemClass));
-        const wants = pe && missingSlots(ctx, s, 'Suffix', { essenceOnly: true }).some(m => m.category === 'skill_level') && ![...s.P, ...s.S].some(m => m.category === 'skill_level');
-        const suf = s.S.filter(m => !m.fractured && !m.unrevealed && !m.marker);
-        const lockedSuf = s.S.some(m => m.locked || m.fractured);
-        const ok = wants && suf.length >= 1 && !lockedSuf && suf.every(m => (m.weight || 0) < 100 && !m.locked);
+        const pe = peNow;
+        const wants = pe && missingSlots(ctx, s, peSide, { essenceOnly: true }).some(m => m.category === 'skill_level') && ![...s.P, ...s.S].some(m => m.category === 'skill_level');
+        const sideMods = s[peKey].filter(m => !m.fractured && !m.unrevealed && !m.marker);
+        const lockedSide = s[peKey].some(m => m.locked || m.fractured);
+        const ok = wants && sideMods.length >= 1 && !lockedSide && sideMods.every(m => (m.weight || 0) < 100 && !m.locked);
         if (ok) {
           const craftedUsed = [...s.P, ...s.S].filter(m => m.crafted).length;
           const limit = Data.CRAFTED.limit + (s.astrid ? Data.CRAFTED.astrid.extra : 0);
@@ -653,12 +657,12 @@
             push({ kind: 'astrid', components: comps, deterministic: true, needsSocket: !item.sockets, reason: 'crafted_limit' }, n0);
             Object.assign(s, n0);
           }
-          const victim = suf.length === 1 ? suf[0] : null;
-          const n1 = clone(s); n1.S = n1.S.filter(m => !victim || m !== n1.S[s.S.indexOf(victim)]);
-          if (!victim) n1.S = n1.S.slice(0, n1.S.length - 1); // one random Suffix goes — which one is unknown
-          put(n1, 'Suffix', { category: 'skill_level', family: pe.family, planned: true, guaranteed: true, crafted: true, range: pe.byClass[Data.normalizeClass(ctx.itemClass)] });
-          push({ kind: 'essence_rare', components: [comp('omen', 'omen-dextral-crystallisation'), comp('essence', pe.id)], essence: pe, side: 'Suffix', deterministic: !!victim, random: !victim,
-            removes: victim, atRisk: victim ? [] : suf.map(m => ({ index: m.index, category: m.category })), removalPool: suf.length }, n1);
+          const victim = sideMods.length === 1 ? sideMods[0] : null;
+          const n1 = clone(s); n1[peKey] = n1[peKey].filter(m => !victim || m !== n1[peKey][s[peKey].indexOf(victim)]);
+          if (!victim) n1[peKey] = n1[peKey].slice(0, n1[peKey].length - 1); // one random mod of that side goes — which one is unknown
+          put(n1, peSide, { category: 'skill_level', family: pe.family, planned: true, guaranteed: true, crafted: true, range: pe.byClass[Data.normalizeClass(ctx.itemClass)] });
+          push({ kind: 'essence_rare', components: [comp('omen', peSide === 'Prefix' ? 'omen-sinistral-crystallisation' : 'omen-dextral-crystallisation'), comp('essence', pe.id)], essence: pe, side: peSide, deterministic: !!victim, random: !victim,
+            removes: victim, atRisk: victim ? [] : sideMods.map(m => ({ index: m.index, category: m.category })), removalPool: sideMods.length }, n1);
           continue;
         }
       }
@@ -671,8 +675,10 @@
           const arr2 = sd === 'Prefix' ? s.P : s.S, miss2 = sd === 'Prefix' ? mp : ms;
           const free2 = free(ctx, s, sd);
           const need = Math.max(0, miss2.length - free2);
-          arr2.filter(isVictim)
-            .sort((a, b) => a.weight - b.weight).slice(0, need).forEach(v => victimsAll.push(v));
+          // 5.8.0 (user rule): every junk mod is marked, even with no target missing on its side
+          arr2.filter(m => isVictim(m) && m.junk).forEach(v => victimsAll.push(v));
+          arr2.filter(m => isVictim(m) && !m.junk)
+            .sort((a, b) => a.weight - b.weight).slice(0, Math.max(0, need - victimsAll.filter(v => v.side === sd).length)).forEach(v => victimsAll.push(v));
         }
         for (const v of victimsAll) {
           const mat = forgeFor(v.side, s);
@@ -683,8 +689,9 @@
       };
       // User rule (5.6.2): junk mods that block a target go to Varric's Reforging Bench FIRST — the bench step does not
       // depend on later random adds, and the single Reforging comes before them.
-      if (strategy !== 'safe' && s.rarity === 'Rare' && forgeOK(s) && !steps.some(x => x.kind === 'reforge') &&
-          SIDES.some(sd => { const arr = sd === 'Prefix' ? s.P : s.S, miss = sd === 'Prefix' ? mp : ms; return arr.some(isVictim) && miss.length > free(ctx, s, sd); })) { doForge(); continue; }
+      if (s.rarity === 'Rare' && forgeOK(s) && !steps.some(x => x.kind === 'reforge') &&
+          ([...s.P, ...s.S].some(m => m.junk && isVictim(m)) || (strategy !== 'safe' &&
+          SIDES.some(sd => { const arr = sd === 'Prefix' ? s.P : s.S, miss = sd === 'Prefix' ? mp : ms; return arr.some(isVictim) && miss.length > free(ctx, s, sd); })))) { doForge(); continue; }
 
       // Build goals reached (or nothing useful left to add): stop — open slots are optional, never filled "because empty".
       if (!ax.fillAll && s.rarity === 'Rare' && fp + fs - (s.unknown || 0) > 0) {
@@ -780,10 +787,10 @@
         const miss = side === 'Prefix' ? mp : ms;
         const arr = side === 'Prefix' ? s.P : s.S;
         return miss.length && arr.some(isVictim);
-      });
+      }) || ['Suffix', 'Prefix'].find(side => (side === 'Prefix' ? s.P : s.S).some(m => m.junk && isVictim(m))); // 5.8.0: junk is never kept
       if (!replaceSide || strategy === 'safe' || steps.some(x => (['replace', 'abyss_replace', 'light_annul', 'forgemark'].includes(x.kind) && x.side === replaceSide) || x.kind === 'reforge' && x.marks.some(mk => mk.side === replaceSide))) break;
       const arr = replaceSide === 'Prefix' ? s.P : s.S;
-      const victims = arr.filter(isVictim).sort((a, b) => a.weight - b.weight || (a.qualityScore || 0) - (b.qualityScore || 0));
+      const victims = arr.filter(isVictim).sort((a, b) => (b.junk ? 1 : 0) - (a.junk ? 1 : 0) || a.weight - b.weight || (a.qualityScore || 0) - (b.qualityScore || 0));
       const victim = victims[0];
       const all = [...s.P, ...s.S].filter(m => !m.fractured);
       const levels = all.map(m => m.modLevel).filter(v => v !== null && v !== undefined);
@@ -796,7 +803,7 @@
       const miss = replaceSide === 'Prefix' ? mp : ms;
       const atRisk = arr.filter(m => m !== victim && !m.fractured && (m.verdict === 'core' || m.verdict === 'target' || m.quality === 'KEEP' || m.locked));
       const n = clone(s); const narr = replaceSide === 'Prefix' ? n.P : n.S; narr.splice(narr.indexOf(victim), 1);
-      put(n, replaceSide, { category: miss[0].category, planned: true, hopeful: true });
+      put(n, replaceSide, miss[0] ? { category: miss[0].category, planned: true, hopeful: true } : { category: null, planned: true, filler: true }); // junk-only side: any mod beats junk
       if (victim.desecrated && !uniqueLowest) {
         // Omen of Light + Annulment removes only Desecrated mods: deterministic when exactly one is present.
         const m2 = clone(s); const a2 = replaceSide === 'Prefix' ? m2.P : m2.S; a2.splice(a2.indexOf(victim), 1); m2.desecrated = false;
@@ -829,7 +836,7 @@
         push({ kind: 'replace', method: 'whittling', side: replaceSide, attempt: 1, orb: corb, components: [comp('omen', 'omen-whittling'), comp('currency', corb.chosen)], random: true, removes: victim, candidates: lowestSet.map(m => m.index), modLevel: lowest, removalDeterministic: true, atRisk: [], odds: candidates(ctx, Object.assign(clone(s), { [replaceSide === 'Prefix' ? 'P' : 'S']: arr.filter(m => m !== victim) }), replaceSide, 0) }, n);
       } else if (forgeOK(s) && strategy !== 'safe') {
         doForge(); continue;
-      } else if (strategy === 'high' && replaceSide === 'Prefix' && miss[0].category === 'speed' && ctx.itemClass === 'Boots' && ![...s.P, ...s.S].some(m => m.crafted)) {
+      } else if (strategy === 'high' && replaceSide === 'Prefix' && miss[0] && miss[0].category === 'speed' && ctx.itemClass === 'Boots' && ![...s.P, ...s.S].some(m => m.crafted)) {
         push({ kind: 'replace', method: 'hysteria', side: 'Prefix', attempt: 1, components: [comp('omen', 'omen-sinistral-crystallisation'), comp('essence', 'essence-hysteria')], deterministicAdd: true, removes: null, removalPool: arr.length, atRisk }, n);
       } else {
         push({ kind: 'replace', method: 'erasure', side: replaceSide, attempt: 1, components: [comp('omen', replaceSide === 'Prefix' ? 'omen-sinistral-erasure' : 'omen-dextral-erasure'), comp('currency', 'chaos')], random: true, removes: victim, removalPool: arr.filter(m => !m.fractured).length, atRisk, odds: candidates(ctx, Object.assign(clone(s), { [replaceSide === 'Prefix' ? 'P' : 'S']: arr.filter(m => m !== victim) }), replaceSide, 0) }, n);

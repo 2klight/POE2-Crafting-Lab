@@ -2454,5 +2454,241 @@
  "Рынок: ": [
   "Ринок: ",
   "Market: "
+ ],
+ "Как пользоваться приложением": [
+  "Як користуватися застосунком",
+  "How to use the app"
+ ],
+ "Короткий тур по главному экрану: 1–2 минуты. Листайте кнопками «Далее» и «Назад» или стрелками на клавиатуре; Esc — закрыть.": [
+  "Короткий тур головним екраном: 1–2 хвилини. Гортайте кнопками «Далі» й «Назад» або стрілками на клавіатурі; Esc — закрити.",
+  "A short tour of the main screen: 1–2 minutes. Use Next and Back or the arrow keys; Esc closes it."
+ ],
+ "Вставьте предмет": [
+  "Вставте предмет",
+  "Paste an item"
+ ],
+ "В игре наведите курсор на предмет и нажмите Ctrl+C. Затем вставьте текст сюда (Ctrl+V) или нажмите кнопку вставки. В приложении для Windows можно не переключаться из игры: нажмите горячую клавишу (по умолчанию Ctrl+Shift+V).": [
+  "У грі наведіть курсор на предмет і натисніть Ctrl+C. Потім вставте текст сюди (Ctrl+V) або натисніть кнопку вставлення. У застосунку для Windows можна не перемикатися з гри: натисніть гарячу клавішу (за замовчуванням Ctrl+Shift+V).",
+  "In the game, hover over the item and press Ctrl+C. Then paste the text here (Ctrl+V) or press the paste button. In the Windows app you can stay in the game: press the hotkey (Ctrl+Shift+V by default)."
+ ],
+ "Разбор предмета": [
+  "Розбір предмета",
+  "Item breakdown"
+ ],
+ "Здесь моды предмета: Prefix / Suffix, тир и оценка — оставить (KEEP), заменить (REPLACE) или по ситуации. Мусорные моды (регенерация здоровья и маны, снижение требований к атрибутам, радиус освещения и т. п.) всегда идут на замену.": [
+  "Тут моди предмета: Prefix / Suffix, тир і оцінка — залишити (KEEP), замінити (REPLACE) або за ситуацією. Сміттєві моди (регенерація здоров'я й мани, зниження вимог до атрибутів, радіус освітлення тощо) завжди йдуть на заміну.",
+  "The item's mods: Prefix / Suffix, tier and verdict — keep (KEEP), replace (REPLACE) or situational. Junk mods (life and mana regeneration, reduced attribute requirements, light radius and similar) are always replaced."
+ ],
+ "Цель крафта": [
+  "Ціль крафту",
+  "Craft target"
+ ],
+ "Что должно получиться: какие моды нужны на каждой стороне. Выберите назначение предмета и билд — цель подстроится. Галочка «Останавливаться на целях билда» завершает крафт, когда нужные моды уже есть.": [
+  "Що має вийти: які моди потрібні на кожній стороні. Оберіть призначення предмета й білд — ціль підлаштується. Галочка «Зупинятися на цілях білда» завершує крафт, коли потрібні моди вже є.",
+  "What the result should be: which mods each side needs. Pick the item's purpose and your build and the target adapts. The \"Stop at build goals\" checkbox ends the craft once the needed mods are there."
+ ],
+ "План крафта": [
+  "План крафту",
+  "Crafting plan"
+ ],
+ "Шаги по порядку, с иконками валюты, Essence и Omen. Сделайте первый шаг в игре, снова скопируйте предмет и вставьте — план пересчитается от нового состояния.": [
+  "Кроки по черзі, з іконками валюти, Essence та Omen. Зробіть перший крок у грі, знову скопіюйте предмет і вставте — план перерахується від нового стану.",
+  "Steps in order, with currency, Essence and Omen icons. Do the first step in the game, copy the item again and paste it — the plan is recalculated from the new state."
+ ],
+ "Цена на трейде": [
+  "Ціна на трейді",
+  "Trade price"
+ ],
+ "Для готового предмета приложение само ищет похожие на официальном трейде. Сопротивления, атрибуты, жизнь и ману оно ищет суммой (Weighted Sum), как опытный покупатель. «Что искали на трейде» показывает сам запрос.": [
+  "Для готового предмета застосунок сам шукає схожі на офіційному трейді. Опори, атрибути, життя й ману він шукає сумою (Weighted Sum), як досвідчений покупець. «Що шукали на трейді» показує сам запит.",
+  "For a finished item the app searches the official trade site for similar ones. Resistances, attributes, life and mana are searched as sums (Weighted Sum), the way an experienced buyer does. \"What was searched on trade\" shows the query itself."
+ ],
+ "Проверка замены": [
+  "Перевірка заміни",
+  "Replacement check"
+ ],
+ "Если мод под вопросом (например, атрибут вместо недостающего сопротивления), приложение сравнивает цены: предмет сейчас, с лучшим модом и без мода — и говорит, окупается ли замена.": [
+  "Якщо мод під питанням (наприклад, атрибут замість відсутньої опори), застосунок порівнює ціни: предмет зараз, з кращим модом і без мода — і каже, чи окупиться заміна.",
+  "If a mod is questionable (say, an attribute instead of a missing resistance), the app compares prices: the item now, with a better mod and without the mod — and tells you whether replacing pays off."
+ ],
+ "Сколько стоит предмет сейчас и после плана, во сколько обойдётся крафт и сколько попыток он может занять, оставаясь в плюсе.": [
+  "Скільки коштує предмет зараз і після плану, у скільки обійдеться крафт і скільки спроб він може зайняти, залишаючись у плюсі.",
+  "What the item is worth now and after the plan, what the craft costs and how many attempts it can take while staying profitable."
+ ],
+ "Настройки": [
+  "Налаштування",
+  "Settings"
+ ],
+ "Горячая клавиша, тема оформления и мини-оверлей: после каждого предмета поверх игры появится маленькое окно со следующим шагом. ✕ скрывает его до следующего предмета.": [
+  "Гаряча клавіша, тема оформлення й міні-оверлей: після кожного предмета поверх гри з'явиться маленьке вікно з наступним кроком. ✕ ховає його до наступного предмета.",
+  "Hotkey, theme and the mini overlay: after each item a small window with the next step appears on top of the game. ✕ hides it until the next item."
+ ],
+ "Мини-оверлей вручную": [
+  "Міні-оверлей вручну",
+  "Mini overlay on demand"
+ ],
+ "Эта кнопка открывает окно со следующим шагом поверх игры прямо сейчас.": [
+  "Ця кнопка відкриває вікно з наступним кроком поверх гри просто зараз.",
+  "This button opens the next-step window on top of the game right now."
+ ],
+ "Инструменты и гайды": [
+  "Інструменти й гайди",
+  "Tools and guides"
+ ],
+ "Слева — курсы валют, симуляторы, поиск модов, экспорт плана и «Лучшие гайды» с проверенными рецептами.": [
+  "Ліворуч — курси валют, симулятори, пошук модів, експорт плану й «Найкращі гайди» з перевіреними рецептами.",
+  "On the left: currency rates, simulators, mod search, plan export and Best Guides with checked recipes."
+ ],
+ "Совет неверный?": [
+  "Порада хибна?",
+  "Wrong advice?"
+ ],
+ "Если план кажется ошибочным, нажмите эту кнопку: сохранится отчёт с предметом и планом — его можно отправить автору.": [
+  "Якщо план здається хибним, натисніть цю кнопку: збережеться звіт із предметом і планом — його можна надіслати авторові.",
+  "If the plan looks wrong, press this button: a report with the item and the plan is saved, and you can send it to the author."
+ ],
+ "Готово": [
+  "Готово",
+  "Done"
+ ],
+ "Начните с любого предмета из игры. Тур можно открыть снова кнопкой «Обучение» в меню.": [
+  "Почніть із будь-якого предмета з гри. Тур можна відкрити знову кнопкою «Навчання» в меню.",
+  "Start with any item from the game. You can open the tour again with the Tutorial button in the menu."
+ ],
+ "Обучение": [
+  "Навчання",
+  "Tutorial"
+ ],
+ "Закрыть": [
+  "Закрити",
+  "Close"
+ ],
+ "Пропустить": [
+  "Пропустити",
+  "Skip"
+ ],
+ "Назад": [
+  "Назад",
+  "Back"
+ ],
+ "Далее": [
+  "Далі",
+  "Next"
+ ],
+ "Σ сопротивлений стихиям": [
+  "Σ опорів стихіям",
+  "Σ elemental resistances"
+ ],
+ "Σ атрибутов": [
+  "Σ атрибутів",
+  "Σ attributes"
+ ],
+ "Жизнь": [
+  "Життя",
+  "Life"
+ ],
+ "Мана": [
+  "Мана",
+  "Mana"
+ ],
+ "Броня": [
+  "Броня",
+  "Armour"
+ ],
+ "Уклонение": [
+  "Ухилення",
+  "Evasion"
+ ],
+ "Энергощит": [
+  "Енергощит",
+  "Energy Shield"
+ ],
+ "Физ. DPS": [
+  "Фіз. DPS",
+  "Physical DPS"
+ ],
+ "Стихийный DPS": [
+  "Стихійний DPS",
+  "Elemental DPS"
+ ],
+ "Мини-оверлей: после каждого предмета показывать поверх игры маленькое окно со следующим шагом и ценой (✕ — скрыть до следующего предмета)": [
+  "Міні-оверлей: після кожного предмета показувати поверх гри маленьке вікно з наступним кроком і ціною (✕ — сховати до наступного предмета)",
+  "Mini overlay: after each item show a small window with the next step and price on top of the game (✕ hides it until the next item)"
+ ],
+ "Точных совпадений нет: все минимумы снижены до 80% (ни один мод не убран).": [
+  "Точних збігів немає: усі мінімуми знижено до 80% (жоден мод не прибрано).",
+  "No exact matches: every minimum lowered to 80% (no mod removed)."
+ ],
+ "Мусорные моды в поиск не включены: ": [
+  "Сміттєві моди до пошуку не включено: ",
+  "Junk mods left out of the search: "
+ ],
+ "Не найдено среди статов трейда: ": [
+  "Не знайдено серед статів трейду: ",
+  "Not found among the trade stats: "
+ ],
+ "у вас": [
+  "у вас",
+  "yours"
+ ],
+ "Что искали на трейде": [
+  "Що шукали на трейді",
+  "What was searched on trade"
+ ],
+ "Сопротивления, атрибуты, жизнь и мана ищутся суммой (Weighted Sum), как на сайте трейда: «все сопротивления» = 3, двойное = 2. Минимумы — 90% ваших значений.": [
+  "Опори, атрибути, життя й мана шукаються сумою (Weighted Sum), як на сайті трейду: «усі опори» = 3, подвійна = 2. Мінімуми — 90% ваших значень.",
+  "Resistances, attributes, life and mana are searched as sums (Weighted Sum), as on the trade site: \"all resistances\" counts 3, a double one 2. Minimums are 90% of your values."
+ ],
+ "Скрыть до следующего предмета": [
+  "Сховати до наступного предмета",
+  "Hide until the next item"
+ ],
+ "шагов в плане: ": [
+  "кроків у плані: ",
+  "steps in the plan: "
+ ],
+ "регенерация здоровья": [
+  "регенерація здоров'я",
+  "life regeneration"
+ ],
+ "регенерация маны": [
+  "регенерація мани",
+  "mana regeneration"
+ ],
+ "Активируйте Omen of Sinistral Crystallisation, затем примените ": [
+  "Активуйте Omen of Sinistral Crystallisation, потім застосуйте ",
+  "Activate Omen of Sinistral Crystallisation, then apply "
+ ],
+ "Лучший Prefix оружия заклинателя: +": [
+  "Найкращий Prefix зброї заклинача: +",
+  "The best Prefix of a caster weapon: +"
+ ],
+ " к уровню всех заклинаний (в 1.0 это Prefix). Perfect Essence удаляет один случайный мод; Omen ограничивает удаление Prefix, поэтому Suffix (скорость чарования, крит) защищены.": [
+  " до рівня всіх заклинань (у 1.0 це Prefix). Perfect Essence видаляє один випадковий мод; Omen обмежує видалення Prefix, тому Suffix (швидкість чарування, крит) захищені.",
+  " to Level of all Spell Skills (a Prefix in 1.0). A Perfect Essence removes one random mod; the Omen limits the removal to Prefixes, so the Suffixes (cast speed, crit) are safe."
+ ],
+ " Prefix сейчас один — удалится именно ": [
+  " Prefix зараз один — видалиться саме ",
+  " There is one Prefix now — exactly this one is removed: "
+ ],
+ " Prefix несколько — удалится случайный из ": [
+  " Prefix кілька — видалиться випадковий із ",
+  " There are several Prefixes — a random one of "
+ ],
+ "Удаление предсказуемо: Prefix один.": [
+  "Видалення передбачуване: Prefix один.",
+  "The removal is predictable: one Prefix."
+ ],
+ "Какой Prefix удалится — случайно.": [
+  "Який Prefix видалиться — випадково.",
+  "Which Prefix is removed is random."
+ ],
+ "Без Omen of Sinistral Crystallisation Essence может удалить Suffix со скоростью чарования.": [
+  "Без Omen of Sinistral Crystallisation Essence може видалити Suffix зі швидкістю чарування.",
+  "Without Omen of Sinistral Crystallisation the Essence can remove the cast speed Suffix."
+ ],
+ "Дальше — урон-префиксы через Exalted / Jawbone.": [
+  "Далі — урон-префікси через Exalted / Jawbone.",
+  "Next: damage Prefixes with Exalts / a Jawbone."
  ]
 }

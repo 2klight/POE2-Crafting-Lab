@@ -138,7 +138,7 @@ test('TEST C — low value modifier: Fire/Cold/MS KEEP, low Life Regeneration RE
   const it = item('Rare', [MS, COLD, FIRE, REGEN]);
   const an = Engine.evaluate(it);
   assert.equal(q(an, 'fire_res').rec, 'KEEP'); assert.equal(q(an, 'cold_res').rec, 'KEEP'); assert.equal(q(an, 'movement_speed').rec, 'KEEP');
-  const rg = q(an, 'life_regen'); assert.equal(rg.rec, 'REPLACE'); assert.ok(rg.reasons[0].includes('Life Regeneration'));
+  const rg = q(an, 'life_regen'); assert.equal(rg.rec, 'REPLACE'); assert.equal(rg.factors.junk, 'life_regen', '5.8.0: Life Regeneration is junk');
   const rep = Quality.replacementOptions(it, an, rg.index);
   const fm = rep.options.find(o => o.id === 'forgemark:incurable-hide');
   assert.ok(fm && !fm.blocked && fm.targeted); assert.ok(fm.outcomes.rows.length > 1 && fm.pUseful > 0 && fm.pUseful < 1, 'result is random, not guaranteed');
@@ -170,11 +170,10 @@ test('Maximum Life vs Life Regeneration are different categories with different 
   assert.equal(q(an, 'life_flat').factors.category, 'life'); assert.equal(q(an, 'life_regen').factors.category, 'regen');
   assert.notEqual(q(an, 'life_flat').rec, 'REPLACE'); assert.equal(q(an, 'life_regen').rec, 'REPLACE');
 });
-test('TEST E — Regeneration build: Life Regeneration is not removed automatically', () => {
+test('TEST E — 5.8.0 user rule: Life Regeneration is junk even for the Regeneration purpose', () => {
   const it = item('Rare', [MS, LIFE, INC, COLD, FIRE, REGEN]);
   const an = Engine.evaluate(it, { purpose: 'regen' });
-  assert.notEqual(q(an, 'life_regen').rec, 'REPLACE');
-  for (const k of ['safe', 'optimal', 'high']) assert.ok(!an.strategies[k].steps.some(s => s.removes && it.mods[s.removes.index] && it.mods[s.removes.index].family === 'life_regen'));
+  assert.equal(q(an, 'life_regen').rec, 'REPLACE');
   // the default profile replaces it
   const def = Engine.evaluate(it);
   assert.ok(def.strategies.optimal.steps.some(s => s.removes && it.mods[s.removes.index].family === 'life_regen'));

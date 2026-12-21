@@ -335,6 +335,15 @@
       case 'essence_rare': {
         const e = step.essence, r = e.byClass[an.item.itemClass] || [];
         const v = step.removes ? '«' + modText(an, step.removes.index) + '»' : null;
+        if (step.side === 'Prefix') { // 5.8.1: Perfect Essence of Sorcery on a wand — spell levels are a Prefix in 1.0
+          d.title = 'Omen of Sinistral Crystallisation + ' + e.name;
+          d.action = _T('Активируйте Omen of Sinistral Crystallisation, затем примените ') + e.name + '.';
+          d.reason = _T('Лучший Prefix оружия заклинателя: +') + r[0] + _T(' к уровню всех заклинаний (в 1.0 это Prefix). Perfect Essence удаляет один случайный мод; Omen ограничивает удаление Prefix, поэтому Suffix (скорость чарования, крит) защищены.') +
+            (v ? _T(' Prefix сейчас один — удалится именно ') + v + '.' : _T(' Prefix несколько — удалится случайный из ') + step.removalPool + '.');
+          d.expected = 'Prefix: +' + r[0] + ' to Level of all Spell Skills.'; d.risk = v ? _T('Удаление предсказуемо: Prefix один.') : _T('Какой Prefix удалится — случайно.'); d.riskLevel = v ? 'low' : 'medium';
+          d.failures = [_T('Без Omen of Sinistral Crystallisation Essence может удалить Suffix со скоростью чарования.')]; d.next = _T('Дальше — урон-префиксы через Exalted / Jawbone.');
+          break;
+        }
         d.title = 'Omen of Dextral Crystallisation + ' + e.name;
         d.action = _T('Активируйте Omen of Dextral Crystallisation, затем примените ') + e.name + '.';
         d.reason = _T('Лучший Suffix атакующего оружия: +') + r[0] + _T(' к уровню всех умений атаки. Perfect Essence удаляет один случайный мод (Removes one random modifier); Omen ограничивает удаление Suffix, поэтому Prefix (физ. урон) защищены.') +

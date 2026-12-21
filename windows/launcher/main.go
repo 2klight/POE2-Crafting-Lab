@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -120,7 +121,13 @@ func main() {
 		// the downloaded, verified Setup.exe runs detached; it stops this service (run.json → /api/quit) before replacing files
 		RunInstaller: func(path string, args ...string) error { return win.Start(path, args...) },
 		// links from the page open in the system's default browser, not in the app window's Edge/Chrome profile
-		OpenURL: win.OpenWithShell, ShowOverlay: func() error { showOverlay(appURL); return nil }})
+		OpenURL: win.OpenWithShell, ShowOverlay: func() error { showOverlay(appURL); return nil },
+		HideOverlay: func() error {
+			if x, y, ok := win.HideOverlay(); ok {
+				saveOverlayPos(x, y)
+			}
+			return nil
+		}})
 	// Global hotkey: the player copies an item in the game (the game's own Ctrl+C), presses the hotkey, and the
 	// clipboard text goes to the open page. With no window open, a new one opens and picks the item up.
 	hk := win.StartHotkeys(func() {
@@ -147,17 +154,43 @@ func main() {
 	}
 }
 
-// showOverlay raises the compact window above the game without taking its keyboard focus, or opens it (top-right
-// corner, 460×340) when it is not open; the new page reads the newest item from /api/clip/last.
+// Mini overlay (5.8.0): a small window with the next step, on top of the game, without taking the keyboard.
+const overlayW, overlayH = 400, 240
+
+type overlayPos struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+func overlayPosFile() string { return filepath.Join(win.DataRoot(), "overlay-pos.json") }
+
+// saveOverlayPos remembers where the player left the overlay (written when it is hidden with its ✕).
+func saveOverlayPos(x, y int) {
+	if b, err := json.Marshal(overlayPos{x, y}); err == nil {
+		_ = os.WriteFile(overlayPosFile(), b, 0o644)
+	}
+}
+
+func loadOverlayPos() (int, int) {
+	var p overlayPos
+	if b, err := os.ReadFile(overlayPosFile()); err == nil && json.Unmarshal(b, &p) == nil {
+		return p.X, p.Y
+	}
+	return -1, -1
+}
+
+// showOverlay shows the overlay again where it was (also after its ✕), or opens it at the remembered place (top-right
+// corner the first time); the new page loads the newest item itself.
 func showOverlay(appURL string) {
-	if win.ShowOverlay(false, 0, 0) {
+	if win.ShowOverlay(false, 0, 0, 0, 0) {
 		return
 	}
 	openWindow(appURL + "?view=compact")
 	go func() {
+		x, y := loadOverlayPos()
 		for i := 0; i < 40; i++ {
 			time.Sleep(250 * time.Millisecond)
-			if win.ShowOverlay(true, 460, 340) {
+			if win.ShowOverlay(true, x, y, overlayW, overlayH) {
 				return
 			}
 		}

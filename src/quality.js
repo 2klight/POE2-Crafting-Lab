@@ -111,8 +111,9 @@
     { id: 'stun_threshold', families: ['stunthreshold', 'increasedstunthreshold', 'increasedstunthresholdifnorecentstun', 'stunthresholdduringparry'], re: /Stun Threshold/i, label: 'порог оглушения' },
     { id: 'thorns', families: ['thorns'], re: /Thorns damage/i, notOn: ['weapon'], label: 'Thorns' },
     { id: 'ailment_on_you', families: ['reducedailmentduration', 'reducedailmentduration_s', 'reducedailmentduration_s_s', 'reducedselfigniteduration'], re: /reduced (Freeze|Ignite|Chill|Poison|Shock|Bleeding) Duration on you/i, label: 'длительность состояний на вас' },
-    { id: 'regen_rate', families: ['liferegenerationrate'], re: /increased Life Regeneration rate$/i, unlessPurpose: ['regen'], label: '% скорости регенерации здоровья' },
-    { id: 'mana_regen', families: ['manaregeneration'], re: /increased Mana Regeneration Rate/i, unlessBuild: ['caster'], label: 'регенерация маны (не кастер)' }
+    // 5.8.0 (user rule): life and mana regeneration are never worth a slot — any build, any purpose
+    { id: 'life_regen', families: ['liferegeneration', 'liferegenerationrate', 'liferegenerationpluspercentwhilemoving'], re: /^[+]?[\d.]+ Life Regeneration per second$|increased Life Regeneration rate|^Regenerate [\d.]+% of maximum Life per second$/i, label: 'регенерация здоровья' },
+    { id: 'mana_regen', families: ['manaregeneration'], re: /increased Mana Regeneration Rate/i, label: 'регенерация маны' }
   ];
   function junkOf(m, a, group, build, purpose) {
     const text = (m.lines || []).join(' / ');

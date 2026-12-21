@@ -39,7 +39,8 @@ HOW IT WORKS
     The portable copy is updated by hand (the button opens the release page);
   • opens links (trade, guides, sources) in the computer's default browser;
   • for a FINISHED item (all slots used, no mandatory step left) runs a price check on the official PoE 2 trade
-    site: one search + one fetch of the cheapest listings. No account login, no POESESSID, no cookies; GGG's rate
+    site: one search + one fetch of the cheapest listings. Resistances, attributes, life and mana are searched as
+    sums (Weighted Sum), the way a buyer does; "What was searched on trade" on the card shows the query. No account login, no POESESSID, no cookies; GGG's rate
     limits (X-Rate-Limit headers, Retry-After) are obeyed — while limited the app does not contact the trade site.
     GGG does not document this API, so it may change; the card then shows "Price unavailable".
     The estimate is the median of the cheapest asking prices, not a guaranteed sale.
@@ -61,8 +62,10 @@ SCAN HOTKEY (copy an item in the game → press the hotkey)
   clipboard text after your own Ctrl+C. Pasting with Ctrl+V into the item field still works.
 
 SETTINGS
-  Gear button: scan hotkey, "show the app window after a scan", colour palette (Workshop Green — default,
-  Dark Amber, Dark Blue), Reset Settings. Saved in %LOCALAPPDATA%\PoE2 Crafting Lab\settings.json, so they
+  Gear button: scan hotkey, "show the app window after a scan", mini overlay (after each item a small window with
+  the next step and price on top of the game, the game keeps the keyboard; ✕ hides it until the next item), colour
+  palette (Workshop Green — default, Dark Amber, Dark Blue), Reset Settings.
+  "Tutorial" in the left menu: a short tour of how to use the app. Saved in %LOCALAPPDATA%\PoE2 Crafting Lab\settings.json, so they
   survive updates.
 
 GAME DATABASE UPDATE

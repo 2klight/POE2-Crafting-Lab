@@ -48,6 +48,7 @@ const (
 	hotkeyID      = 0x5043 // "PC"
 	cfUnicodeText = 13
 	swRestore     = 9
+	swHide        = 0
 	errHotkeyUsed = 1409 // ERROR_HOTKEY_ALREADY_REGISTERED
 )
 
@@ -204,8 +205,9 @@ var (
 	findMu      sync.Mutex
 	findPrefix  string
 	findResult  uintptr
+	findHidden  bool // also match hidden windows (the overlay after its ✕)
 	enumWindows = syscall.NewCallback(func(h, _ uintptr) uintptr {
-		if v, _, _ := procIsWindowVisible.Call(h); v == 0 {
+		if v, _, _ := procIsWindowVisible.Call(h); v == 0 && !findHidden {
 			return 1
 		}
 		var b [256]uint16
@@ -223,7 +225,7 @@ var (
 func FocusWindowByTitle(prefix string) bool {
 	findMu.Lock()
 	defer findMu.Unlock()
-	findPrefix, findResult = prefix, 0
+	findPrefix, findResult, findHidden = prefix, 0, false
 	procEnumWindows.Call(enumWindows, 0)
 	h := findResult
 	if h == 0 {
@@ -238,6 +240,7 @@ func FocusWindowByTitle(prefix string) bool {
 
 var (
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
+	procGetWindowRect    = user32.NewProc("GetWindowRect")
 	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
 )
 
@@ -253,15 +256,21 @@ const (
 // OverlayTitle starts the compact window's document.title (and never matches the main window's prefix).
 const OverlayTitle = "PCL Overlay"
 
-// ShowOverlay puts the compact window above other windows WITHOUT taking the keyboard from the game. With place set, it
-// also sizes it and moves it to the top-right corner of the primary screen (first appearance); afterwards the player
-// can drag it anywhere and later calls keep that place. Returns false when the window is not open (yet).
-func ShowOverlay(place bool, w, h int) bool {
+// findOverlay returns the compact window, visible or hidden (0 when it is not open).
+func findOverlay() uintptr {
 	findMu.Lock()
-	findPrefix, findResult = OverlayTitle, 0
+	defer findMu.Unlock()
+	findPrefix, findResult, findHidden = OverlayTitle, 0, true
 	procEnumWindows.Call(enumWindows, 0)
-	hwnd := findResult
-	findMu.Unlock()
+	findHidden = false
+	return findResult
+}
+
+// ShowOverlay puts the compact window above other windows WITHOUT taking the keyboard from the game (a hidden one is
+// shown again where it was). With place set, it also sizes it and moves it to x, y — or, with x < 0, to the top-right
+// corner of the primary screen (first appearance). Returns false when the window is not open (yet).
+func ShowOverlay(place bool, x, y, w, h int) bool {
+	hwnd := findOverlay()
 	if hwnd == 0 {
 		return false
 	}
@@ -269,16 +278,36 @@ func ShowOverlay(place bool, w, h int) bool {
 		procShowWindow.Call(hwnd, swRestore)
 	}
 	flags := uintptr(swpNoActivate | swpShowWindow)
-	x, y := 0, 0
 	if place {
 		cx, _, _ := procGetSystemMetrics.Call(smCxScreen)
-		x, y = int(cx)-w-24, 72
+		if x < 0 || x > int(cx)-40 {
+			x, y = int(cx)-w-24, 72
+		}
 		if x < 0 {
 			x = 0
+		}
+		if y < 0 {
+			y = 0
 		}
 	} else {
 		flags |= swpNoMove | swpNoSize
 	}
 	procSetWindowPos.Call(hwnd, hwndTopmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), flags)
 	return true
+}
+
+type rect struct{ Left, Top, Right, Bottom int32 }
+
+// HideOverlay hides the compact window (its ✕) and returns where it was, so the next item shows it in the same place.
+func HideOverlay() (x, y int, ok bool) {
+	hwnd := findOverlay()
+	if hwnd == 0 {
+		return 0, 0, false
+	}
+	var r rect
+	if v, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); v != 0 {
+		x, y, ok = int(r.Left), int(r.Top), true
+	}
+	procShowWindow.Call(hwnd, swHide)
+	return x, y, ok
 }

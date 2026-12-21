@@ -22,7 +22,12 @@
     'boots-corrupted': ['Corrupted Rare Boots', "Item Class: Boots\nRarity: Rare\nDusk Road\nFaithful Leggings\n--------\nItem Level: 81\n--------\n30% increased Movement Speed\n+37% to Cold Resistance\n--------\nCorrupted"]
   };
 
-  const store = State.createStore();
+  // The overlay window (?view=compact) reads the main window's history but never writes it: two pages saving the same
+  // localStorage key would overwrite each other's revisions.
+  const isCompactView = (() => { try { return new URLSearchParams(location.search).get('view') === 'compact'; } catch (e) { return false; } })();
+  const store = isCompactView && typeof localStorage !== 'undefined'
+    ? State.createStore({ storage: { getItem: k => localStorage.getItem(k), setItem: () => {}, removeItem: () => {} } })
+    : State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
   const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optMode || 'resource' }; })());
@@ -101,7 +106,18 @@
     S.session = Emulator.createSession(rev.item); S.emuLog = [];
     cancelJob();
     analyze(rev, runId, false);
+    shareItem(raw, origin);
     return res;
+  }
+  // ------------------------------------------------------------------ MINI OVERLAY (5.8.0, opt-in in Settings)
+  // The main window tells the overlay about every new item (same origin, same browser profile: BroadcastChannel); the
+  // launcher shows the overlay on top of the game without taking the keyboard. A hotkey item reaches both pages anyway.
+  const chan = (() => { try { return typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('pcl-items') : null; } catch (e) { return null; } })();
+  const overlayOn = () => !!(PCL.Settings && PCL.Settings.state && PCL.Settings.state.saved && PCL.Settings.state.saved.overlay);
+  function shareItem(raw, origin) {
+    if (S.compact || origin === 'sync') return;
+    if (chan) { try { chan.postMessage({ type: 'item', text: raw }); } catch (e) { /* ignore */ } }
+    if (overlayOn() && origin !== 'hotkey') openOverlay(); // the hotkey path is shown by the launcher itself
   }
 
   function labelsByIndex(item) { const out = {}; for (const m of item.mods) { const l = S.labels[modKey(m)]; if (l) out[m.index] = l; } return out; }
@@ -243,7 +259,7 @@
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league;
     S.tradeView = { key, html: '<p class="muted pcwait">' + esc(_T('Ищу похожие предметы на официальном трейде…')) + '</p>' };
     $('#priceBody').innerHTML = S.tradeView.html;
-    S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, force }).then(r => {
+    S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, force, junk: PCL.PriceCheck.junkLines(an) }).then(r => {
       noteItemValue(fp, PCL.PriceCheck.summarize(r.listings, S.priceClient.book(), r.names));
       const html = priceHTML(r, an); if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) { $('#priceBody').innerHTML = html; if (S.compact) renderCompact(S.an); } }
     }).catch(e => {
@@ -276,13 +292,13 @@
     const est = r => { const sm = PC.summarize(r.listings, book, r.names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl }; };
     const money = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
     let now = null;
-    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league })); noteItemValue(fp, now.sm); } catch (e) { now = { chaos: null, url: e.searchUrl }; }
+    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); noteItemValue(fp, now.sm); } catch (e) { now = { chaos: null, url: e.searchUrl }; }
     const verdicts = {}, rows = [];
     for (const c of cands) {
       const v = ST.variants(an, c);
       let good = null, bad = null;
-      if (v.good) { try { good = est(await S.tradeClient.check(v.good, { fingerprint: fp + '|swap|' + c.index + '|good', ninjaLeague: league, noRelax: true })); } catch (e) { good = { chaos: null, url: e.searchUrl }; } }
-      try { bad = est(await S.tradeClient.check(v.bad, { fingerprint: fp + '|swap|' + c.index + '|bad', ninjaLeague: league, noRelax: true })); } catch (e) { bad = { chaos: null, url: e.searchUrl }; }
+      if (v.good) { try { good = est(await S.tradeClient.check(v.good, { fingerprint: fp + '|swap|' + c.index + '|good', ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an), noRelax: true })); } catch (e) { good = { chaos: null, url: e.searchUrl }; } }
+      try { bad = est(await S.tradeClient.check(v.bad, { fingerprint: fp + '|swap|' + c.index + '|bad', ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an), noRelax: true })); } catch (e) { bad = { chaos: null, url: e.searchUrl }; }
       const fc = ST.forgeCost(an, c, book);
       const vd = ST.verdict({ now: now.chaos, good: good && good.chaos, bad: bad && bad.chaos, cost: fc.chaos, lowSample: [now, good, bad].some(x => x && x.sm && x.sm.lowSample) });
       verdicts[c.index] = { code: vd.code, text: vd.text, threshold: vd.threshold };
@@ -331,10 +347,10 @@
     const book = S.priceClient.book(), names = null;
     const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed, groupsSkipped: (r.groupsSkipped || []).length }; };
     let now = null, target = null; const errs = [];
-    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league })); noteItemValue(fp, now.sm); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
+    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); noteItemValue(fp, now.sm); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
     const tItem = V.targetItem(an);
     if (tItem && !tItem.unresolved.length) {
-      try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; }
+      try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; }
       if (target && target.groupsSkipped) target.chaos = null; // a planned slot could not be put into the search: no price is claimed for it
     } else if (!tItem && now) target = now; // the plan adds nothing: the finished item is this item
     const plan = an.strategies[an.recommended];
@@ -373,18 +389,21 @@
     const n = Math.min(5, sm.converted || (sm.estimateRaw ? sm.estimateRaw.n : 0));
     const line = r.total ? _T('Медиана ') + n + _T(' самых дешёвых из ') + r.total + _T(' похожих лотов') + (sm.lowChaos !== null ? ' · ' + fmtNum(sm.lowChaos) + '–' + fmtNum(sm.highChaos) + ' Chaos' : '') : '';
     const more = [];
-    if (r.relaxed) more.push(_T('Точных совпадений нет: в поиске один мод мог отличаться.'));
+    if (r.relaxed) more.push(_T('Точных совпадений нет: все минимумы снижены до 80% (ни один мод не убран).'));
     if (sm.lowSample) more.push(_T('Мало предложений (') + sm.sample + _T(') — оценка ненадёжна.'));
     if (sm.staleDropped) more.push(_T('Объявления старше ') + PC.STALE_DAYS + _T(' дн. не учтены: ') + sm.staleDropped + '.');
     if (sm.oldestDays !== null) more.push(_T('Возраст учтённых объявлений: ') + fmtAge(sm.newestDays) + ' – ' + fmtAge(sm.oldestDays) + '.');
     const fsl = an.completion && an.completion.grade === 'GOALS_MET' ? PC.freeSlots(an) : null;
     if (fsl && fsl.prefixes + fsl.suffixes > 0) more.push(_T('Свободные слоты (P ') + fsl.prefixes + ', S ' + fsl.suffixes + _T(') в поиске не учитываются: похожие предметы могут быть заполнены полностью, поэтому цена — ориентир.'));
-    more.push(_T('Учтено модов: ') + r.used.length + (r.skipped.length ? _T('; не найдено среди статов трейда: ') + r.skipped.join('; ') : '') + _T('. Значения — от 90% ваших.'));
+    if (r.junkLeft && r.junkLeft.length) more.push(_T('Мусорные моды в поиск не включены: ') + r.junkLeft.join('; ') + '.');
+    if (r.skipped.length) more.push(_T('Не найдено среди статов трейда: ') + r.skipped.join('; ') + '.');
     const plan = an.strategies ? an.strategies[an.recommended] : null;
     if (plan && plan.steps.some(s => s.kind === 'rune')) more.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
     more.push(_T('Это запрашиваемые цены продавцов на ') + new Date(r.fetchedAt || Date.now()).toLocaleString() + (r.cached ? _T(' (повтор из кэша)') : '') + _T(' — ориентир, а не гарантия продажи.'));
     const link = r.url || r.searchUrl;
+    const sumList = (r.summary || []).map(x => '<li>' + esc(_T(x.label)) + (x.min !== null && x.min !== undefined ? ' ≥ ' + fmtNum(x.min) : '') + (x.total !== undefined && x.total !== null && x.total !== x.min ? ' <small>(' + esc(_T('у вас')) + ' ' + fmtNum(x.total) + ')</small>' : '') + '</li>').join('');
     return '<div class="pchead">' + head + '</div>' + (line ? '<p class="pcline">' + esc(line) + '</p>' : '') +
+      (sumList ? '<details class="pcmore pcsum"><summary>' + esc(_T('Что искали на трейде')) + '</summary><ul class="pcnotes">' + sumList + '</ul><p class="muted small">' + esc(_T('Сопротивления, атрибуты, жизнь и мана ищутся суммой (Weighted Sum), как на сайте трейда: «все сопротивления» = 3, двойное = 2. Минимумы — 90% ваших значений.')) + '</p></details>' : '') +
       '<div class="pcbtns">' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
       '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>' +
       '<details class="pcmore"><summary>' + esc(_T('Подробнее')) + '</summary><ul class="pcnotes">' + more.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
@@ -1212,19 +1231,31 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
   S.compact = (() => { try { return new URLSearchParams(location.search).get('view') === 'compact'; } catch (e) { return false; } })();
   function renderCompact(an) {
     const box = $('#compactBox'); if (!box) return;
-    if (!an || !an.item) { box.innerHTML = '<p class="muted">' + esc(_T('Скопируйте предмет в игре (Ctrl+C) и нажмите горячую клавишу.')) + '</p>'; return; }
+    const close = '<button class="btn ghost mini iconbtn round cpclose" id="cpClose" title="' + esc(_T('Скрыть до следующего предмета')) + '" aria-label="' + esc(_T('Скрыть до следующего предмета')) + '">✕</button>';
+    if (!an || !an.item) { box.innerHTML = close + '<p class="muted">' + esc(_T('Скопируйте предмет в игре (Ctrl+C) и нажмите горячую клавишу.')) + '</p>'; return; }
     const it = an.item, c = an.capacity || {};
     const plan = an.strategies ? an.strategies[an.recommended] : null;
     const first = plan && (plan.steps.find(x => !x.optional) || plan.steps.find(x => x.finishing));
     const d = first ? Advisor.describeStep(first, an) : null;
     const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
-    box.innerHTML = '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' +
-      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p></div>'
+    const left = plan ? plan.steps.filter(x => !x.optional).length : 0;
+    box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p></div>'
         : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
       (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
     wireIcons(box);
   }
   function openOverlay() { if (S.svc) fetch('/api/overlay', { method: 'POST', headers: { 'X-PCL-Token': S.svc.token }, cache: 'no-store' }).catch(() => {}); }
+  function hideOverlay() {
+    const done = r => { if (!r || !r.ok) { try { window.close(); } catch (e) { /* ignore */ } } };
+    if (S.svc) fetch('/api/overlay/hide', { method: 'POST', headers: { 'X-PCL-Token': S.svc.token }, cache: 'no-store' }).then(done, () => done(null)); else done(null);
+  }
+  document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#cpClose')) hideOverlay(); });
+  if (chan) chan.onmessage = ev => {
+    const m = ev && ev.data; if (!S.compact || !m || m.type !== 'item' || !m.text) return;
+    if (S.rev && S.rev.raw === m.text.trim()) return; // already shown (the hotkey reaches both windows)
+    $('#raw').value = m.text; ingest(m.text, 'sync');
+  };
 
   function init() {
     if (I18N) { I18N.applyDom(document); document.title = I18N.ui('app.title'); if (S.compact) document.title = 'PCL Overlay · PoE2 Crafting Lab'; const ls = $('#lang'); ls.value = I18N.lang; ls.addEventListener('change', () => I18N.set(ls.value)); }

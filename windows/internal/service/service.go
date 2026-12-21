@@ -64,6 +64,7 @@ type Config struct {
 	RunInstaller    func(path string, args ...string) error // Windows: start the downloaded Setup.exe
 	OpenURL         func(u string) error                    // Windows: ShellExecute → the default browser
 	ShowOverlay     func() error                            // Windows: open / raise the compact window on top of the game
+	HideOverlay     func() error                            // Windows: hide the compact window (its ✕) until the next item
 	UserAgent       string                                  // default "PoE2CraftingLab/<version> (+desktop app; local cache)"; contact from config.json
 	Client          *http.Client
 	Now             func() time.Time
@@ -300,6 +301,14 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if s.cfg.ShowOverlay == nil {
 			writeJSON(w, 501, map[string]string{"error": "not available"})
 		} else if err := s.cfg.ShowOverlay(); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
+	case r.URL.Path == "/api/overlay/hide" && r.Method == http.MethodPost:
+		if s.cfg.HideOverlay == nil {
+			writeJSON(w, 501, map[string]string{"error": "not available"})
+		} else if err := s.cfg.HideOverlay(); err != nil {
 			writeJSON(w, 500, map[string]string{"error": err.Error()})
 		} else {
 			w.WriteHeader(http.StatusNoContent)

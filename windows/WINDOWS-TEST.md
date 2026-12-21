@@ -92,3 +92,19 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. The verdict matches the plan: "Замінити" → Forgemark + Reforging on that mod; "Залишити" → the mod shows "Ринок: …" and is not removed.
 3. Paste the same item again → the card appears at once (no new searches).
 4. A junk mod (reduced Attribute Requirements, Stun Threshold, Light Radius) goes to the bench without the card.
+
+## 5.8.0 — Weighted Sum price search, mini overlay, tutorial (manual, Windows, live trade)
+
+1. Paste a finished Rare with three resistances (e.g. belt 40 / 35 / 25). Price card → "Що шукали на трейді" shows "Σ опорів стихіям ≥ 90 (у вас 100)"; "Відкрити пошук на трейді" opens a search with one "Weighted Sum" group. If the card says "Price unavailable" for every item, note the tooltip text — the site may name the group type differently (#60).
+2. Compare 5–10 of your own items with what you see on the trade site: the estimate should now follow the total, not the split of resistances.
+3. Body armour with high Armour / ES and a weapon: the search contains the item's Armour / ES or DPS filter.
+4. An item with Life Regeneration or Mana Regeneration: REPLACE, Forgemark + Reforging in every route, also when nothing else is missing.
+5. Settings → tick "Міні-оверлей". Copy an item in the game and press the hotkey: a small window appears top-right over the game, the game keeps the keyboard. Paste another item in the main window: the overlay updates. Drag it elsewhere, press ✕, then the hotkey again: it comes back in the new place. Untick → no overlay.
+6. Menu → "Навчання": the tour goes through the cards, Esc closes it.
+
+## 5.8.1 — profit guides, Perfect Essence of Sorcery (manual)
+
+1. Menu → «Найкращі гайди» → category «Прибуткові крафти»: 9 cards, each with «Економіка (за джерелом)», «Що з цього вміє застосунок» and «Покроковий крафт»; «Відкрити» opens the source page.
+2. Paste a Magic wand with cast speed: the Optimal plan contains «Omen of Sinistral Crystallisation + Perfect Essence of Sorcery»; in game check that the Essence really removes the Prefix and adds +2.
+3. If you craft a staff: after Perfect Essence of Sorcery hold Alt and note whether the +3 is a Prefix or a Suffix (open question #66).
+

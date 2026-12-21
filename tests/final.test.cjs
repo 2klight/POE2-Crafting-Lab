@@ -89,13 +89,15 @@ test('4. Good Movement Speed and Resistances are KEEP; Life Regeneration is the 
   }
 });
 
-test('5. Forgemark never in Safe; in Optimal only for junk mods (5.6.2 user rule); Abyss in Optimal only as a compared route that adds to a free slot', () => {
+test('5. Forgemark in Safe only for junk (5.8.0); in Optimal only for junk mods (5.6.2 user rule); Abyss in Optimal only as a compared route that adds to a free slot', () => {
   // (Optimal Craft TZ supersedes "no Abyss in Optimal": Abyss is analysed for every compatible item and used when it wins.)
   const cases = [[MS, LIFE, INC, COLD, FIRE, REGEN], [MS, LIFE, INC, COLD, FIRE, STR], [MS, LIFE, COLD, FIRE, LIGHT], [MS, LIFE, INC, COLD]];
   for (const mods of cases) {
     const an = Engine.evaluate(item('Rare', mods));
     const safe = an.strategies.safe.steps.filter(s => !s.optional).map(s => s.kind);
-    assert.ok(!safe.some(x => ['forgemark', 'reforge', 'desecrate', 'abyss_replace', 'reveal', 'upgrade'].includes(x)), 'safe: ' + safe.join(','));
+    assert.ok(!safe.some(x => ['desecrate', 'abyss_replace', 'reveal', 'upgrade'].includes(x)), 'safe: ' + safe.join(','));
+    // 5.8.0 user rule: junk is never kept — Safe also uses the bench, and only for junk mods
+    for (const f of an.strategies.safe.steps.filter(s => s.kind === 'forgemark')) assert.ok((an.quality.find(x => x.index === f.removes.index) || {}).factors.junk, 'safe forgemark only for junk');
     const o = an.strategies.optimal; const req = o.steps.filter(s => !s.optional);
     // 5.6.2 user rule: Optimal sends junk mods (REPLACE) to Varric's Reforging Bench — only those, and always via Reforging
     assert.ok(!req.some(s => ['abyss_replace', 'upgrade'].includes(s.kind)), 'optimal: ' + req.map(s => s.kind).join(','));

@@ -830,7 +830,9 @@
       '<div class="gfresh ' + fr + '">' + esc(frText) + '</div>' +
       '<p class="gsum">' + esc(LL(g.sum)) + '</p>' +
       (g.learn ? '<div class="glearn"><b>' + esc(U('g.learn')) + ':</b> ' + esc(LL(g.learn).join(' · ')) + '</div>' : '') +
-      (g.note ? '<div class="gnote"><b>' + esc(U('g.note')) + ':</b> ' + esc(LL(g.note)) + '</div>' : '') + startHTML +
+      (g.note ? '<div class="gnote"><b>' + esc(U('g.note')) + ':</b> ' + esc(LL(g.note)) + '</div>' : '') +
+      (g.economy ? '<div class="gnote geco"><b>' + esc(U('g.economy')) + ':</b> ' + esc(LL(g.economy)) + '</div>' : '') +
+      (g.engine ? '<div class="gnote gengine"><b>' + esc(U('g.engine')) + ':</b> ' + esc(LL(g.engine)) + '</div>' : '') + startHTML +
       (g.steps ? '<details class="gsteps"><summary>' + esc(U('g.steps')) + ' (' + g.steps.length + ')</summary><ol>' + g.steps.map(x => { const v = LL(x); return '<li><b>' + esc(v[0]) + '</b> — ' + esc(v[1]).replace(/https:\/\/[^\s<]+/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>') + '</li>'; }).join('') + '</ol></details>' : '') +
       '<dl class="gmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>' +
       '<div class="gactions"><a class="btn primary mini" href="' + esc(g.url) + '" target="_blank" rel="noopener noreferrer">' + esc(U('g.open')) + '</a>' +

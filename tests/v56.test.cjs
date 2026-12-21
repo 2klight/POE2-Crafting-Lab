@@ -151,7 +151,7 @@ test('V56-MV-2 synthetic lines are searched with their own value as the minimum 
   const idx = PC.statIndex({ result: [{ id: 'explicit', entries: [{ id: 'explicit.stat_ar', text: '+# to Armour (Local)' }, { id: 'explicit.stat_life', text: '+# to maximum Life' }] }] });
   const q = PC.buildQuery({ itemClass: 'Body Armours', baseType: 'Rusted Cuirass', mods: [{ lines: ['+222 to Armour'], exact: true, side: 'Prefix' }, { lines: ['+125 to maximum Life'], side: 'Prefix' }] }, idx);
   const by = Object.fromEntries(q.used.map(u => [u.id, u.min]));
-  assert.equal(by['explicit.stat_ar'], 222); assert.equal(by['explicit.stat_life'], 112);
+  assert.equal(by['explicit.stat_ar'], 222); assert.equal(q.buckets.find(b => b.id === 'life').min, 112);
 });
 
 test('V56-MV-3 verdicts: buy / sell / craft with break-even passes / unknown — never from missing numbers', () => {

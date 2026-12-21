@@ -6,8 +6,9 @@
  *
  * Here (no network, testable in Node):
  *   - statIndex(statsJson)        trade stat list → lookup by normalised text ("+# to maximum Life"), Local variants;
- *   - buildQuery(item, index)     the item's explicit lines (incl. fractured / desecrated / crafted) → trade filters with
- *                                 min = 90 % of the rolled value (averages for "Adds # to #"); unmatched lines are listed;
+ *   - buildQuery(item, index)     price buckets as Weighted Sums (total elemental resistance, attributes, life, mana),
+ *                                 the item's Armour / Evasion / ES or DPS as equipment filters, other lines as exact stats
+ *                                 at 90 % of the roll; the worst mods are left out; unmatched lines are listed;
  *   - summarize(listings, book)   asking prices → estimate in Chaos / Divine through the poe.ninja book of the SAME
  *                                 league; a currency without a price stays in its own currency, never counted as 0;
  *   - isFinished(an)              Rare, every affix slot used or the build goals met, no mandatory plan step left.
@@ -83,27 +84,81 @@
     return v > 0 ? v : null;
   }
 
-  /** Item → trade query. Returns { query, used: [{ line, id, min }], skipped: [line], strict } */
+  /**
+   * Price buckets (5.8.0): buyers search sums, not exact lines — "total elemental resistance ≥ 90", not "Fire ≥ 36 AND
+   * Cold ≥ 31 AND Lightning ≥ 27". Each bucket becomes one trade "weight" group (Weighted Sum): every stat that adds to
+   * the bucket, in every variant (explicit / fractured / desecrated / crafted), with its weight, and one minimum for the
+   * sum. No per-stat minimums are set, so Weighted Sum v1 and v2 give the same result.
+   */
+  const BUCKETS = [
+    { id: 'res_ele', label: 'Σ сопротивлений стихиям', parts: [[/^\+#% to (fire|cold|lightning) resistance$/, 1], [/^\+#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$/, 2], [/^\+#% to all elemental resistances$/, 3]] },
+    { id: 'attr', label: 'Σ атрибутов', parts: [[/^\+# to (strength|dexterity|intelligence)$/, 1], [/^\+# to (strength|dexterity|intelligence) and (strength|dexterity|intelligence)$/, 2], [/^\+# to all attributes$/, 3]] },
+    { id: 'life', label: 'Жизнь', parts: [[/^\+# to maximum life$/, 1]] },
+    { id: 'mana', label: 'Мана', parts: [[/^\+# to maximum mana$/, 1]] }
+  ];
+  const ARMOUR_CLASS = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Foci)/;
+  const WEAPON_CLASS = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans)/;
+  const LOCAL_DEFENCE = /(armour|evasion rating|energy shield)/;
+  const LOCAL_DAMAGE = /^(adds # to # (physical|fire|cold|lightning|chaos) damage|#% increased physical damage|#% increased attack speed)$/;
+  const BUCKET_GROUPS = ['explicit', 'fractured', 'desecrated', 'crafted'];
+  const prop = (item, re) => { const p = (Array.isArray(item.properties) ? item.properties : []).find(x => re.test(x)); return p ? p.replace(re, '').replace(/\(augmented\)|\(unmet\)/gi, '').trim() : null; };
+  const avgRanges = str => str ? str.split(',').map(x => x.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/)).filter(Boolean).reduce((a, m) => a + (Number(m[1]) + Number(m[2])) / 2, 0) : 0;
+
+  /** Defence / DPS of the item as shown in its text — the trade site's equipment filters. */
+  function equipmentOf(item, cls) {
+    const out = {};
+    if (ARMOUR_CLASS.test(cls)) {
+      for (const [k, re] of [['ar', /^Armour\s*:\s*/i], ['ev', /^Evasion Rating\s*:\s*/i], ['es', /^Energy Shield\s*:\s*/i]]) { const v = parseFloat(prop(item, re)); if (v > 0) out[k] = v; }
+    } else if (WEAPON_CLASS.test(cls)) {
+      const aps = parseFloat(prop(item, /^Attacks per Second\s*:\s*/i));
+      if (aps > 0) {
+        const p = avgRanges(prop(item, /^Physical Damage\s*:\s*/i)) * aps, e = avgRanges(prop(item, /^(Elemental|Fire|Cold|Lightning) Damage\s*:\s*/i)) * aps;
+        if (p > 0) out.pdps = Math.round(p * 10) / 10;
+        if (e > 0) out.edps = Math.round(e * 10) / 10;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Item → trade query. Returns { query, used: [{ line, id, min }], skipped: [line], buckets, equipment, summary }.
+   * opts: relaxed (minimums at 80 % instead of 90 %; nothing is dropped), status, junk (Set of mod lines left out:
+   * the worst mods add no value and would only narrow the search), equipment (false: no equipment filters).
+   */
   function buildQuery(item, index, opts) {
     const o = opts || {};
     const cls = (PCL.Data && PCL.Data.normalizeClass ? PCL.Data.normalizeClass(item.itemClass) : item.itemClass) || '';
     const wa = WEAPON_OR_ARMOUR.test(cls);
-    const used = [], skipped = [];
+    const share = o.relaxed ? 0.8 : 0.9;
+    const scaled = v => (v <= 5 && Number.isInteger(v) ? v : Number.isInteger(v) ? Math.floor(v * share) : Math.floor(v * share * 10) / 10);
+    const eq = o.equipment === false || o.legacy ? {} : equipmentOf(item, cls);
+    const isArmour = ARMOUR_CLASS.test(cls), isWeapon = WEAPON_CLASS.test(cls);
+    const used = [], skipped = [], junkLeft = [];
+    const bucketSum = {};
     for (const m of item.mods || []) {
       if (m.implicit || m.unrevealed || m.marker) continue;
+      if (o.junk && o.junk.has((m.lines || [m.text]).join(' / '))) { junkLeft.push((m.lines || [m.text]).join(' / ')); continue; }
       for (const line of m.lines || [m.text]) {
         const key = normText(line);
+        // local defence / damage lines are already inside the item's Armour / DPS numbers
+        if (isArmour && (eq.ar || eq.ev || eq.es) && LOCAL_DEFENCE.test(key) && !/resist/.test(key)) continue;
+        if (isWeapon && (eq.pdps || eq.edps) && LOCAL_DAMAGE.test(key)) continue;
+        const b = !m.exact && !o.legacy && BUCKETS.find(x => x.parts.some(([re]) => re.test(key)));
+        if (b) {
+          const w = b.parts.find(([re]) => re.test(key))[1], v = lineValues(line)[0];
+          if (v > 0) { bucketSum[b.id] = (bucketSum[b.id] || 0) + v * w; used.push({ line, id: 'bucket.' + b.id, min: null, side: m.side, bucket: b.id }); continue; }
+        }
         const cands = index.byText.get(key);
         const st = cands ? pickStat(cands, m, wa) : null;
         if (!st) { skipped.push(line); continue; }
         if (used.some(u => u.id === st.id)) continue;
-        const min = m.exact ? exactMin(lineValues(line), key) : minFor(lineValues(line), key);
+        const min = m.exact ? exactMin(lineValues(line), key) : (minFor(lineValues(line), key) === null ? null : scaled(exactMin(lineValues(line), key)));
         used.push({ line, id: st.id, min, side: m.side });
       }
     }
-    const filters = used.map(u => Object.assign({ id: u.id, disabled: false }, u.min !== null ? { value: { min: u.min } } : {}));
-    const relaxed = !!o.relaxed && filters.length >= 3;
-    const stats = filters.length ? [relaxed ? { type: 'count', value: { min: filters.length - 1 }, filters } : { type: 'and', filters }] : [];
+    const singles = used.filter(u => !u.bucket);
+    const filters = singles.map(u => Object.assign({ id: u.id, disabled: false }, u.min !== null ? { value: { min: u.min } } : {}));
+    const stats = filters.length ? [{ type: 'and', filters }] : [];
     // Market Valuation target (5.6.1): "any N of these families" groups for the planned slots.
     const groupsUsed = [], groupsSkipped = [];
     for (const g of item.groups || []) {
@@ -119,6 +174,18 @@
         stats.push({ type: 'and', filters: req }); groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: g.options.length, all: true });
         continue;
       }
+      // every option adds to one price bucket ("any 2 resistances at 30"): the planned slots raise that sum instead
+      const bOf = line => { const k = normText(line); return BUCKETS.find(x => x.parts.some(([re]) => re.test(k))); };
+      const ob = o.legacy ? [] : g.options.map(op => bOf(op.line));
+      if (ob.length && ob[0] && ob.every(x => x === ob[0])) {
+        const B = ob[0], vals = g.options.map(op => { const k = normText(op.line); return (lineValues(op.line)[0] || 0) * B.parts.find(([re]) => re.test(k))[1]; }).sort((x, y) => x - y);
+        const add = vals.slice(0, g.count).reduce((x, y) => x + y, 0);
+        if (add > 0 && vals.length >= g.count) {
+          bucketSum[B.id] = (bucketSum[B.id] || 0) + add;
+          groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: g.options.length, bucket: B.id, add });
+          continue;
+        }
+      }
       const gf = [];
       for (const op of g.options) {
         const key = normText(op.line), cands = index.byText.get(key);
@@ -131,8 +198,30 @@
       stats.push({ type: 'count', value: { min: g.count }, filters: gf });
       groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: gf.length });
     }
-    const query = { query: { status: { option: o.status || 'securable' }, type: item.baseType, stats, filters: { type_filters: { filters: { rarity: { option: 'nonunique' } } } } }, sort: { price: 'asc' } };
-    return { query, used, skipped, relaxed, groupsUsed, groupsSkipped };
+    const buckets = [];
+    for (const b of BUCKETS) {
+      if (!(bucketSum[b.id] > 0)) continue;
+      const bf = [];
+      for (const [key, cands] of index.byText) {
+        const part = b.parts.find(([re]) => re.test(key));
+        if (!part) continue;
+        for (const c of cands) if (BUCKET_GROUPS.includes(c.group) && !c.local && !bf.some(x => x.id === c.id)) bf.push({ id: c.id, disabled: false, value: { weight: part[1] } });
+      }
+      if (!bf.length) { skipped.push(b.label); continue; }
+      const min = scaled(bucketSum[b.id]);
+      stats.push({ type: 'weight', value: { min }, filters: bf });
+      buckets.push({ id: b.id, label: b.label, total: bucketSum[b.id], min });
+    }
+    const equipment = {};
+    for (const k of Object.keys(eq)) equipment[k] = { min: Math.floor(eq[k] * share) };
+    const filtersObj = { type_filters: { filters: { rarity: { option: 'nonunique' } } } };
+    if (Object.keys(equipment).length) filtersObj.equipment_filters = { filters: equipment };
+    const EQ_LABEL = { ar: 'Броня', ev: 'Уклонение', es: 'Энергощит', pdps: 'Физ. DPS', edps: 'Стихийный DPS' };
+    const summary = buckets.map(b => ({ label: b.label, min: b.min, total: b.total }))
+      .concat(Object.keys(equipment).map(k => ({ label: EQ_LABEL[k], min: equipment[k].min, total: eq[k] })))
+      .concat(singles.map(u => ({ label: u.line.replace(LINE_TAG, '').replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, ''), min: u.min })));
+    const query = { query: { status: { option: o.status || 'securable' }, type: item.baseType, stats, filters: filtersObj }, sort: { price: 'asc' } };
+    return { query, used, skipped, junkLeft, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped };
   }
 
   const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -220,6 +309,7 @@
       if (!res.ok) throw Object.assign(new Error((json && (json.message || json.error)) || 'HTTP ' + res.status), { code: res.status === 429 ? 'rate_limited' : 'http', status: res.status, retryAfter: json && json.retryAfter, upstream: json && json.status });
       return json;
     }
+    let equipOK = true, sumsOK = true; // set false once the trade site refuses equipment filters / Weighted Sum groups
     async function check(item, ctx) {
       const key = (ctx.fingerprint || '') + '|' + (ctx.ninjaLeague || '');
       if (!ctx.force && memo.has(key)) return memo.get(key);
@@ -230,20 +320,31 @@
         const league = chooseLeague(leagues, ctx.ninjaLeague);
         if (!league) throw Object.assign(new Error('no league'), { code: 'no-league' });
         let status = 'securable'; // PoE 2 trade: instant buyout listings (asking prices you can actually buy at)
-        let q = buildQuery(item, stats, { status });
-        if (!q.used.length && !q.groupsUsed.length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
+        const qo = { status, junk: ctx.junk || null, equipment: equipOK, legacy: !sumsOK };
+        let q = buildQuery(item, stats, qo);
+        if (!q.used.length && !q.groupsUsed.length && !Object.keys(q.equipment || {}).length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
         const post = async body => {
           try { return await call('/api/trade/price', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league, query: body.query, fetch: 10 }) }); }
           catch (e) { e.searchUrl = manualUrl(league, body.query); throw e; }
         };
-        let r;
-        try { r = await post(q); }
-        catch (e) { // the trade site refused the status option: one retry with "online"
-          if (e.code !== 'http' || !/status|option|invalid query/i.test(e.message)) throw e;
-          status = 'online'; q = buildQuery(item, stats, { status }); r = await post(q);
+        let r = null;
+        // The trade site refused the query: at most two retries, each dropping one newer part — the status option
+        // ("online"), then the equipment filters, then the Weighted Sum groups (5.7 per-line search). Remembered per run.
+        for (let tries = 0; !r; tries++) {
+          try { r = await post(q); }
+          catch (e) {
+            if (e.code !== 'http' || tries >= 2 || !(e.upstream === 400 || /invalid|unknown|option|filter|query/i.test(e.message || ''))) throw e; // only a refused query is retried
+            if (/status/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';
+            else if (Object.keys(q.equipment || {}).length) { equipOK = false; qo.equipment = false; }
+            else if ((q.buckets || []).length && !qo.legacy) { sumsOK = false; qo.legacy = true; }
+            else if (/option|invalid query/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';
+            else throw e;
+            q = buildQuery(item, stats, qo);
+          }
         }
-        if (!r.total && q.used.length >= 3 && !ctx.noRelax) { q = buildQuery(item, stats, { relaxed: true, status }); r = await post(q); } // nothing that strict: allow one mod to differ
-        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, names };
+        // nothing at 90 %: every minimum at 80 % — no stat or sum is dropped, so "100 resistance" keeps its meaning
+        if (!r.total && !ctx.noRelax && (q.used.length + Object.keys(q.equipment || {}).length) >= 2) { q = buildQuery(item, stats, Object.assign({}, qo, { relaxed: true })); r = await post(q); }
+        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, summary: q.summary, buckets: q.buckets, junkLeft: q.junkLeft, names };
       })();
       memo.set(key, p);
       p.catch(() => memo.delete(key)); // errors are not remembered: the next action may try again
@@ -252,7 +353,13 @@
     return { available: !!token, check, _state: () => ({ stats: !!stats, leagues: !!leagues }) };
   }
 
-  const PriceCheck = { normText, lineValues, statIndex, currencyNames, buildQuery, summarize, isFinished, freeSlots, STALE_DAYS, MIN_SAMPLE, chooseLeague, createClient, manualUrl, CURRENCY_FALLBACK };
+  /** Lines of the worst mods (Quality factors.junk): they add no value, so the search leaves them out (5.8.0). */
+  function junkLines(an) {
+    const out = new Set();
+    for (const q of (an && Array.isArray(an.quality) ? an.quality : [])) if (q.factors && q.factors.junk) { const m = an.item.mods[q.index]; if (m) out.add((m.lines || [m.text]).join(' / ')); }
+    return out;
+  }
+  const PriceCheck = { BUCKETS, junkLines, equipmentOf, normText, lineValues, statIndex, currencyNames, buildQuery, summarize, isFinished, freeSlots, STALE_DAYS, MIN_SAMPLE, chooseLeague, createClient, manualUrl, CURRENCY_FALLBACK };
   PCL.PriceCheck = PriceCheck;
   if (typeof module !== 'undefined' && module.exports) module.exports = PriceCheck;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

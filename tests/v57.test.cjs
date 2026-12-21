@@ -30,7 +30,7 @@ test('V57-JUNK-1 the worst mods are junk on any gear, whatever their tier: attri
   }
 });
 
-test('V57-JUNK-2 exceptions: hybrid mods with a real stat, Mana Regeneration for casters, Life Regeneration rate for the regen purpose, Fractured', () => {
+test('V57-JUNK-2 exceptions: hybrid mods with a real stat and Fractured only (regeneration is always junk since 5.8.0)', () => {
   const h = Engine.evaluate(item('Helmets', 'Iron Hat', ['+100 to maximum Life', '40% increased Armour', '+30 to Stun Threshold', '+30% to Cold Resistance'], 'Armour: 300\n--------\n'));
   // with the snapshot "40% increased Armour" + "+30 to Stun Threshold" is ONE hybrid mod — it carries a real stat, so not junk
   const hy = h.quality.find(x => h.item.mods[x.index].lines.length > 1 && /Stun Threshold/.test(h.item.mods[x.index].lines.join(' ')));
@@ -38,11 +38,11 @@ test('V57-JUNK-2 exceptions: hybrid mods with a real stat, Mana Regeneration for
   const mr = '30% increased Mana Regeneration Rate';
   const ring = cls => Engine.evaluate(item('Rings', 'Iron Ring', ['+60 to maximum Life', mr, '+30% to Cold Resistance']), { build: cls });
   assert.equal(q(ring('auto'), /Mana Regeneration/).factors.junk, 'mana_regen');
-  assert.ok(!q(ring('caster'), /Mana Regeneration/).factors.junk, 'a caster keeps Mana Regeneration');
+  assert.equal(q(ring('caster'), /Mana Regeneration/).factors.junk, 'mana_regen', '5.8.0: Mana Regeneration is junk for casters too');
   const rr = '20% increased Life Regeneration rate';
   const boots = p => Engine.evaluate(item('Boots', 'Faithful Leggings', ['30% increased Movement Speed', rr, '+30% to Cold Resistance']), { purpose: p });
-  assert.equal(q(boots('unknown'), /Life Regeneration rate/).factors.junk, 'regen_rate');
-  assert.ok(!q(boots('regen'), /Life Regeneration rate/).factors.junk, 'the Life Regeneration purpose keeps it');
+  assert.equal(q(boots('unknown'), /Life Regeneration rate/).factors.junk, 'life_regen');
+  assert.equal(q(boots('regen'), /Life Regeneration rate/).factors.junk, 'life_regen', '5.8.0: Life Regeneration is junk for every purpose');
   const fr = Engine.evaluate(item('Boots', 'Faithful Leggings', ['30% increased Movement Speed', '+150 to Stun Threshold (fractured)', '+30% to Cold Resistance']));
   assert.ok(!q(fr, /Stun Threshold/).factors.junk && q(fr, /Stun Threshold/).rec !== 'REPLACE', 'Fractured cannot be removed');
 });
@@ -59,13 +59,16 @@ test('V57-Q-1 a strong attribute with a resistance missing is "under question": 
   assert.ok(v.good && v.options.length >= 1 && v.options.every(o => /Lightning Resistance/.test(o.line) && !/#/.test(o.line)));
   const share = ST.poolShare(an, c[0]);
   assert.ok(share.good >= 1 && share.total > share.good);
-  // the good item becomes one trade "count" group next to the other mods
+  // 5.8.0: the good item raises the "total elemental resistance" Weighted Sum instead of a separate count group
   const idx = PC.statIndex({ result: [{ id: 'explicit', entries: [
     { id: 'explicit.life', text: '+# to maximum Life' }, { id: 'explicit.arm', text: '+# to Armour' }, { id: 'explicit.cold', text: '+#% to Cold Resistance' },
     { id: 'explicit.fire', text: '+#% to Fire Resistance' }, { id: 'explicit.light', text: '+#% to Lightning Resistance' }] }] });
   const qq = PC.buildQuery(v.good, idx);
-  const cnt = qq.query.query.stats.filter(g => g.type === 'count');
-  assert.equal(cnt.length, 1); assert.equal(cnt[0].value.min, 1); assert.equal(cnt[0].filters[0].id, 'explicit.light');
+  assert.equal(qq.query.query.stats.filter(g => g.type === 'count').length, 0);
+  assert.equal(qq.groupsUsed[0].bucket, 'res_ele');
+  const qb = PC.buildQuery(v.bad, idx), rb = qb.buckets.find(b => b.id === 'res_ele'), rg = qq.buckets.find(b => b.id === 'res_ele');
+  assert.ok(rg.total > rb.total, 'good item asks for more total resistance');
+  assert.ok(qq.query.query.stats.some(g => g.type === 'weight' && g.filters.some(f => f.id === 'explicit.light')));
 }, true);
 
 test('V57-Q-2 not under question: a weak attribute (plain junk by the resistance rule), junk mods, all resistances present; at most 2 candidates', () => {

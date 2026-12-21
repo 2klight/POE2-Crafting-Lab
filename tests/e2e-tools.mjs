@@ -42,7 +42,7 @@ check('Quality: Fire/Cold/MS KEEP, low Life Regeneration REPLACE in Item Analysi
 check('Quality: Maximum Life is CONDITIONAL (build not set), never REPLACE', /maximum Life[\s\S]{0,80}CONDITIONAL/.test(card));
 await page.selectOption('#purpose', 'regen');
 card = await inner('#itemCard');
-check('Purpose = Life Regeneration build → regen no longer REPLACE', !/Regeneration per second[\s\S]{0,60}REPLACE/.test(card) && /Life Regeneration-білд/.test(card));
+check('Purpose = Life Regeneration build → regen is still junk (5.8.0 user rule: REPLACE)', /Regeneration per second[\s\S]{0,60}REPLACE/.test(card));
 await page.selectOption('#purpose', 'life');
 card = await inner('#itemCard');
 check('Purpose = Life build → Maximum Life KEEP', /maximum Life[\s\S]{0,60}KEEP/.test(card));
