@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "5.8.3",
+  "version": "5.8.4",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "5.8.4 — Abyss: підказка «Що брати на Reveal». Картка Abyss Crafting показує конкретні Desecrated-моди з діапазонами й тирами для цього предмета — лише для тієї сторони, куди ляже мод: Unrevealed Suffix → тільки Suffix-моди, план на Prefix → тільки Prefix-моди; якщо вільні обидві сторони — дві колонки й підказка, який Omen of Necromancy обрати. Групи: «Найкращий вибір» (те, чого бракує плану, ключові для класу), «Теж добре», «Не брати» (регенерація, Thorns, вимоги до атрибутів тощо). Моди з умовою («while Surrounded», Channelling) і стихійні моди на фізичній зброї не потрапляють у найкращі. Крок Reveal у плані називає 3 найкращі моди, а список Well of Souls відсортовано за цією оцінкою з позначками.",
+      "en": "5.8.4 — Abyss: \"What to take at Reveal\" hints. The Abyss Crafting card lists concrete Desecrated mods with ranges and tiers for this item — only for the side the mod lands on: an Unrevealed Suffix → Suffix mods only, a planned Prefix → Prefix mods only; with both sides open, two columns and which Necromancy Omen to use. Groups: \"Best pick\" (what the plan still needs, key mods for the class), \"Also good\", \"Skip\" (regeneration, Thorns, attribute requirements and the like). Conditional mods (\"while Surrounded\", Channelling) and elemental mods on a physical weapon never count as best. The Reveal step names the top 3 mods, and the Well of Souls list is sorted by the same score with badges."
+    },
     {
       "uk": "5.8.3 — Точніший пошук ціни: енергощит, броня, ухилення й фіз. DPS порівнюються при 20% якості (як на трейді: 1% «more» за пункт якості; корумпований предмет — за своєю якістю). Додатки гібридних модів (життя в моді «% ES + Life», «Armour + Life» тощо) у пошук не йдуть — лише справжні моди. «Total Life» / «total Mana» рахуються так, як їх рахує трейд (+2 × Сила / Інтелект), і лише коли на предметі є справжній мод життя / мани. Атрибути — окремі суми для кожного; дрібний атрибут не обмежує пошук. Explicit-id знаходять і fractured / desecrated моди на інших предметах.",
       "en": "5.8.3 — More accurate price search: energy shield, armour, evasion and physical DPS are compared at 20% quality (as the trade site does: 1% \"more\" per quality point; a corrupted item keeps its own quality). Add-ons of hybrid mods (the Life of a \"% ES + Life\" or \"Armour + Life\" mod and the like) are left out — only real mods are searched. \"Total Life\" / \"total Mana\" are counted the way the site counts them (+2 × Strength / Intelligence) and only when the item has a real Life / Mana mod. Attributes are separate totals; a small one does not narrow the search. Explicit ids also find fractured / desecrated mods on other listings."

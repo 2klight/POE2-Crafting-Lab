@@ -190,3 +190,11 @@ Studied: how open-source PoE 2 price checkers build trade queries; PoE2DB "Quali
 
 Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos ≥ 14, ES@20 ≥ 550) → 1052 listings, cheapest 1–4 Chaos with comparable mods — the low price is the market, not a search error.
 
+
+## 5.8.4 — Abyss pick hints (2026-12-21)
+
+| # | User request / finding | Change and evidence |
+|---|---|---|
+| 74 | Abyss must say which mods to take, only for the side being crafted | `Engine.abyssPicks`: side from the Unrevealed mod, the planned Bone step, the Mark, or the open side(s); Desecrated pool of the base (exclusives included) limited by item level and the Bone's minimum mod level; groups already on the item excluded. Score = profile weight (+15 when the plan still needs the category); junk families and categories that are "replace" on the class → "skip". V58-AB-1, V58-AB-2. |
+| 75 | Narrow or off-type mods looked as good as core ones | Conditional texts ("while", "if you", Channelling, Ready Stance, Buried Blades, Remnants, Recently) −30; elemental-only lines on a weapon that already has physical damage (build not elemental attack) −25; neither can be "best". "+% to all Elemental Resistances" is worth one resistance. V58-AB-3, V58-AB-4. |
+| 76 | Hints visible where the player acts | Abyss card block "Що брати на Reveal" (best / also good / fallback / skip, ranges and tier, lord name for Amanamu / Kurgal / Ulaman); the Desecration, Abyss-replace and Reveal step texts name the top 3; the Well of Souls list is sorted by the same score with badges. V58-AB-5. No odds are shown: spawn weights are not published. |

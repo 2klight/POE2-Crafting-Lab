@@ -645,13 +645,50 @@
         _T('<br>Ожидаемый Desecrated-мод: ') + esc(d0.side || '—') + (d0.wanted && d0.wanted.length ? _T(' · цели: ') + d0.wanted.map(L).join(', ') : '') + (d0.odds && d0.odds.total !== undefined ? _T(' · кандидатов ') + d0.odds.total + _T(' семейств, целевых ') + d0.odds.targets : '') +
         (d0.kind === 'abyss_replace' ? _T('<br><span class="errt">Предмет заполнен: кость удалит СЛУЧАЙНЫЙ ') + esc(d0.side) + _T('. Под угрозой: ') + esc(d0.atRisk.map(a => item.mods[a.index].lines.join(' / ')).join('; ') || _T('ценных нет')) + '.</span>' : '') + '</div>';
     } else if (stage === 'none') planInfo = _T('<div class="abyssplan muted">Текущая стратегия не использует Abyss') + (item.rarity !== 'Rare' ? _T(' (Desecration — только Rare)') : '') + '.</div>';
-    $('#abyss').innerHTML = stageBar + '<div class="bones">' + boneCards + '</div>' + planInfo + wellHTML(an, stage) +
+    const pstep = abyssSteps.find(s => s.kind !== 'reveal') || abyssSteps[0];
+    const picks = stage === 'done' ? null : Engine.abyssPicks(an, pstep && pstep.side && stage !== 'reveal' ? { side: pstep.side, minLevel: pstep.bone ? pstep.bone.minModLevel || 0 : undefined } : {});
+    $('#abyss').innerHTML = stageBar + '<div class="bones">' + boneCards + '</div>' + planInfo + (stage === 'reveal' ? '' : picksHTML(picks)) + wellHTML(an, stage, picks) +
       _T('<p class="muted small">Правила: Desecration — только Rare, не Corrupted/Sanctified; один Desecrated-мод на предмет; при заполненных слотах удаляется случайный мод той же стороны; Reveal даёт 3 варианта, Omen of Abyssal Echoes — один повторный набор. ') + (Data.DESECRATION.exclusivesLoaded ? '' : _T('Эксклюзивные Amanamu/Kurgal/Ulaman-моды в базе не загружены — Reveal в игре может показать их дополнительно.')) + '</p>';
     $('#abyssNote').textContent = stage === 'reveal' ? 'NEXT: REVEAL AT THE WELL OF SOULS' : stage === 'done' ? 'DESECRATED' : stage === 'mark' ? 'MARK → DESECRATION' : 'Rib / Jawbone / Collarbone / Cranium';
     wireWell(an);
   }
 
-  function wellHTML(an, stage) {
+  // 5.8.4: which Desecrated mods to take, only for the side the Desecration lands on
+  const PICK_WHY = {
+    unrevealed: sd => _T('На предмете Unrevealed ') + sd + _T(' — в Well of Souls будут только ') + sd + _T('-моды.'),
+    plan: sd => _T('План кладёт Desecrated-мод в ') + sd + _T(' — подсказка только по ') + sd + _T('-модам.'),
+    mark: sd => _T('Mark стоит в ') + sd + _T(': Desecration заменит его модом той же стороны.'),
+    open1: sd => _T('Свободна только сторона ') + sd + _T(' — Desecrated-мод ляжет туда без Omen.'),
+    open2: () => _T('Свободны обе стороны: Omen of Sinistral Necromancy направит мод в Prefix, Omen of Dextral Necromancy — в Suffix. Выберите сторону — ниже лучшие моды для каждой.'),
+    full: () => _T('Предмет заполнен: кость удалит случайный мод выбранной стороны (Omen Necromancy) и добавит Desecrated той же стороны.'),
+    after_regal: () => _T('Desecration — только на Rare. После Regal подсказка сузится до свободной стороны.')
+  };
+  function pickRow(r) {
+    const tags = [];
+    if (r.needed) tags.push('<em class="pkneed">' + esc(_T('нужен плану')) + '</em>');
+    if (r.lord) tags.push('<em class="pklord">' + esc(r.lord) + '</em>');
+    if (r.conditional) tags.push('<em>' + esc(_T('с условием')) + '</em>');
+    if (r.offType) tags.push('<em>' + esc(_T('не ваш тип урона')) + '</em>');
+    return '<li><span>' + esc(r.best ? r.best.text : r.text) + '</span><small>' + esc(r.label) + (r.best ? ' · T' + r.best.tier : '') + '</small>' + tags.join('') + '</li>';
+  }
+  function picksHTML(p) {
+    if (!p || !p.sides.length) return '';
+    const why = p.why === 'open' ? (p.sides.length > 1 ? PICK_WHY.open2() : PICK_WHY.open1(p.sides[0].side)) : (PICK_WHY[p.why] || (() => ''))(p.sides[0].side);
+    const col = sd => {
+      const best = sd.best.slice(0, 5), good = sd.good.slice(0, best.length ? 4 : 6), filler = best.length + good.length < 3 ? sd.filler.slice(0, 4) : [];
+      const skip = sd.skip.slice().sort((a, b) => (b.junk ? 1 : 0) - (a.junk ? 1 : 0)).slice(0, 6);
+      return '<div class="pkside"><b class="pkh">' + esc(sd.side) + (sd.free !== null ? ' · ' + _T('свободно ') + sd.free : '') + '</b>' +
+        (best.length ? '<div class="pkgrp best"><span>' + esc(_T('Лучший выбор')) + '</span><ul>' + best.map(pickRow).join('') + '</ul></div>' : '') +
+        (good.length ? '<div class="pkgrp good"><span>' + esc(best.length ? _T('Тоже хорошо') : _T('Лучшее из доступного')) + '</span><ul>' + good.map(pickRow).join('') + '</ul></div>' : '') +
+        (filler.length ? '<div class="pkgrp filler"><span>' + esc(_T('Если нет лучше')) + '</span><ul>' + filler.map(pickRow).join('') + '</ul></div>' : '') +
+        (!best.length && !good.length && !filler.length ? '<p class="muted small">' + esc(_T('Полезных Desecrated-модов для этой стороны нет — Abyss сюда не нужен.')) + '</p>' : '') +
+        (skip.length ? '<div class="pkskip"><span>' + esc(_T('Не брать')) + ':</span> ' + esc(skip.map(r => r.best ? r.best.text : r.text).join('; ')) + '</div>' : '') + '</div>';
+    };
+    return '<div class="abysspicks"><div class="pktitle">' + esc(_T('Что брать на Reveal')) + '</div><p class="muted small">' + esc(why) + (p.minLevel ? ' ' + _T('Уровень мода ≥ ') + p.minLevel + '.' : '') + '</p>' +
+      '<div class="pkcols' + (p.sides.length > 1 ? ' two' : '') + '">' + p.sides.map(col).join('') + '</div></div>';
+  }
+
+  function wellHTML(an, stage, picks) {
     if (stage !== 'reveal') return '';
     const item = an.item, u = item.mods.find(m => m.unrevealed);
     if (!item.pool) return _T('<div class="well"><b>REVEAL AT THE WELL OF SOULS</b><p class="muted">Пул модов этой базы не загружен: варианты Reveal покажет игра, приложение их не выдумывает.</p></div>');
@@ -660,19 +697,24 @@
     const fams = {};
     for (const c of cands) { const f = fams[c.family.id] = fams[c.family.id] || { family: c.family, tiers: [] }; f.tiers.push(c.tier); }
     const prof = an.profile ? an.profile[u.side === 'Prefix' ? 'prefix' : 'suffix'] : {};
-    const list = Object.values(fams).map(f => ({ f, w: prof[f.family.category] || 0, best: f.tiers[0] })).sort((a, b) => b.w - a.w || a.best.tier - b.best.tier);
-    return '<div class="well"><b>REVEAL AT THE WELL OF SOULS · ' + esc(u.side) + _T('</b><p class="muted">Игра предложит 3 варианта. Отметьте те, что видите, — приложение подскажет лучший. Порядок ниже — приоритет профиля.</p>') +
-      '<div class="wellopts">' + list.map((x, i) => '<label class="wopt"><input type="checkbox" class="wellpick" data-f="' + esc(x.f.family.id) + '" data-w="' + x.w + '"><span><b>' + esc(L(x.f.family.category)) + '</b> — ' + esc((x.f.family.text || [x.f.family.id]).join(' / ').replace(/#/g, '…')) + '<small>T' + x.best.tier + '–T' + x.f.tiers[x.f.tiers.length - 1].tier + ' · ' + esc(x.best.ranges.map(r => r[0] + '–' + r[1]).join(' / ')) + _T(' · вес профиля ') + x.w + '</small></span></label>').join('') + '</div>' +
+    const rows = {}; for (const r of ((picks && picks.sides.find(x => x.side === u.side)) || { rows: [] }).rows) rows[r.family] = r;
+    const RANK = { best: 3, good: 2, filler: 1, skip: 0 };
+    const list = Object.values(fams).map(f => { const r = rows[f.family.id]; return { f, r, w: r ? Math.max(0, r.score) : prof[f.family.category] || 0, best: f.tiers[0] }; })
+      .sort((a, b) => (a.r && b.r ? RANK[b.r.rank] - RANK[a.r.rank] : 0) || b.w - a.w || a.best.tier - b.best.tier);
+    const badge = r => !r ? '' : '<em class="pkb ' + r.rank + '">' + esc({ best: _T('Лучший выбор'), good: _T('Хорошо'), filler: _T('Запасной'), skip: _T('Не брать') }[r.rank]) + '</em>';
+    return '<div class="well"><b>REVEAL AT THE WELL OF SOULS · ' + esc(u.side) + _T('</b><p class="muted">Игра предложит 3 варианта. Отметьте те, что видите, — приложение подскажет лучший. Сверху — лучшие моды для этого предмета.</p>') +
+      '<div class="wellopts">' + list.map((x, i) => '<label class="wopt"><input type="checkbox" class="wellpick" data-f="' + esc(x.f.family.id) + '" data-w="' + x.w + '"><span>' + badge(x.r) + '<b>' + esc(L(x.f.family.category)) + '</b> — ' + esc((x.f.family.text || [x.f.family.id]).join(' / ').replace(/#/g, '…')) + '<small>T' + x.best.tier + '–T' + x.f.tiers[x.f.tiers.length - 1].tier + ' · ' + esc(x.best.ranges.map(r => r[0] + '–' + r[1]).join(' / ')) + _T(' · оценка ') + x.w + '</small></span></label>').join('') + '</div>' +
       _T('<div id="wellRec" class="wellrec">Отметьте 1–3 варианта.</div>') +
       _T('<div class="actions"><button class="btn" id="wellSim">Смоделировать Reveal в эмуляторе</button></div></div>');
   }
+  const FILLER_MIN_UI = 40;
   function wireWell(an) {
     const picks = [...document.querySelectorAll('.wellpick')];
     const upd = () => {
       const on = picks.filter(p => p.checked);
       if (on.length > 3) { on[on.length - 1].checked = false; return upd(); }
       const best = on.sort((a, b) => Number(b.dataset.w) - Number(a.dataset.w))[0];
-      $('#wellRec').innerHTML = best ? _T('Выберите: <b>') + esc(L((an.pool.families.find(f => f.id === best.dataset.f) || {}).category)) + '</b>' + (Number(best.dataset.w) < Engine.TARGET_MIN ? _T(' — все отмеченные варианты нецелевые: если есть Omen of Abyssal Echoes, используйте второй набор.') : '') : _T('Отметьте 1–3 варианта.');
+      $('#wellRec').innerHTML = best ? _T('Выберите: <b>') + esc(L((an.pool.families.concat((an.pool.specialFamilies && an.pool.specialFamilies.desecrated) || []).find(f => f.id === best.dataset.f) || {}).category)) + '</b>' + (Number(best.dataset.w) < FILLER_MIN_UI ? _T(' — все отмеченные варианты нецелевые: если есть Omen of Abyssal Echoes, используйте второй набор.') : '') : _T('Отметьте 1–3 варианта.');
     };
     picks.forEach(p => p.addEventListener('change', upd));
     const b = $('#wellSim'); if (b) b.addEventListener('click', () => { $('#emuCard').open = true; startEmuReveal(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });

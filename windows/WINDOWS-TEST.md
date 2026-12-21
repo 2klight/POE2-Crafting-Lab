@@ -118,3 +118,9 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 1. Armour without 20% quality: "Що шукали" shows "Енергощит (при 20% якості) ≥ …" with "зараз … при …%".
 2. An armour with "% ES + Life" hybrid: the Life part is listed under "Додатки гібридних модів…" and is not in the search.
 
+
+## 5.8.4 — Abyss pick hints (manual)
+
+1. Paste a Rare with free slots on both sides and open "Abyss Crafting": "Що брати на Reveal" shows two columns (Prefix / Suffix) and names the Necromancy Omen for each side.
+2. Paste the same item with "Unrevealed Desecrated Suffix": the hints and the Well of Souls list show Suffix mods only; the top row is marked "Найкращий вибір", regeneration is "Не брати".
+3. In the plan, the Reveal step names the three best mods for that side.

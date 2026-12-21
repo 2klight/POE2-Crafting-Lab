@@ -140,10 +140,10 @@ try {
   check('COMPACT 3: main window offers the overlay button in the desktop app', !(await page.$eval('#overlayBtn', e => e.classList.contains('hidden'))));
   // what's new: a stored older version shows the notes once
   const wn = await browser.newPage();
-  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.6.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
+  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
   await wn.goto(URL0); await sleep(1200);
   const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
-  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /5\.7\.0/.test(wnText) && /5\.6\.2/.test(wnText) && !/5\.6\.0/.test(wnText), wnText.slice(0, 120));
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /5\.8\.4/.test(wnText) && /5\.8\.0/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
   await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
   check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
   await wn.close();

@@ -389,6 +389,68 @@
     return out;
   }
 
+  /**
+   * 5.8.4 Abyss pick hints: which Desecrated mods are worth taking at the Well of Souls for THIS item. Only the side the
+   * Desecration lands on is listed (Unrevealed mod → its side; planned Bone step → its side; Mark → its side; otherwise the
+   * open side(s)). Ranking: the item's profile weight for the category, raised when the plan still needs that category;
+   * junk (regeneration, light radius …) and categories useless on the class go to "skip". Tiers are limited by the item
+   * level and the Bone's minimum mod level. No odds are invented: this ranks what may appear, it does not predict it.
+   * opts: { side, minLevel }
+   */
+  const fillRanges = (text, ranges) => { let i = 0; return String(text).replace(/#/g, () => { const r = ranges && ranges[i++]; return r ? (r[0] === r[1] ? String(r[0]) : r[0] + '–' + r[1]) : '#'; }); };
+  function abyssPicks(an, opts = {}) {
+    const item = an && an.item;
+    if (!item || !an.pool || !an.profile || !an.target) return null;
+    if (item.rarity === 'Unique' || !Data.bonesFor(item.itemClass, item.itemLevel).some(b => b.usable)) return null;
+    const ctx = { itemClass: item.itemClass, item, pool: an.pool, profile: an.profile, target: an.target, ilvl: item.itemLevel };
+    const state = initialState(item, an);
+    const usable = Data.bonesFor(item.itemClass, item.itemLevel).filter(b => b.usable);
+    const bone = (item.itemLevel && item.itemLevel <= 64 && usable.find(b => b.grade === 'gnawed')) || usable.find(b => b.grade === 'preserved') || usable[0];
+    const u = item.mods.find(m => m.unrevealed), mark = item.mods.find(m => m.family === 'abyssal_mark');
+    let sides, why, minLevel = opts.minLevel != null ? opts.minLevel : (bone && bone.minModLevel) || 0;
+    if (u && u.side) { sides = [u.side]; why = 'unrevealed'; minLevel = opts.minLevel != null ? opts.minLevel : u.minModLevel || minLevel; }
+    else if (opts.side) { sides = [opts.side]; why = 'plan'; }
+    else if (mark && mark.side) { sides = [mark.side]; why = 'mark'; minLevel = Math.max(minLevel, 30); }
+    else if (item.rarity === 'Rare') {
+      const open = SIDES.filter(sd => free(ctx, state, sd) > 0);
+      sides = open.length ? open : SIDES.slice(); why = open.length ? 'open' : 'full';
+    } else { sides = SIDES.slice(); why = 'after_regal'; }
+    const g = Quality.groupOf(item.itemClass);
+    // physical weapon: the item already carries physical damage and the build is not an elemental attacker
+    const physWeapon = an.build !== 'attack_ele' && item.mods.some(m => /Physical Damage/.test((m.lines || []).join(' ')) && !m.unrevealed);
+    const exclusive = new Set(((an.pool.specialFamilies && an.pool.specialFamilies.desecrated) || []).map(f => f.id));
+    const out = { why, bone: bone ? { id: bone.id, name: bone.name, minModLevel: bone.minModLevel || 0 } : null, minLevel, sides: [] };
+    for (const sd of sides) {
+      const st = Object.assign({}, state, { P: state.P.filter(m => !m.unrevealed && !m.mark), S: state.S.filter(m => !m.unrevealed && !m.mark) });
+      const fams = desecratedFamilies(ctx, st, sd, minLevel) || [];
+      const needed = new Set((item.rarity === 'Rare' || why === 'after_regal' ? missingSlots(ctx, st, sd) : []).map(m => m.category));
+      const rows = fams.map(f => {
+        const tiers = f.tiers.filter(t => t.ilvl <= (ctx.ilvl || 100) && t.ilvl >= minLevel);
+        const best = tiers[0];
+        const pk = (ctx.profile[sideKey(sd)] || {});
+        // "+#% to all Elemental Resistances" has no profile entry of its own: it is worth what one resistance is worth
+        const w = weightOf(ctx.profile, sd, f.category) || (f.category === 'res_all' ? Math.max(pk.res_fire || 0, pk.res_cold || 0, pk.res_lightning || 0) : 0);
+        const text = (f.text || [f.id]).join(' / ');
+        const junk = Quality.junkOf({ lines: (f.text || []).map(t => t.replace(/#/g, '1')) }, { family: f.id }, g, an.build, an.purpose);
+        // a condition ("while Surrounded", "Channelling Skills", "if you've …") makes a mod narrower than its category
+        const conditional = /\bwhile\b|\bif you\b|if you've|Channelling|Ready Stance|Readied|Buried Blade|Remnants|Recently/i.test(text);
+        // a physical weapon gains little from elemental-only lines (penetration, elemental added damage)
+        const offType = g === 'weapon' && physWeapon && /Fire|Cold|Lightning|Elemental/.test(text) && !/Physical/.test(text);
+        const role = Quality.roleOf(f.category, item.itemClass, an.purpose);
+        const need = needed.has(f.category);
+        const score = junk || role === 'replace' ? -1 : w + (need ? 15 : 0) - (conditional ? 30 : 0) - (offType ? 25 : 0);
+        const rank = score < 0 || w < FILLER_MIN ? 'skip' : score >= 70 && !conditional && !offType ? 'best' : score >= TARGET_MIN ? 'good' : 'filler';
+        return { family: f.id, side: sd, category: f.category, label: label(f.category), text, conditional, offType,
+          best: best ? { tier: best.tier, name: best.name, ranges: best.ranges, text: fillRanges((f.text || [f.id]).join(' / '), best.ranges) } : null,
+          tiers: tiers.length, exclusive: exclusive.has(f.id), lord: best && /Amanamu|Kurgal|Ulaman/.test(best.name || '') ? (best.name.match(/Amanamu|Kurgal|Ulaman/) || [])[0] : null,
+          weight: w, needed: need, junk: junk ? junk.id : null, score, rank };
+      }).sort((a, b) => b.score - a.score || (a.best && b.best ? a.best.tier - b.best.tier : 0) || b.tiers - a.tiers);
+      out.sides.push({ side: sd, free: item.rarity === 'Rare' ? free(ctx, st, sd) : null, needed: [...needed], rows,
+        best: rows.filter(r => r.rank === 'best'), good: rows.filter(r => r.rank === 'good'), filler: rows.filter(r => r.rank === 'filler'), skip: rows.filter(r => r.rank === 'skip') });
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------------ route metrics (Optimal compares whole sequences)
   function routeMetrics(plan, prices) {
     const req = plan.steps.filter(st => !st.optional);
@@ -1193,7 +1255,7 @@
         pAllUseful: r.model ? r.model.pAllUseful : null, expectedUseful: r.model ? r.model.expectedUseful : null, pSpoil: r.model ? r.model.pSpoil : null })) };
   }
 
-  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
+  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, abyssPicks, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
   PCL.Engine = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

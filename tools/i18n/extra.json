@@ -2730,5 +2730,121 @@
  "Добавки гибридных модов (идут вместе с защитой или уроном) в поиск не включены: ": [
   "Додатки гібридних модів (ідуть разом із захистом або уроном) до пошуку не включено: ",
   "Add-ons of hybrid mods (riding along with defence or damage) are left out of the search: "
+ ],
+ "На предмете Unrevealed ": [
+  "На предметі Unrevealed ",
+  "The item has an Unrevealed "
+ ],
+ " — в Well of Souls будут только ": [
+  " — у Well of Souls будуть лише ",
+  " — the Well of Souls will offer only "
+ ],
+ "-моды.": [
+  "-моди.",
+  " mods."
+ ],
+ "План кладёт Desecrated-мод в ": [
+  "План кладе Desecrated-мод у ",
+  "The plan puts the Desecrated mod into "
+ ],
+ " — подсказка только по ": [
+  " — підказка лише щодо ",
+  " — hints cover only "
+ ],
+ "-модам.": [
+  "-модів.",
+  " mods."
+ ],
+ "Mark стоит в ": [
+  "Mark стоїть у ",
+  "The Mark sits in "
+ ],
+ ": Desecration заменит его модом той же стороны.": [
+  ": Desecration замінить його модом тієї ж сторони.",
+  "; Desecration replaces it with a mod of the same side."
+ ],
+ "Свободны обе стороны: Omen of Sinistral Necromancy направит мод в Prefix, Omen of Dextral Necromancy — в Suffix. Выберите сторону — ниже лучшие моды для каждой.": [
+  "Вільні обидві сторони: Omen of Sinistral Necromancy спрямує мод у Prefix, Omen of Dextral Necromancy — у Suffix. Оберіть сторону — нижче найкращі моди для кожної.",
+  "Both sides are open: Omen of Sinistral Necromancy sends the mod to the Prefix, Omen of Dextral Necromancy to the Suffix. Pick a side — the best mods for each are below."
+ ],
+ "Предмет заполнен: кость удалит случайный мод выбранной стороны (Omen Necromancy) и добавит Desecrated той же стороны.": [
+  "Предмет заповнений: кістка видалить випадковий мод обраної сторони (Omen Necromancy) і додасть Desecrated тієї ж сторони.",
+  "The item is full: the Bone removes a random mod of the chosen side (Necromancy Omen) and adds a Desecrated mod on that side."
+ ],
+ "Desecration — только на Rare. После Regal подсказка сузится до свободной стороны.": [
+  "Desecration — лише на Rare. Після Regal підказка звузиться до вільної сторони.",
+  "Desecration works only on Rare items. After Regal the hint narrows to the open side."
+ ],
+ "нужен плану": [
+  "потрібен плану",
+  "the plan needs it"
+ ],
+ "с условием": [
+  "з умовою",
+  "conditional"
+ ],
+ "не ваш тип урона": [
+  "не ваш тип шкоди",
+  "not your damage type"
+ ],
+ "Лучший выбор": [
+  "Найкращий вибір",
+  "Best pick"
+ ],
+ "Тоже хорошо": [
+  "Теж добре",
+  "Also good"
+ ],
+ "Лучшее из доступного": [
+  "Найкраще з доступного",
+  "Best of what is available"
+ ],
+ "Если нет лучше": [
+  "Якщо немає кращого",
+  "If nothing better shows"
+ ],
+ "Полезных Desecrated-модов для этой стороны нет — Abyss сюда не нужен.": [
+  "Корисних Desecrated-модів для цієї сторони немає — Abyss сюди не потрібен.",
+  "No useful Desecrated mods for this side — Abyss is not needed here."
+ ],
+ "Не брать": [
+  "Не брати",
+  "Skip"
+ ],
+ "Что брать на Reveal": [
+  "Що брати на Reveal",
+  "What to take at Reveal"
+ ],
+ "Уровень мода ≥ ": [
+  "Рівень мода ≥ ",
+  "Mod level ≥ "
+ ],
+ "Хорошо": [
+  "Добре",
+  "Good"
+ ],
+ "Запасной": [
+  "Запасний",
+  "Fallback"
+ ],
+ "</b><p class=\"muted\">Игра предложит 3 варианта. Отметьте те, что видите, — приложение подскажет лучший. Сверху — лучшие моды для этого предмета.</p>": [
+  "</b><p class=\"muted\">Гра запропонує 3 варіанти. Позначте ті, що бачите, — застосунок підкаже найкращий. Угорі — найкращі моди для цього предмета.</p>",
+  "</b><p class=\"muted\">The game offers 3 options. Tick the ones you see and the app points out the best. The best mods for this item are at the top.</p>"
+ ],
+ " Что брать на Reveal (": [
+  " Що брати на Reveal (",
+  " What to take at Reveal ("
+ ],
+ "Лучшие варианты (": [
+  "Найкращі варіанти (",
+  "Best options ("
+ ],
+ ", по порядку): ": [
+  ", за порядком): ",
+  ", in order): "
+ ],
+ " · оценка ": [
+  " · оцінка ",
+  " · score "
  ]
 }

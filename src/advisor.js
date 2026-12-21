@@ -117,6 +117,14 @@
     };
   }
 
+  /** 5.8.4: concrete Desecrated mods worth taking at the Well of Souls, for the step's side only. */
+  function abyssPickList(an, step) {
+    const E = PCL.Engine;
+    if (!E || !E.abyssPicks || !an || !step || !step.side) return [];
+    const p = E.abyssPicks(an, { side: step.side, minLevel: step.bone ? step.bone.minModLevel || 0 : undefined });
+    const sd = p && p.sides.find(x => x.side === step.side);
+    return sd ? sd.best.concat(sd.good).slice(0, 3).map(r => r.best ? r.best.text : r.text) : [];
+  }
   function describeStep(step, an) {
     const core = an.profile && Object.entries(an.profile.prefix).concat(Object.entries(an.profile.suffix)).find(([, w]) => w >= 100);
     const coreLabel = core ? L(core[0]) : null;
@@ -270,6 +278,7 @@
         d.reason = step.mode === 'mark' ? _T('Desecration заменяет Mark на Unrevealed Desecrated-мод уровня ≥ ') + Math.max(30, b.minModLevel || 0) + _T('. Других модов это не затрагивает.') :
           (step.forcedSide ? _T('Свободна только сторона ') + step.side + _T(' — Desecrated-мод ляжет туда без Omen.') : _T('Свободны обе стороны; Omen of ') + (step.side === 'Prefix' ? 'Sinistral' : 'Dextral') + _T(' Necromancy направляет Desecration в ') + step.side + '.') +
           _T(' Abyss даёт выбор 1 из 3 вариантов в Well of Souls вместо одного случайного мода от Exalted — это больше контроля над последним слотом.') + (b.minModLevel ? ' ' + b.name + _T(' гарантирует уровень мода ≥ ') + b.minModLevel + '.' : '');
+        { const picks = abyssPickList(an, step); if (picks.length) d.reason += _T(' Что брать на Reveal (') + step.side + '): ' + picks.join('; ') + '.'; }
         d.expected = _T('На предмете появится Unrevealed Desecrated ') + step.side + _T('. Desecration ещё НЕ завершена — следующий шаг Reveal.');
         d.risk = _T('Существующие моды не удаляются (есть свободное место).'); d.riskLevel = 'low';
         d.failures = [_T('Неудачного исхода на этом этапе нет: результат выбирается на шаге Reveal.')];
@@ -283,6 +292,7 @@
         d.reason = _T('Предмет заполнен: кость УДАЛИТ СЛУЧАЙНЫЙ мод и добавит Unrevealed Desecrated той же стороны. Necromancy ограничивает сторону ') + step.side + _T(', поэтому удаляется один из ') + step.removalPool + _T(' модов этой стороны. Затем в Well of Souls можно выбрать 1 из 3 вариантов.');
         d.risk = step.atRisk.length ? _T('Может удалиться ценный мод: ') + list(step.atRisk.map(a => modText(an, a.index))) + _T('. Цель удаления — «') + v + _T('», но выбор случайный.') : _T('Ценных модов на стороне ') + step.side + _T(' нет.');
         d.riskLevel = step.atRisk.length ? 'high' : 'medium';
+        { const picks = abyssPickList(an, step); if (picks.length) d.reason += _T(' Что брать на Reveal (') + step.side + '): ' + picks.join('; ') + '.'; }
         d.expected = _T('Тот же счёт модов, один ') + step.side + _T(' заменён на Unrevealed Desecrated.');
         d.failures = [_T('Удалён ценный мод — после Reveal вставьте предмет: план покажет, как вернуть его (Exalted со стороной).'), _T('Поведение Necromancy на заполненном предмете выведено из правила «удаляется мод той же стороны» (ConquestCapped 1.0) — проверьте результат.')];
         d.next = _T('Шаг Reveal в Well of Souls.');
@@ -292,7 +302,8 @@
         const wanted = (step.wanted || []).map(L);
         d.title = 'REVEAL AT THE WELL OF SOULS';
         d.action = _T('Поместите предмет в Well of Souls и нажмите Reveal.') + (step.echoes ? _T(' Перед этим активируйте Omen of Abyssal Echoes: если все 3 варианта плохие, перебросьте набор один раз — выбирать можно из обоих наборов.') : '') + _T(' Выберите ОДИН вариант.');
-        d.reason = _T('Desecration не завершена, пока не выбран вариант. ') + (wanted.length ? _T('Выбирайте в порядке приоритета: ') + list(wanted) + '.' : _T('Выбирайте вариант с наибольшей пользой для профиля.')) + (step.corrupted ? _T(' Предмет Corrupted: Reveal допускается, другие изменения — нет.') : '');
+        const picks = abyssPickList(an, step);
+        d.reason = _T('Desecration не завершена, пока не выбран вариант. ') + (picks.length ? _T('Лучшие варианты (') + step.side + _T(', по порядку): ') + picks.join('; ') + '.' : wanted.length ? _T('Выбирайте в порядке приоритета: ') + list(wanted) + '.' : _T('Выбирайте вариант с наибольшей пользой для профиля.')) + (step.corrupted ? _T(' Предмет Corrupted: Reveal допускается, другие изменения — нет.') : '');
         d.expected = _T('Unrevealed-мод станет выбранным Desecrated ') + step.side + ' (' + stateText(step.after) + ').';
         d.risk = _T('Варианты случайны; нужный может не выпасть.') + (Data.DESECRATION.exclusivesLoaded ? '' : _T(' В базе только обычный пул: эксклюзивные Amanamu/Kurgal/Ulaman-варианты могут встретиться в игре, но здесь не перечислены.'));
         d.riskLevel = 'medium';

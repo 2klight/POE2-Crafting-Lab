@@ -31,6 +31,53 @@ const STATS = { result: ['explicit', 'fractured', 'desecrated', 'crafted', 'pseu
 const idx = PC.statIndex(STATS);
 const weights = q => q.query.query.stats.filter(g => g.type === 'weight');
 
+// 5.8.4 — Abyss pick hints: concrete Desecrated mods for the side the Desecration lands on
+const abyssItem = txt => Parser.parse(txt);
+const picks = (it, o) => PCL.Engine.abyssPicks(PCL.Engine.evaluate(it, { strategy: 'optimal' }), o);
+test('V58-AB-1 Unrevealed Suffix: only Suffix mods are hinted; the missing resistance is the best pick; regeneration is "skip"', () => {
+  const it = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+80 to maximum Energy Shield\n+35% to Cold Resistance\n+20% to Fire Resistance\nUnrevealed Desecrated Suffix');
+  const p = picks(it);
+  assert.equal(p.why, 'unrevealed'); assert.deepEqual(p.sides.map(s => s.side), ['Suffix']);
+  const sd = p.sides[0];
+  assert.ok(sd.best.length && /Lightning Resistance/.test(sd.best[0].text), 'lightning resistance first: ' + (sd.best[0] || {}).text);
+  assert.ok(sd.rows.every(r => r.side === 'Suffix'));
+  const regen = sd.rows.filter(r => /Life Regeneration/.test(r.text));
+  assert.ok(regen.length && regen.every(r => r.rank === 'skip' && r.junk), 'regeneration is junk');
+  assert.ok(!sd.best.concat(sd.good).some(r => /Cold Resistance$|Fire Resistance$/.test(r.text) && !/and/.test(r.text)), 'resistances already on the item are not offered again');
+}, true);
+test('V58-AB-2 planned side: a Prefix Desecration lists Prefix mods only (life / ES on a robe)', () => {
+  const it = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+80 to maximum Energy Shield\n+35% to Cold Resistance\n+20% to Fire Resistance');
+  const p = picks(it, { side: 'Prefix' });
+  assert.equal(p.why, 'plan'); assert.deepEqual(p.sides.map(s => s.side), ['Prefix']);
+  assert.ok(p.sides[0].best.some(r => /maximum Life|Energy Shield/.test(r.text)));
+  const open = picks(it);
+  assert.equal(open.why, 'open'); assert.deepEqual(open.sides.map(s => s.side), ['Prefix', 'Suffix'], 'both sides open → both listed');
+}, true);
+test('V58-AB-3 physical sword: elemental-only and conditional Desecrated prefixes are never "best"', () => {
+  const it = abyssItem('Item Class: Two Hand Swords\nRarity: Rare\nT\nCorroded Longsword\n--------\nItem Level: 82\n--------\n150% increased Physical Damage\nAdds 20 to 35 Physical Damage\n+3 to Level of all Melee Skills\n20% increased Attack Speed');
+  const sd = picks(it, { side: 'Prefix' }).sides[0];
+  assert.ok(!sd.best.some(r => /Fire|Cold|Lightning|Elemental|while|Channelling|Ready Stance/.test(r.text)), sd.best.map(r => r.text).join(' | '));
+  assert.ok(sd.good.some(r => r.offType) && sd.good.concat(sd.filler).some(r => r.conditional));
+}, true);
+test('V58-AB-4 Magic ring: hints wait for Regal and "+% to all Elemental Resistances" counts as a resistance', () => {
+  const it = abyssItem('Item Class: Rings\nRarity: Magic\nT\nRuby Ring\n--------\nItem Level: 82\n--------\n+60 to maximum Life');
+  const p = picks(it);
+  assert.equal(p.why, 'after_regal');
+  const suf = p.sides.find(s => s.side === 'Suffix');
+  assert.ok(suf.best.some(r => /all Elemental Resistances/.test(r.text)));
+}, true);
+test('V58-AB-5 the Abyss card, the Desecration step and the Reveal step show concrete mods for that side', () => {
+  const ui = SRC('src/ui.js'), adv = SRC('src/advisor.js');
+  assert.ok(/function picksHTML/.test(ui) && /Engine\.abyssPicks\(an/.test(ui) && /Что брать на Reveal/.test(ui));
+  assert.ok(/abyssPickList\(an, step\)/.test(adv) && (adv.match(/abyssPickList\(an, step\)/g) || []).length >= 3);
+  const it = abyssItem('Item Class: Body Armours\nRarity: Rare\nT\nVile Robe\n--------\nItem Level: 82\n--------\n+80 to maximum Energy Shield\n+35% to Cold Resistance\n+20% to Fire Resistance\nUnrevealed Desecrated Suffix');
+  const an = PCL.Engine.evaluate(it, { strategy: 'optimal' });
+  const st = an.strategies[an.recommended].steps.find(s => s.kind === 'reveal');
+  assert.ok(st, 'reveal step');
+  const d = PCL.Advisor.describeStep(st, an);
+  assert.ok(/Lightning Resistance/.test(d.reason) && !/Prefix\)/.test(d.reason), d.reason);
+}, true);
+
 test('V58-B-1 user example: three resistances adding up to 100 are ONE Weighted Sum ≥ 90 over every resistance stat, not three separate lines', () => {
   const it = item('Belts', 'Heavy Belt', ['+110 to maximum Life', '+40% to Fire Resistance', '+35% to Cold Resistance', '+25% to Lightning Resistance']);
   const r = PC.buildQuery(it, idx);
