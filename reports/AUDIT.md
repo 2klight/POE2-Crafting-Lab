@@ -234,3 +234,4 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 105 | The check stopped at the first long limit and started over | Waits with a countdown, saves every claim, resumes. V62-V-5 |
 | 106 | Attack Speed on gloves / quivers was searched as the weapon's local stat → 0 listings, also in the normal price check | `localFor`. V62-V-6 |
 | 107 | Helmet Essence: Opulence by the guide, but the trade pays twice as much for a resistance | Weights re-tuned to the measured prices. V62-E-1 |
+| 108 | Any user could start the trade check of all 27 types (several hundred requests) | Only with the owner key file; the app holds its SHA-256. `owner.go`, TestOwnerKey, VALUE-CLASS 3–4 |

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = require('/opt/npm-tools/node_modules/playwright'); }
 const here = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,7 @@ if (!existsSync(bin)) execFileSync('/usr/local/go/bin/go', ['build', '-o', bin, 
 const DATA = '/tmp/pcl-e2e-' + process.pid; rmSync(DATA, { recursive: true, force: true });
 const mock = spawn('node', [join(here, 'mock-upstream.mjs'), '47691', REPOE], { stdio: 'ignore' });
 let srv;
-const startServer = () => { srv = spawn(bin, ['-page', join(root, 'dist', 'poe2-crafting-lab.html'), '-data', DATA, '-ninja', 'http://127.0.0.1:47691', '-repoe', 'http://127.0.0.1:47691/repoe/', '-trade', 'http://127.0.0.1:47691', '-addr', '127.0.0.1:47698', '-gap', '1ms', '-ttl', '1s', '-test-hooks'], { stdio: 'ignore' }); };
+const startServer = () => { srv = spawn(bin, ['-page', join(root, 'dist', 'poe2-crafting-lab.html'), '-data', DATA, '-ninja', 'http://127.0.0.1:47691', '-repoe', 'http://127.0.0.1:47691/repoe/', '-trade', 'http://127.0.0.1:47691', '-addr', '127.0.0.1:47698', '-gap', '1ms', '-ttl', '1s', '-test-hooks', '-owner-hash', '6ac7d958de501c93a3300a8551c85a0fadf2637b60d8d7da425459137862fdcb'], { stdio: 'ignore' }); };
 startServer();
 await sleep(900);
 const URL0 = 'http://127.0.0.1:47698/';
@@ -159,17 +159,25 @@ try {
   // 6.2.0: what sells — the guide claims are checked on the trade by the user's click
   await page.click('[data-tool="value"]'); await sleep(300);
   check('VALUE-CLASS 1: 27 item types with a core and a Magic → Rare step', (await page.$$('.vcls')).length === 27 && (await page.$$eval('.vcls .vrare', l => l.every(x => x.textContent.length > 25))));
+  check('VALUE-CLASS 3: without the owner key there is no "check all types"; one type can be checked', !(await page.$('[data-vall]')) && !(await page.$eval('[data-vrun="belt"]', b => b.disabled)));
   await page.evaluate(() => { document.querySelector('details[data-v="belt"]').open = true; }); await page.click('[data-vrun="belt"]');
-  await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'); return d.classes && d.classes.belt; }, null, { timeout: 30000 }).catch(() => {});
+  await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'); return d.classes && d.classes.belt && Object.keys(d.classes.belt.claims).length === 3 && !!document.querySelector('[data-vrun="belt"]:not([disabled])'); }, null, { timeout: 30000 }).catch(() => {});
   const cv = await page.evaluate(() => JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'));
   check('VALUE-CLASS 2: the result is stored with prices, ratios and verdicts; the page shows it', !!cv.classes && cv.classes.belt.base.chaos === 60 && Object.keys(cv.classes.belt.claims).length === 3 && (await page.$$('details[data-v="belt"] .vtable tr')).length === 5, JSON.stringify(cv).slice(0, 200));
   await page.evaluate(() => { localStorage.removeItem('pcl-classvalue-v1'); PCL.ClassValue.apply(localStorage, null); }); await page.click('#navHome'); await sleep(200);
+  writeFileSync(join(DATA, 'owner.key'), 'test-owner\n');
+  const ow = await browser.newPage(); await ow.addInitScript(() => localStorage.setItem('pcl-lang', 'uk')); await ow.goto(URL0); await sleep(1500);
+  await ow.evaluate(() => { const c = document.querySelector('#wnDlg'); if (c && c.open) c.close(); }); await ow.keyboard.press('Escape'); await ow.click('[data-tool="value"]'); await sleep(300);
+  const all = await ow.$('[data-vall]'); if (all) await all.click();
+  const ran = await ow.waitForFunction(() => Object.keys((JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}').classes) || {}).length > 1, null, { timeout: 40000 }).then(() => true, () => false);
+  check('VALUE-CLASS 4: with the owner key file the check of all types is there and goes through the types', !!all && ran);
+  await ow.close(); rmSync(join(DATA, 'owner.key'));
   // what's new: a stored older version shows the notes once
   const wn = await browser.newPage();
   await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
   await wn.goto(URL0); await sleep(1200);
   const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
-  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /6\.1\.0/.test(wnText) && /5\.8\.4/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /6\.1\.0/.test(wnText) && /6\.0\.0/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
   await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
   check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
   await wn.close();

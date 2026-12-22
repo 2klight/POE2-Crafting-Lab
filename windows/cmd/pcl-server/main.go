@@ -29,6 +29,7 @@ func main() {
 	ver := flag.String("version", "server", "version reported by the service — tests")
 	installed := flag.Bool("installed", false, "behave like the installed app (automatic update allowed) — tests")
 	addr := flag.String("addr", "127.0.0.1:47621", "listen address")
+	ownerHash := flag.String("owner-hash", "", "SHA-256 of the owner key — tests")
 	token := flag.String("token", "", "fixed token (tests)")
 	gap := flag.Duration("gap", time.Second, "minimum spacing per upstream host")
 	ttl := flag.Duration("ttl", 10*time.Minute, "minimum interval per price URL")
@@ -46,7 +47,7 @@ func main() {
 	if *ninja == "" {
 		*ninja = cfg.NinjaBase
 	}
-	s := service.New(service.Config{DataRoot: *data, Page: b, Version: *ver, Build: "dev", NinjaBase: *ninja, RepoeBase: *repoe, TradeBase: *trade, TradeGap: *gap, UserAgent: ua, Token: *token, HostGap: *gap, PriceTTL: *ttl, TestHooks: *hooks,
+	s := service.New(service.Config{DataRoot: *data, Page: b, Version: *ver, Build: "dev", NinjaBase: *ninja, RepoeBase: *repoe, TradeBase: *trade, TradeGap: *gap, UserAgent: ua, Token: *token, OwnerHash: *ownerHash, HostGap: *gap, PriceTTL: *ttl, TestHooks: *hooks,
 		UpdateURL: *upd, UpdateKey: decodeKey(*updKey), UpdateAllowHTTP: *hooks, Installed: *installed,
 		// test hooks: record instead of starting programs / browsers
 		RunInstaller: func(path string, args ...string) error {

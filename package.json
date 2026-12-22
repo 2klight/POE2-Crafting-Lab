@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "6.2.1",
+  "version": "6.2.2",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -17,8 +17,12 @@
   },
   "releaseNotes": [
     {
-      "uk": "6.2.1 — Гайди звірено з трейдом. Перша перевірка в Conquerors of Wraeclast виправила оцінки: на нагруднику найдорожчий Prefix — Spirit, на шоломі +2 Minion і крит дорожчі за опори, а Rarity додає найменше, на поясі опір дорожчий за Life, а щити на продаж робити не варто. Моди тепер порівнюються між собою, а не лише з базою: будь-який мод звужує пошук і піднімає ціну. Перевірку можна продовжити з того самого місця, ліміти сайту вона перечікує. Виправлено пошук Attack Speed на рукавицях і сагайдаках: раніше трейд нічого не знаходив.",
-      "en": "6.2.1 — Guides checked against the trade. The first check in Conquerors of Wraeclast corrected the values: Spirit is the dearest Prefix of a body armour, on a helmet +2 Minion and crit cost more than resistances while Rarity adds the least, on a belt a resistance costs more than Life, and shields are not worth crafting for sale. Mods are now compared with each other, not only with the base item: any mod narrows the search and raises the price. The check can go on from where it stopped and waits out the site's limits. The search for Attack Speed on gloves and quivers is fixed: the trade used to find nothing."
+      "uk": "6.2.2 — «Що цінується»: на трейді перевіряється один вибраний вид предмета. Перевірку всіх видів одразу прибрано, щоб не перевантажувати трейд.",
+      "en": "6.2.2 — \"What sells\": the trade check covers the one item type you choose. Checking all types at once is removed, so that the trade is not overloaded."
+    },
+    {
+      "uk": "6.2.1 — Гайди звірено з трейдом. Перша перевірка в Conquerors of Wraeclast виправила оцінки: на нагруднику найдорожчий Prefix — Spirit, на шоломі +2 Minion і крит дорожчі за опори, а Rarity додає найменше, а на поясі опір дорожчий за Life. Моди тепер порівнюються між собою, а не лише з базою: будь-який мод звужує пошук і піднімає ціну. Перевірку можна продовжити з того самого місця, ліміти сайту вона перечікує. Виправлено пошук Attack Speed на рукавицях і сагайдаках: раніше трейд нічого не знаходив.",
+      "en": "6.2.1 — Guides checked against the trade. The first check in Conquerors of Wraeclast corrected the values: Spirit is the dearest Prefix of a body armour, on a helmet +2 Minion and crit cost more than resistances while Rarity adds the least, and on a belt a resistance costs more than Life. Mods are now compared with each other, not only with the base item: any mod narrows the search and raises the price. The check can go on from where it stopped and waits out the site's limits. The search for Attack Speed on gloves and quivers is fixed: the trade used to find nothing."
     },
     {
       "uk": "6.2.0 — Що цінується. Нова сторінка показує для 27 видів предметів, які моди дають ціну, що нікому не потрібно, який гайд це пояснює і чим робити Rare. У застосунку для Windows гайд можна перевірити на трейді одною кнопкою: підтверджені та спростовані моди одразу змінюють оцінку і план. Essence обирається за користю: шолому — Rarity T1, поясу й каблучці — опір, якого бракує, рукавицям під атаку — Regal. Каблучки й рукавиці робляться під одного покупця. Талісмани й пастки отримали план. Руни: нагрудник і дворучна зброя мають два гнізда, план заповнює обидва. Додано вісім гайдів.",

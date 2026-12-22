@@ -1182,7 +1182,7 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
   // ------------------------------------------------------------------ PRICES (poe.ninja through the local service)
   const Prices = root.PCL.Prices;
   const svcMeta = document.querySelector('meta[name="pcl-service"]');
-  S.svc = svcMeta ? { token: svcMeta.getAttribute('content'), base: location.origin } : null;
+  S.svc = svcMeta ? { token: svcMeta.getAttribute('content'), base: location.origin, owner: svcMeta.getAttribute('data-owner') === '1' } : null;
   S.tradeClient = PCL.PriceCheck.createClient({ token: S.svc && S.svc.token, base: S.svc ? S.svc.base : '' });
   S.priceClient = Prices.createClient({ storage: (() => { try { return localStorage; } catch (e) { return null; } })(), token: S.svc && S.svc.token, base: S.svc ? S.svc.base : '' });
   const fmtC = v => v === null || v === undefined ? '—' : (Math.abs(v) >= 100 ? Math.round(v).toLocaleString(I18N ? I18N.locale() : undefined) : Math.abs(v) >= 10 ? v.toFixed(1) : v >= 0.01 || v === 0 ? v.toFixed(2) : v.toPrecision(2));

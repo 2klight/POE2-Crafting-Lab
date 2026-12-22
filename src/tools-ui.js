@@ -677,7 +677,7 @@
   const CV = () => root.PCL.ClassValue;
   const valueLeague = () => (S.priceClient && S.priceClient.state.league) || null;
   function renderValue() {
-    const el = panel('value'), C = CV(), d = C.load(localStorage), avail = S.tradeClient && S.tradeClient.available, en = I18N && I18N.lang === 'en';
+    const el = panel('value'), C = CV(), d = C.load(localStorage), avail = S.tradeClient && S.tradeClient.available, owner = !!(S.svc && S.svc.owner), en = I18N && I18N.lang === 'en';
     const book = S.priceClient ? S.priceClient.book() : null, cpd = book && book.chaosPerDivine;
     const mon = v => v === null || v === undefined ? '—' : (cpd && v >= cpd ? num(v / cpd) + ' Divine' : num(v) + ' Chaos');
     const stale = d.league && valueLeague() && d.league !== valueLeague();
@@ -701,8 +701,8 @@
         (c0.page ? '<a class="btn mini ghost" href="' + esc(c0.page) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Шаги по орбам (RankedBoost)')) + '</a>' : '') + '</div></div></details>';
     };
     el.innerHTML = '<p class="muted">' + esc(_T('За что платят на каждом виде предмета: сначала гайды, потом проверка вашим трейдом. Проверка сравнивает цену предмета без мода и с ним. Моды сортируются от самого дорогого: любой мод сужает поиск и поднимает цену, поэтому важно место, а не сам множитель.')) + '</p>' +
-      '<div class="pcbtns vtop">' + (V.run ? '<button class="btn" data-vstop="1">' + esc(_T('Остановить')) + '</button>' : '<button class="btn primary" data-vall="1"' + (avail ? '' : ' disabled') + '>' + esc(left.length && left.length < C.CLASSES.length ? _T('Продолжить: осталось видов ') + left.length : _T('Проверить все виды')) + '</button>') +
-      (Object.keys(d.classes).length ? '<button class="btn ghost" data-vcopy="1">' + esc(_T('Скопировать отчёт')) + '</button>' : '') + '<span class="muted small" id="vNote">' + esc(V.note || (avail ? _T('Сайт ограничивает частоту запросов: полная проверка идёт долго, её можно остановить.') : _T('Проверка на трейде работает в приложении для Windows (EXE).'))) + '</span></div>' +
+      '<div class="pcbtns vtop">' + (V.run ? '<button class="btn" data-vstop="1">' + esc(_T('Остановить')) + '</button>' : !owner ? '' : '<button class="btn primary" data-vall="1"' + (avail ? '' : ' disabled') + '>' + esc(left.length && left.length < C.CLASSES.length ? _T('Продолжить: осталось видов ') + left.length : _T('Проверить все виды')) + '</button>') +
+      (Object.keys(d.classes).length ? '<button class="btn ghost" data-vcopy="1">' + esc(_T('Скопировать отчёт')) + '</button>' : '') + '<span class="muted small" id="vNote">' + esc(V.note || (avail ? owner ? _T('Сайт ограничивает частоту запросов: полная проверка идёт долго, её можно остановить.') : _T('Откройте свой вид предмета и проверьте его на трейде.') : _T('Проверка на трейде работает в приложении для Windows (EXE).'))) + '</span></div>' +
       (stale ? '<p class="muted small">' + esc(_T('Прошлая проверка была в другой лиге и не учитывается: ') + d.league) + '</p>' : '') + '<div class="vlist">' + C.CLASSES.map(card).join('') + '</div>';
     el.querySelectorAll('details.vcls').forEach(x => x.addEventListener('toggle', () => { if (x.open) V.open = x.dataset.v; else if (V.open === x.dataset.v) V.open = ''; }));
     el.querySelectorAll('[data-vrun]').forEach(b => b.addEventListener('click', () => runValue([b.dataset.vrun])));
@@ -711,7 +711,7 @@
     const cp = el.querySelector('[data-vcopy]'); if (cp) cp.addEventListener('click', () => { const t = C.report(C.load(localStorage), en ? 'en' : 'uk'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => UI.toast(_T('Отчёт скопирован.'))).catch(() => UI.toast(_T('Не удалось скопировать.'))); });
   }
   async function runValue(ids) {
-    const C = CV(), PC = root.PCL.PriceCheck; if (V.run || !S.tradeClient.available) return;
+    const C = CV(), PC = root.PCL.PriceCheck; if (V.run || !S.tradeClient.available || (ids.length > 1 && !(S.svc && S.svc.owner))) return; // all types at once = several hundred trade requests: the owner only
     V.stop = false; const league = valueLeague(), again = () => { if (T.active === 'value') renderValue(); };
     const check = async (spec, key) => { const r = await S.tradeClient.check(spec, { fingerprint: key + '|' + Date.now(), ninjaLeague: league || '', noRelax: true }); const sm = PC.summarize(r.listings, S.priceClient.book(), r.names); return { chaos: sm.estimateChaos, total: r.total || 0, sample: sm.sample, url: r.searchUrl, skipped: r.skipped || [], noEquip: !Object.keys(r.equipment || {}).length }; };
     const note = t => { V.note = t; const n = $('#vNote'); if (n) n.textContent = t; };

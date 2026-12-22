@@ -72,6 +72,7 @@ type Config struct {
 	LeagueTTL       time.Duration // for the league list (default 6 h)
 	RepoeTTL        time.Duration // for RePoE files (default 1 h)
 	HostGap         time.Duration // minimum spacing of requests to one upstream host (default 1 s)
+	OwnerHash       string        // SHA-256 of the owner key (default DefaultOwnerHash; owner.go)
 	Token           string        // per-run secret that the page sends in X-PCL-Token (generated when empty)
 	MaxStage        int64         // maximum size of a staged snapshot (default 64 MB)
 	OnActivity      func()        // called on every request from the page (idle shutdown)
@@ -130,6 +131,9 @@ func New(cfg Config) *Service {
 	}
 	if cfg.UpdateKey == nil {
 		cfg.UpdateKey = []byte(UpdatePublicKey())
+	}
+	if cfg.OwnerHash == "" {
+		cfg.OwnerHash = DefaultOwnerHash
 	}
 	if cfg.ReleasesPage == "" {
 		cfg.ReleasesPage = DefaultReleasesPage
@@ -344,7 +348,11 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // The page gets the per-run token and the service flag in a meta tag (read by the app's price/data modules).
 func (s *Service) page(w http.ResponseWriter) {
 	// The token for API calls, and the activated game-data snapshot (if any) loaded before the app core runs.
-	meta := []byte(`<meta name="pcl-service" content="` + s.cfg.Token + `" data-version="` + s.cfg.Version + `"><script src="/data-active.js"></script>`)
+	owner := ""
+	if s.isOwner() {
+		owner = ` data-owner="1"`
+	}
+	meta := []byte(`<meta name="pcl-service" content="` + s.cfg.Token + `" data-version="` + s.cfg.Version + `"` + owner + `><script src="/data-active.js"></script>`)
 	out := bytes.Replace(s.cfg.Page, []byte("<head>"), append([]byte("<head>"), meta...), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

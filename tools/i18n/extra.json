@@ -3518,5 +3518,9 @@
  "За что платят на каждом виде предмета: сначала гайды, потом проверка вашим трейдом. Проверка сравнивает цену предмета без мода и с ним. Моды сортируются от самого дорогого: любой мод сужает поиск и поднимает цену, поэтому важно место, а не сам множитель.": [
   "За що платять на кожному виді предмета: спершу гайди, потім перевірка вашим трейдом. Перевірка порівнює ціну предмета без мода і з ним. Моди йдуть від найдорожчого: будь-який мод звужує пошук і піднімає ціну, тому важливе місце, а не сам множник.",
   "What buyers pay for on every item type: guides first, then your own trade check. The check compares the price of an item without a mod and with it. Mods are listed from the dearest: any mod narrows the search and raises the price, so the place matters, not the multiplier."
+ ],
+ "Откройте свой вид предмета и проверьте его на трейде.": [
+  "Відкрийте свій вид предмета й перевірте його на трейді.",
+  "Open your item type and check it on the trade."
  ]
 }

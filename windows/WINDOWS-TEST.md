@@ -162,3 +162,8 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 3. "Рукавиці · атака": Attack Speed has listings (6.2.0 always found 0).
 4. Paste a Magic Energy Shield helmet with one resistance: the Essence is a missing resistance, not Opulence.
 5. Paste a body armour with "+130 to maximum Life" after the check: Life is still REPLACE. "+240 to maximum Life" on Evasion is KEEP.
+
+## 6.2.2 — check of all types: owner only (manual)
+
+1. Without `owner.key` in `%LOCALAPPDATA%\PoE2 Crafting Lab`: "Що цінується" has no "Перевірити всі види"; the button inside one type works.
+2. Copy `owner.key` there and reopen the app: "Перевірити всі види" / "Продовжити" is back. Earlier results are kept.
