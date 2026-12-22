@@ -125,3 +125,10 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. Paste the same item with "Unrevealed Desecrated Suffix": the hints and the Well of Souls list show Suffix mods only; the top row is marked "Найкращий вибір", regeneration is "Не брати".
 3. In the plan, the Reveal step names the three best mods for that side.
 4. A Vile Robe with an open Prefix: "+57–61 to Spirit" is the first pick, tagged "піднімає ціну · брати при T1–T3 (≥ 51)". A robe that already has Spirit: the mod is core, the plan never removes it.
+
+## 6.0.0 — crafting for profit (manual)
+
+1. Paste weak Rare boots (10% speed): grade D, "Не вкладайтеся". Paste boots with 35% speed and a T1 resistance: A/B, profit and spending cap appear by themselves.
+2. A random step shows "Влучання / Повз" with concrete values.
+3. Do one step in game, paste the item again, open "Журнал крафтів": the cost is there. Enter a sale price: profit is shown. Restart the app: the journal is kept.
+4. Overlay: grade and hits are visible.

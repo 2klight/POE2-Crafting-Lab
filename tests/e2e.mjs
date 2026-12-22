@@ -48,7 +48,7 @@ await paste(MAGIC);
 check('paste event triggers analysis immediately', /Current item\s*2\/6/i.test(await txt('#progress')));
 check('revision #1 shown', /Ревізія #1/.test(await txt('#revline')));
 check('Craft Progress: DESECRATED NO', /DesecratedNO/i.test((await txt('#progress')).replace(/\s+/g, '')));
-check('NEXT ACTION shown', /NEXT ACTION/.test(await txt('#nextAction')));
+check('next step shown', /Наступний крок/.test(await txt('#nextAction')));
 let steps = await pendingSteps();
 // Final TZ: Optimal uses ordinary currency (Essence, Greater Exaltation, Exalted); Abyss is not an automatic step there.
 // Optimal Craft TZ: Optimal compares complete routes; Abyss may be chosen (free slot only, with the decision shown); Forgemark never automatic.
@@ -145,10 +145,10 @@ check('reload: current revision and history restored', /Ревізія #1/.test(
 // 11. Patch compare + corrupted + mobile
 await page.click('#techCard summary'); await page.click('#pRun');
 check('patch comparison lists changed essence values', /essence-body-greater:Boots/.test(await txt('#pOut')));
-await page.selectOption('#example', 'boots-corrupted');
+await page.selectOption('#example', 'boots-corrupted', { force: true });
 check('corrupted: no plan', /Corrupted/.test(await txt('#timeline')) && (await page.$$('#timeline .step')).length === 0);
 await page.setViewportSize({ width: 390, height: 900 });
-await page.selectOption('#example', 'boots-magic');
+await page.selectOption('#example', 'boots-magic', { force: true });
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 check('mobile: no horizontal overflow', overflow <= 1, 'overflow ' + overflow + 'px');
 await page.screenshot({ path: join(shots, 'v2-04-mobile.png') });

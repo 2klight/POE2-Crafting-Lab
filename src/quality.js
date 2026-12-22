@@ -219,6 +219,13 @@
       } else { rec = 'REPLACE'; reasons.push(L(a.category) + _T(' — не подходит этому классу предмета (') + factors.group + ').'); }
       if (junk) { rec = 'REPLACE'; reasons.length = 0; reasons.push(_T('Один из худших модов (') + _T(junk.label) + _T(') — заменяется через Varric\'s Reforging Bench без проверки рынка.')); }
       else if (resistRule) { rec = 'REPLACE'; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сопротивления ценнее характеристик: этот Suffix лучше занять недостающим сопротивлением (') + factors.resistRule.map(L).join(', ') + _T('). Замена — через Varric\'s Reforging Bench.')); }
+      // A weak filler that blocks a target (6.0.0): more valuable mods are still missing on this side than there are free
+      // slots, so filling the rest would leave this slot dead. It goes to the bench BEFORE Exalted Orbs are spent.
+      const freeHere = a.side === 'Prefix' ? ax.capacity.freePrefixes : a.side === 'Suffix' ? ax.capacity.freeSuffixes : null;
+      if (!junk && !resistRule && rec !== 'REPLACE' && role !== 'keep' && item.rarity === 'Rare' && a.tier && tq < 0.5 && u < 40 && typeof freeHere === 'number' && better.length > freeHere) {
+        rec = 'REPLACE'; factors.blocksTarget = better.map(x => x.category); reasons.length = 0;
+        reasons.push(L(a.category) + ' T' + a.tier + _T(' — слабый мод занимает слот, а недостающих целей больше, чем свободных мест: ') + [...new Set(better.map(x => L(x.category)))].join(', ') + '.');
+      }
       // Tier floor (universal rule, not per item): a strong tier — top quarter of what this item level can roll, or
       // T1/T2 from the game text — is never junk. Profile competition alone does not make it REPLACE; the user decides.
       const strong = tq >= 0.75;

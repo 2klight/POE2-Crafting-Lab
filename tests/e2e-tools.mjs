@@ -75,7 +75,7 @@ await page.screenshot({ path: join(shots, 'v4-02-omens.png'), fullPage: false })
 
 // ---------------- workspace shell
 await tool('coach');
-check('Workspace opens as its own page: main screen hidden, title + close + back', await page.isVisible('#workspace') && !(await page.isVisible('main.appgrid')) && /AI Crafting Coach/.test(await inner('#wsTitle')) && await page.isVisible('#wsClose') && await page.isVisible('#wsBack'));
+check('Workspace opens as its own page: main screen hidden, title + close + back', await page.isVisible('#workspace') && !(await page.isVisible('main.appgrid')) && /Покроковий помічник/.test(await inner('#wsTitle')) && await page.isVisible('#wsClose') && await page.isVisible('#wsBack'));
 check('Workspace shows the revision it works on', /ревізія #\d+/.test(await inner('#wsRev')));
 
 // ---------------- Coach

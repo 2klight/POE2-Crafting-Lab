@@ -199,3 +199,15 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 75 | Narrow or off-type mods looked as good as core ones | Conditional texts ("while", "if you", Channelling, Ready Stance, Buried Blades, Remnants, Recently) −30; elemental-only lines on a weapon that already has physical damage (build not elemental attack) −25; neither can be "best". "+% to all Elemental Resistances" is worth one resistance. V58-AB-3, V58-AB-4. |
 | 76 | Hints visible where the player acts | Abyss card block "Що брати на Reveal" (best / also good / fallback / skip, ranges and tier, lord name for Amanamu / Kurgal / Ulaman); the Desecration, Abyss-replace and Reveal step texts name the top 3; the Well of Souls list is sorted by the same score with badges. V58-AB-5. No odds are shown: spawn weights are not published. |
 | 77 | User: T3+ Spirit is always the best Desecrated pick and raises the price most; Spirit was rated 0 ("skip") | Value tiers from ConquestCapped "Abyss and Desecrated Modifier Tier List" (S skill levels / Spirit / max res; A "more" and "Extra" multipliers; B archetype limits, recoup / global defences; C utility; D attributes) layered over the profile weight; Spirit families found in the data: Body Armours / Amulets (+# to Spirit, T3 = 51 / 38), Sceptres (% Spirit), Staves (Amanamu). Spirit added to the Body Armour, Amulet and caster profiles (weight 70: an existing Spirit mod is core; plan targets unchanged). "Skip" = junk only, the rest of the off-target mods = "little use". V58-AB-6, V58-AB-7. |
+
+## 6.0.0 — crafting for profit (2026-12-22)
+
+| # | Finding | Change and evidence |
+|---|---|---|
+| 78 | A bad start item got the same full plan as a good one (10% speed boots → Exalted Orbs) | `Profit.invest`: grade A–D from tier quality, key mod of the class, junk. V60-I-1…4 |
+| 79 | No stop rule after a random step | `Profit.checkpoint`: concrete hits (better half of tiers, step side, groups on the item excluded) and the action on a miss. V60-C-1…3 |
+| 80 | Market prices did not affect the default plan | Mode `auto`: prices in route comparison; orb grade by (orb + measured item value) per good target tier; Omen search keeps side control first. V60-O-1 |
+| 81 | Equal-price routes ignored the order of risk | `exposure`: money spent before random steps resolve. V60-E-2 |
+| 82 | A weak filler stayed while targets were blocked | Quality `blocksTarget` → bench before Exalted. V60-Q-1 |
+| 83 | Mods of unknown side were not counted as slots (7 of 6 planned) | `free()` limited by the total. V60-E-1 |
+| 84 | No record of real results | Craft journal (local): cost per executed step, sale, profit, own hit rate. V60-L-1, PROFIT 1–3 |

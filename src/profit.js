@@ -1,0 +1,169 @@
+/*
+ * Profit layer (6.0.0): is this item worth spending on, what counts as a hit after a random step, and what the crafting
+ * really earned. Pure functions, no DOM.
+ *
+ *   invest(an)          grade A–D of the START item + what to do. Counted from tiers the item level can roll, never from
+ *                       invented prices: a slot held by a low tier is worth little to a buyer whatever is added later.
+ *   checkpoint(step,an) after a random step: concrete lines that count as a hit (families the step can roll, from the
+ *                       better half of the tiers) and what to do on a miss.
+ *   economics(o)        running cost by step, spending cap and margin from MEASURED prices only (null when unknown).
+ *   Ledger              journal of real crafts: spent / bought / sold → real profit and the player's own hit rate.
+ */
+(function (root) {
+  'use strict';
+  const PCL = root.PCL = root.PCL || {};
+  const req = m => (typeof require !== 'undefined' ? require(m) : null);
+  const Data = PCL.Data || req('./data.js');
+  const _T = s => (root.PCL && root.PCL.I18N ? root.PCL.I18N.T(s) : s);
+  const L = c => (Data.CATEGORY_LABELS && Data.CATEGORY_LABELS[c]) || c;
+
+  // Categories buyers look for first on a class: without a decent one the item sells poorly even with the rest filled.
+  const KEY = { Boots: ['speed'] };
+  const WEAPON_KEY = ['damage', 'skill_level'];
+  const keyOf = cls => KEY[cls] || (Data.WEAPON_CLASSES && Data.WEAPON_CLASSES.test(cls || '') && cls !== 'Quivers' ? WEAPON_KEY : null);
+  const STRONG = 0.6, OK = 0.35;
+
+  function rate(an) {
+    const item = an.item, strong = [], ok = [], weak = [], junk = [];
+    for (const a of an.mods || []) {
+      const m = item.mods[a.index]; if (!m || a.verdict === 'pending') continue;
+      const q = (an.quality || []).find(x => x.index === a.index) || {};
+      const f = q.factors || {}, row = { index: a.index, line: (m.lines || []).join(' / '), category: a.category, side: a.side, tier: a.tier || null, core: a.verdict === 'core' };
+      if (a.junk || f.junk) { junk.push(row); continue; }
+      if (a.verdict !== 'core' && a.verdict !== 'target') { if (q.rec === 'REPLACE') junk.push(row); continue; }
+      const tq = typeof f.tierQuality === 'number' ? f.tierQuality : 0.5;
+      (tq >= STRONG ? strong : tq >= OK ? ok : weak).push(row);
+    }
+    return { strong, ok, weak, junk };
+  }
+
+  function invest(an) {
+    if (!an || !an.item || !an.canPlan || !an.strategies || an.revealOnly) return null;
+    const item = an.item, plan = an.strategies[an.recommended];
+    const paid = (plan.steps || []).filter(s => !s.optional && !s.finishing && s.kind !== 'rune' && s.kind !== 'catalyst');
+    const r = rate(an), key = keyOf(item.itemClass);
+    const ilvlCap = (an.ilvlNotes || []).filter(n => !n.unavailable && n.bestTier - n.topTier >= 2);
+    const names = l => l.map(x => x.line).slice(0, 3).join(' · ');
+    const why = [];
+    const out = (grade, code, title, action) => ({ grade, code, title, action, why, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
+
+    if (item.rarity === 'Normal') {
+      if (ilvlCap.length) { why.push(_T('Item Level ') + item.itemLevel + _T(' не даёт верхних тиров: ') + [...new Set(ilvlCap.map(n => L(n.category)))].slice(0, 3).join(', ') + '.'); return out('C', 'cheap', _T('База слабая — только дёшево'), _T('Для продажи берите ту же базу с Item Level 82.')); }
+      why.push(_T('Item Level открывает верхние тиры нужных модов.'));
+      return out('B', 'start', _T('Хорошая база для старта'), _T('Сначала дешёвые Transmutation и Augmentation. Нет сильного мода — возьмите следующую белую базу, а не тратьте Essence.'));
+    }
+    const hasKey = !key || [...r.strong, ...r.ok].some(x => key.includes(x.category));
+    const weakKey = key ? r.weak.find(x => key.includes(x.category)) : null;
+    if (r.strong.length) why.push(_T('Сильные моды: ') + names(r.strong) + '.');
+    if (r.weak.length) why.push(_T('Слабый тир занимает слот: ') + names(r.weak) + '.');
+    if (r.junk.length) why.push(_T('На замену: ') + names(r.junk) + '.');
+    if (ilvlCap.length) why.push(_T('Item Level ') + item.itemLevel + _T(' не даёт верхних тиров: ') + [...new Set(ilvlCap.map(n => L(n.category)))].slice(0, 3).join(', ') + '.');
+
+    if (item.rarity === 'Magic') {
+      if (r.strong.length && !weakKey) return out(r.strong.length > 1 ? 'A' : 'B', 'invest', _T('Стоит вкладываться'), _T('Сильный мод уже есть — переводите в Rare по плану.'));
+      if (r.ok.length && hasKey && !weakKey) return out('C', 'cheap', _T('Только дешёвый крафт'), _T('Мод средний. Для продажи выгоднее новая белая база: на Magic-этапе попытка стоит копейки, дальше — дорого.'));
+      return out('D', 'stop', _T('Не вкладывайтесь'), _T('Нет сильного мода. Возьмите новую белую базу той же основы и повторите Transmutation и Augmentation.'));
+    }
+    // Rare: strong core 2, strong target 1.5, ok core 1, ok target 0.5; weak and junk hold a slot → −0.5 each
+    const sum = r.strong.reduce((t, x) => t + (x.core ? 2 : 1.5), 0) + r.ok.reduce((t, x) => t + (x.core ? 1 : 0.5), 0) - 0.5 * (r.weak.length + r.junk.length);
+    if (!paid.length) {
+      const g = sum >= 6 ? 'A' : sum >= 4 ? 'B' : sum >= 2 ? 'C' : 'D';
+      return out(g, 'sell', _T('Крафт окончен — продавайте'), _T('Платных шагов больше нет: проверьте цену на трейде и выставляйте.'));
+    }
+    let g = sum >= 5 ? 'A' : sum >= 3 ? 'B' : sum >= 1.5 ? 'C' : 'D';
+    if (weakKey) { why.unshift(_T('Главный мод класса слабый: ') + weakKey.line + _T('. Он не даёт выпасть хорошему.')); g = g === 'A' || g === 'B' ? 'C' : 'D'; }
+    else if (!hasKey && key) {
+      const c = an.capacity || {};
+      const fam = an.pool && an.pool.families.find(f => key.includes(f.category));
+      const room = fam ? (fam.side === 'Prefix' ? c.freePrefixes : c.freeSuffixes) : 0;
+      why.unshift(_T('Нет главного мода класса: ') + key.map(L).join(_T(' или ')) + '.');
+      if (g === 'A') g = room ? 'B' : 'C'; else if (g === 'B' || !room) g = g === 'D' ? 'D' : 'C';
+    }
+    if (g === 'D') return out(g, 'stop', _T('Не вкладывайтесь'), _T('Продайте как есть или разберите. План ниже — только если предмет нужен вам самому.'));
+    if (g === 'C') return out(g, 'cheap', _T('Только дешёвый крафт'), _T('Делайте недорогие шаги. Omen и Perfect-валюту сюда не тратьте.'));
+    if (an.goal && an.goal.met) return out(g, 'enough', _T('Уже можно продавать'), _T('Главные моды на месте. Сначала узнайте цену: продолжайте, только если прирост больше затрат.'));
+    return out(g, 'invest', _T('Стоит вкладываться'), _T('Идите по плану и останавливайтесь на контрольной точке, если шаг не удался.'));
+  }
+
+  const fill = (text, ranges) => { let i = 0; return String(text).replace(/#/g, () => { const r = ranges[i++]; return r ? String(r[0]) : '#'; }); };
+  /** Hits after a random step: families of the needed categories, the lowest tier of the better half. */
+  function checkpoint(step, an) {
+    if (!step || !step.random || !an || !an.pool || !step.odds || !(step.odds.targetFamilies || []).length) return null;
+    const ilvl = an.item.itemLevel, min = step.odds.minLevel || step.minLevel || 0;
+    const special = (an.pool.specialFamilies && an.pool.specialFamilies.desecrated) || [];
+    const rows = [];
+    // Desecrated steps: the same ranking as the Abyss card (Spirit and skill levels first, narrow mods never)
+    let ids = step.odds.targetFamilies;
+    if (step.side && (step.kind === 'desecrate' || step.kind === 'reveal' || step.kind === 'abyss_replace') && PCL.Engine && PCL.Engine.abyssPicks) {
+      const p = PCL.Engine.abyssPicks(an, { side: step.side, minLevel: min }), sd = p && p.sides.find(x => x.side === step.side);
+      if (sd && sd.best.length) ids = sd.best.map(r => r.family);
+    }
+    // elemental lines are not a hit on a weapon that already lives off physical damage
+    const phys = an.build !== 'attack_ele' && keyOf(an.item.itemClass) === WEAPON_KEY && an.item.mods.some(m => /Physical Damage/.test((m.lines || []).join(' ')));
+    const left = an.item.mods.filter(m => !m.unrevealed && !m.marker), onFam = new Set(left.map(m => m.family).filter(Boolean)), onGroup = new Set(left.map(m => m.group).filter(Boolean));
+    for (const id of ids) {
+      const f = an.pool.families.find(x => x.id === id) || special.find(x => x.id === id);
+      if (!f || !f.text || !f.text.length) continue;
+      if (onFam.has(f.id) || (f.group && onGroup.has(f.group))) continue; // already on the item: this group cannot roll twice
+      if (phys && /Fire|Cold|Lightning|Elemental/.test(f.text.join(' ')) && !/Physical/.test(f.text.join(' '))) continue;
+      const usable = f.tiers.filter(t => (!ilvl || t.ilvl <= ilvl) && t.ilvl >= min);
+      if (!usable.length) continue;
+      const t = usable[Math.max(1, Math.ceil(usable.length / 2)) - 1];
+      const prof = an.profile && an.profile[f.side === 'Prefix' ? 'prefix' : 'suffix'];
+      rows.push({ family: id, side: f.side, category: f.category, tier: t.tier, line: fill(f.text.join(' / '), t.ranges || []), weight: (prof && prof[f.category]) || 0, hybrid: f.text.length > 1 });
+    }
+    if (!rows.length) return null;
+    if (ids === step.odds.targetFamilies) rows.sort((a, b) => (a.hybrid ? 1 : 0) - (b.hybrid ? 1 : 0) || b.weight - a.weight);
+    const inv = invest(an), used = !!an.item.reforged || an.item.mods.some(m => m.fractured);
+    const miss = step.kind === 'reveal' ? _T('Все три варианта слабые — Omen of Abyssal Echoes даёт один повтор, иначе берите самый дорогой из них.')
+      : an.item.rarity === 'Magic' && inv && inv.strong.length ? _T('Не страшно: сильный мод остался. Вставьте предмет — план учтёт новый мод.')
+      : an.item.rarity !== 'Rare' ? _T('Промах на этом этапе дешёвый — начните с новой белой базы.')
+        : inv && (inv.grade === 'A' || inv.grade === 'B') && !used ? _T('Мод мимо — уберите его через Varric\'s Reforging Bench. Второй промах подряд — остановитесь и продайте.')
+          : _T('Мод мимо — остановитесь и продайте: исправлять дороже, чем начать заново.');
+    return { hits: rows, miss };
+  }
+
+  /** o: { cost: Prices.planCost(...), now, target } in Chaos; missing → null, never 0. */
+  function economics(o) {
+    const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    const c = o.cost, now = num(o.now), target = num(o.target);
+    let run = 0, exact = true;
+    const steps = ((c && c.steps) || []).filter(s => !s.optional).map(s => { run += s.known || 0; if (s.cost === null) exact = false; return { n: s.n, cost: s.cost, total: run, exact }; });
+    const cap = now !== null && target !== null ? target - now : null;
+    const pass = c && c.complete ? c.marketValue : null;
+    const profit = cap !== null && pass !== null ? cap - pass : null;
+    return { steps, pass, cap, profit, passes: cap !== null && pass > 0 ? Math.max(0, Math.floor(cap / pass)) : null, roi: profit !== null && now + pass > 0 ? profit / (now + pass) : null };
+  }
+
+  // ------------------------------------------------------------------ journal
+  const LKEY = 'pcl-ledger-v1', MAX = 500;
+  const load = st => { try { const d = JSON.parse(st.getItem(LKEY) || '{}'); return { v: 1, crafts: Array.isArray(d.crafts) ? d.crafts : [], hits: d.hits && typeof d.hits === 'object' ? d.hits : {} }; } catch (e) { return { v: 1, crafts: [], hits: {} }; } };
+  const save = (st, d) => { try { d.crafts = d.crafts.slice(-MAX); st.setItem(LKEY, JSON.stringify(d)); return true; } catch (e) { return false; } };
+  /** One executed plan step (as_planned = hit, off_target = miss). cost null → counted as "price unknown". */
+  function record(d, o) {
+    let c = d.crafts.find(x => x.id === o.id);
+    if (!c) { c = { id: o.id, name: o.name || '', base: o.base || '', cls: o.cls || '', at: o.at || 0, spent: 0, unknown: 0, steps: 0, buy: null, sell: null, status: 'open' }; d.crafts.push(c); }
+    if (o.name) c.name = o.name;
+    if (o.kind) {
+      c.steps += 1;
+      if (typeof o.cost === 'number' && isFinite(o.cost)) c.spent += o.cost; else c.unknown += 1;
+      if (o.random) { const h = d.hits[o.kind] = d.hits[o.kind] || { tries: 0, hits: 0 }; h.tries += 1; if (o.hit) h.hits += 1; }
+    }
+    return c;
+  }
+  function settle(d, id, patch) { const c = d.crafts.find(x => x.id === id); if (c) Object.assign(c, patch); return c || null; }
+  const profitOf = c => c.status === 'open' ? null : (c.status === 'sold' ? (typeof c.sell === 'number' ? c.sell : null) : 0) === null ? null : (c.status === 'sold' ? c.sell : 0) - c.spent - (c.buy || 0);
+  function summary(d) {
+    const done = d.crafts.filter(c => profitOf(c) !== null), by = {};
+    let profit = 0, put = 0, wins = 0;
+    for (const c of done) { const p = profitOf(c); profit += p; put += c.spent + (c.buy || 0); if (p > 0) wins += 1; const g = by[c.cls || '—'] = by[c.cls || '—'] || { cls: c.cls || '—', n: 0, profit: 0 }; g.n += 1; g.profit += p; }
+    const open = d.crafts.filter(c => c.status === 'open');
+    return { done: done.length, open: open.length, atWork: open.reduce((t, c) => t + c.spent + (c.buy || 0), 0), profit, put, wins, roi: put > 0 ? profit / put : null, classes: Object.values(by).sort((a, b) => b.profit - a.profit),
+      hits: Object.entries(d.hits).map(([kind, h]) => ({ kind, tries: h.tries, hits: h.hits, rate: h.tries ? h.hits / h.tries : null })).sort((a, b) => b.tries - a.tries) };
+  }
+  const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary };
+
+  const Profit = { invest, rate, checkpoint, economics, Ledger };
+  PCL.Profit = Profit;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Profit;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

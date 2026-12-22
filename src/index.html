@@ -25,17 +25,19 @@
   <div class="frame">
   <nav class="toolsnav" id="toolsNav" aria-label="Crafting Tools">
     <button class="tnbtn home on" id="navHome"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></span><span data-i18n="nav.home"></span></button>
-    <span class="tnlabel" data-i18n="nav.tools"></span>
-    <button class="tnbtn" data-tool="prices"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-coins"/></svg></span><span>Currency Monitor</span></button>
-    <button class="tnbtn" data-tool="coach"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg></span><span>AI Crafting Coach</span></button>
-    <button class="tnbtn" data-tool="whatif"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-branch"/></svg></span><span>What-If Simulator</span></button>
-    <button class="tnbtn" data-tool="batch"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-layers"/></svg></span><span>Batch Simulator</span></button>
-    <button class="tnbtn" data-tool="abyss"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-skull"/></svg></span><span>Abyss Mod Finder</span></button>
-    <button class="tnbtn" data-tool="explorer"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span>Modifier Explorer</span></button>
-    <button class="tnbtn" data-tool="export"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-export"/></svg></span><span>Craft Plan Export</span></button>
-    <button class="tnbtn guidesbtn" id="guidesBtn" data-tool="guides"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-book"/></svg></span><span data-i18n="nav.guides"></span></button>
+    <span class="tnlabel" data-i18n="nav.g.money"></span>
+    <button class="tnbtn" data-tool="ledger"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span><span data-i18n="nav.t.ledger"></span></button>
+    <button class="tnbtn" data-tool="prices"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-coins"/></svg></span><span data-i18n="nav.t.prices"></span></button>
+    <span class="tnlabel" data-i18n="nav.g.craft"></span>
+    <button class="tnbtn" data-tool="coach"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg></span><span data-i18n="nav.t.coach"></span></button>
+    <button class="tnbtn" data-tool="whatif"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-branch"/></svg></span><span data-i18n="nav.t.whatif"></span></button>
+    <button class="tnbtn" data-tool="batch"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-layers"/></svg></span><span data-i18n="nav.t.batch"></span></button>
+    <button class="tnbtn" data-tool="export"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-export"/></svg></span><span data-i18n="nav.t.export"></span></button>
+    <span class="tnlabel" data-i18n="nav.g.ref"></span>
+    <button class="tnbtn guidesbtn" data-tool="guides" id="guidesBtn"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-book"/></svg></span><span data-i18n="nav.guides"></span></button>
+    <button class="tnbtn" data-tool="abyss"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-skull"/></svg></span><span data-i18n="nav.t.abyss"></span></button>
+    <button class="tnbtn" data-tool="explorer"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span data-i18n="nav.t.explorer"></span></button>
     <button class="tnbtn tourbtn" id="tourBtn"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-compass"/></svg></span><span data-i18n="nav.tour"></span></button>
-    <nav class="flow" id="flow" data-i18n-aria="flow.aria"><span data-s="1" class="on" data-i18n="flow.1"></span><span data-s="2" data-i18n="flow.2"></span><span data-s="3" data-i18n="flow.3"></span><span data-s="4" data-i18n="flow.4"></span><span data-s="5" data-i18n="flow.5"></span></nav>
   </nav>
   <div class="mainarea">
   <section class="workspace hidden" id="workspace" aria-labelledby="wsTitle">
@@ -50,6 +52,7 @@
       <div class="ws-panel" data-tool="abyss" id="tool-abyss"></div>
       <div class="ws-panel" data-tool="explorer" id="tool-explorer"></div>
       <div class="ws-panel" data-tool="export" id="tool-export"></div>
+      <div class="ws-panel" data-tool="ledger" id="tool-ledger"></div>
       <div class="ws-panel" data-tool="prices" id="tool-prices"></div>
       <div class="ws-panel" data-tool="guides" id="tool-guides"></div>
       <div class="ws-panel" data-tool="diag" id="tool-diag"></div>
@@ -80,7 +83,7 @@
         <p class="muted small" data-i18n="how.weights"></p>
       </div></div>
       <div id="banner"></div>
-      <div class="card hidden actioncard" id="progressCard"><div id="nextAction"></div><div class="progress" id="progress"></div><div class="card-foot"><span class="subtle" id="progressNote"></span></div><div id="blockers"></div></div>
+      <div class="card hidden actioncard" id="progressCard"><div id="investBox"></div><div id="nextAction"></div><div class="progress" id="progress"></div><div class="card-foot"><span class="subtle" id="progressNote"></span></div><div id="blockers"></div></div>
       <div class="card hidden" id="priceCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Trade Price</h2><span class="subtle" id="priceNote"></span></div><div class="pcbody" id="priceBody"></div></div>
       <div class="card hidden" id="swapCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg><span data-i18n="swap.title"></span></h2><span class="subtle" id="swapNote"></span></div><div class="pcbody" id="swapBody"></div></div>
       <div class="card hidden" id="mvCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg>Market Valuation</h2><span class="subtle" id="mvNote"></span></div><div class="pcbody" id="mvBody"></div></div>
@@ -89,12 +92,14 @@
       <details class="card hidden abyss" id="abyssCard"><summary class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-skull"/></svg>Abyss Crafting</h2><span class="subtle" id="abyssNote"></span></summary><div class="pad" id="abyss"></div></details>
       <details class="card hidden forgecard" id="forgeCard"><summary class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg>Varric's Reforging Bench</h2><span class="subtle" id="forgeNote"></span></summary><div class="pad" id="forge"></div></details>
       <div class="card hidden final" id="finalCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Final Result</h2><span class="subtle" id="finalNote"></span></div><div class="pad" id="final"></div></div>
+      <div class="morecards">
       <details class="card hidden" id="emuCard"><summary data-i18n="card.emu"></summary><div class="pad" id="emu"></div></details>
       <details class="card hidden" id="calcCard"><summary data-i18n="card.calc"></summary><div class="pad" id="calc"></div></details>
       <details class="card hidden" id="simCard"><summary data-i18n="card.sim"></summary><div class="pad" id="sim"></div></details>
       <details class="card hidden" id="altCard"><summary data-i18n="card.alt"></summary><div class="pad muted" id="altNote"></div><div class="actiongrid" id="actions"></div></details>
       <details class="card hidden" id="techCard"><summary data-i18n="card.tech"></summary><dl class="kv" id="tech"></dl><div class="pad" id="patch"></div></details>
       <details class="card"><summary data-i18n="card.sources"></summary><div class="sourcebar" id="sources"></div><div class="notice" data-i18n="card.sourcesNote"></div></details>
+      </div>
     </section>
   </main>
   <div class="footer" id="footer" data-i18n="footer.idle"></div>

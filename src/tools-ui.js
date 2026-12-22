@@ -19,13 +19,14 @@
   const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.rev ? S.itemValue[S.rev.item.fingerprint] : undefined, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? UI.prices() : null });
 
   const TOOLS = {
-    prices: { title: 'Currency Monitor', render: renderPrices },
-    coach: { title: 'AI Crafting Coach', render: renderCoach },
-    whatif: { title: 'What-If Simulator', render: renderWhatIf },
-    batch: { title: 'Batch Simulator', render: renderBatch },
-    abyss: { title: 'Abyss Mod Finder', render: renderAbyss },
-    explorer: { title: 'Modifier Explorer', render: renderExplorer },
-    export: { title: 'Craft Plan Export', render: renderExport },
+    ledger: { get title() { return U('nav.t.ledger'); }, render: renderLedger },
+    prices: { get title() { return U('nav.t.prices'); }, render: renderPrices },
+    coach: { get title() { return U('nav.t.coach'); }, render: renderCoach },
+    whatif: { get title() { return U('nav.t.whatif'); }, render: renderWhatIf },
+    batch: { get title() { return U('nav.t.batch'); }, render: renderBatch },
+    abyss: { get title() { return U('nav.t.abyss'); }, render: renderAbyss },
+    explorer: { get title() { return U('nav.t.explorer'); }, render: renderExplorer },
+    export: { get title() { return U('nav.t.export'); }, render: renderExport },
     guides: { get title() { return U('g.title'); }, render: renderGuides },
     diag: { get title() { return U('nav.diag'); }, render: renderDiag }
   };
@@ -668,6 +669,47 @@
     el.querySelectorAll('th[data-s]').forEach(th => th.addEventListener('click', () => { const k = th.dataset.s === 'trendv' ? 'chaos' : th.dataset.s; X.dir = X.sort === k ? -X.dir : -1; X.sort = k; renderPrices(); }));
   }
   if (S.priceClient) S.priceClient.onChange(() => { if (T.active === 'prices') renderPrices(); });
+
+  // ===================================================================== CRAFT JOURNAL (6.0.0): real money, real hit rate
+  function renderLedger() {
+    const el = panel('ledger'), LG = root.PCL.Profit.Ledger, d = LG.load(localStorage), sm = LG.summary(d);
+    const book = S.priceClient ? S.priceClient.book() : null, cpd = book && book.chaosPerDivine;
+    const mon = v => v === null || v === undefined ? '—' : (cpd && Math.abs(v) >= cpd ? num(v / cpd) + ' Divine' : num(v) + ' Chaos');
+    const sg = v => (v > 0 ? '+' : '') + mon(v), cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+    const stat = (l, v, c, sub) => '<div class="lgstat"><small>' + esc(l) + '</small><b class="' + (c || '') + '">' + esc(v) + '</b>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div>';
+    const KIND = { transmute: 'Transmutation', augment: 'Augmentation', regal: 'Regal', exalt: 'Exalted', reveal: 'Reveal', reforge: 'Reforging', desecrate: 'Desecration', abyss_replace: 'Desecration', replace: 'Chaos', fracture: 'Fracturing' };
+    const rows = d.crafts.slice().reverse().map(c => {
+      const p = LG.profitOf(c);
+      return '<tr data-id="' + esc(c.id) + '"><td><b>' + esc(c.name || c.base || '—') + '</b><small>' + esc([c.cls, c.at ? new Date(c.at).toLocaleDateString(I18N ? I18N.locale() : undefined) : ''].filter(Boolean).join(' · ')) + '</small></td><td class="r">' + c.steps + '</td>' +
+        '<td class="r"><input class="num" type="number" min="0" step="any" data-f="spent" value="' + (Math.round(c.spent * 100) / 100) + '" aria-label="' + esc(_T('Потрачено, Chaos')) + '">' + (c.unknown ? '<small class="down">' + esc(_T('без цены: ') + c.unknown) + '</small>' : '') + '</td>' +
+        '<td class="r"><input class="num" type="number" min="0" step="any" data-f="buy" value="' + (c.buy === null ? '' : c.buy) + '" placeholder="0" aria-label="' + esc(_T('Куплено за, Chaos')) + '"></td>' +
+        '<td class="r"><input class="num" type="number" min="0" step="any" data-f="sell" value="' + (c.sell === null ? '' : c.sell) + '" placeholder="—" aria-label="' + esc(_T('Продано за, Chaos')) + '"></td>' +
+        '<td class="r ' + (p === null ? '' : cls(p)) + '">' + (p === null ? '—' : esc(sg(p))) + '</td>' +
+        '<td class="lgact">' + (c.status === 'open' ? '<button class="btn mini ghost" data-l="scrap">' + esc(_T('Неудача')) + '</button>' : '<button class="btn mini ghost" data-l="reopen">' + esc(c.status === 'sold' ? _T('Продан') : _T('Неудача')) + ' ↺</button>') + '<button class="btn mini ghost iconbtn" data-l="del" title="' + esc(_T('Удалить запись')) + '" aria-label="' + esc(_T('Удалить запись')) + '">✕</button></td></tr>';
+    }).join('');
+    el.innerHTML = '<div class="lgstats">' + stat(_T('Прибыль'), sm.done ? sg(sm.profit) : '—', cls(sm.profit), sm.done ? _T('завершено: ') + sm.done : '') + stat(_T('Окупаемость'), sm.roi === null ? '—' : (sm.roi > 0 ? '+' : '') + Math.round(sm.roi * 100) + '%', cls(sm.roi || 0)) +
+      stat(_T('В плюс'), sm.done ? sm.wins + ' / ' + sm.done : '—') + stat(_T('Сейчас вложено'), mon(sm.atWork), '', sm.open ? _T('в работе: ') + sm.open : '') + '</div>' +
+      (rows ? '<div class="lgwrap"><table class="lgtable"><tr><th>' + esc(_T('Предмет')) + '</th><th class="r">' + esc(_T('Шагов')) + '</th><th class="r">' + esc(_T('Потрачено, c')) + '</th><th class="r">' + esc(_T('Куплен, c')) + '</th><th class="r">' + esc(_T('Продан, c')) + '</th><th class="r">' + esc(_T('Прибыль')) + '</th><th></th></tr>' + rows + '</table></div>' :
+        '<div class="empty lgempty"><b>' + esc(_T('Журнал пока пуст')) + '</b><br>' + esc(_T('Крафтите как обычно: сделали шаг, вставили предмет снова — затраты запишутся сами. Когда продадите, впишите цену.')) + '</div>') +
+      (S.rev && !d.crafts.some(c => c.id === S.rev.lineage) ? '<div class="pcbtns"><button class="btn mini" data-l="add">' + esc(_T('Добавить текущий предмет')) + '</button></div>' : '') +
+      (sm.hits.length || sm.classes.length ? '<div class="lgcols">' + (sm.classes.length ? '<section><h3>' + esc(_T('Что приносит деньги')) + '</h3><table class="lgtable">' + sm.classes.map(g => '<tr><td>' + esc(g.cls) + '</td><td class="r">' + g.n + '</td><td class="r ' + cls(g.profit) + '">' + esc(sg(g.profit)) + '</td></tr>').join('') + '</table></section>' : '') +
+        (sm.hits.length ? '<section><h3>' + esc(_T('Ваши реальные удачи')) + '</h3><table class="lgtable">' + sm.hits.map(h => '<tr><td>' + esc(KIND[h.kind] || h.kind) + '</td><td class="r">' + h.hits + ' / ' + h.tries + '</td><td class="r">' + Math.round(h.rate * 100) + '%</td></tr>').join('') + '</table><p class="muted">' + esc(_T('Измерено на ваших крафтах, а не взято из модели. При малом числе попыток это ещё не вероятность.')) + '</p></section>' : '') + '</div>' : '') +
+      '<p class="muted">' + esc(_T('Затраты считаются по ценам poe.ninja на момент шага. Любую сумму можно исправить. Журнал хранится только на этом компьютере.')) + '</p>';
+    const upd = (id, patch) => { const x = LG.load(localStorage); LG.settle(x, id, patch); LG.save(localStorage, x); renderLedger(); };
+    el.querySelectorAll('input[data-f]').forEach(i => i.addEventListener('change', () => {
+      const id = i.closest('tr').dataset.id, v = i.value === '' ? null : Math.max(0, Number(i.value));
+      if (i.dataset.f === 'sell') upd(id, { sell: v, status: v === null ? 'open' : 'sold' }); else upd(id, i.dataset.f === 'spent' ? { spent: v || 0, unknown: 0 } : { buy: v });
+    }));
+    el.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => {
+      const act = b.dataset.l, tr = b.closest('tr'), id = tr && tr.dataset.id;
+      if (act === 'scrap') upd(id, { status: 'scrapped' });
+      else if (act === 'reopen') upd(id, { status: 'open', sell: null });
+      else if (act === 'del') {
+        if (b.dataset.sure) { const x = LG.load(localStorage); x.crafts = x.crafts.filter(c => c.id !== id); LG.save(localStorage, x); renderLedger(); }
+        else { b.dataset.sure = '1'; b.classList.remove('iconbtn'); b.textContent = _T('Удалить?'); }
+      } else if (act === 'add' && S.rev) { const x = LG.load(localStorage), it = S.rev.item; LG.record(x, { id: S.rev.lineage, name: it.name || it.baseType, base: it.baseType, cls: it.itemClass, at: Date.now() }); LG.save(localStorage, x); renderLedger(); }
+    }));
+  }
 
   // ===================================================================== AUTO DATABASE UPDATES (game data, inside «About / data»)
   T.db = { status: 'idle', check: null, result: null, error: null, progress: null, svc: null, staged: null };

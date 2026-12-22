@@ -69,8 +69,26 @@ try {
   const mv = await txt('#mvBody');
   const searchesAfter = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
   check('VALUE 2: shows the item now, the finished item and one plan pass', (await page.$$('.mvrow')).length === 3 && /3 Divine|60 Chaos/.test(mv), mv.slice(0, 300));
-  check('VALUE 3: two trade searches (item now + finished item), no more', searchesAfter - searchesBefore === 2, String(searchesAfter - searchesBefore));
+  check('VALUE 3 (6.0.0): a promising item is valued by itself; the button then answers from the cache, no extra trade searches', searchesAfter - searchesBefore === 0, String(searchesAfter - searchesBefore));
+  const iv0 = await txt('#investBox');
+  check('PROFIT 1: verdict card: grade, plan cost, price now; no invented profit while the finished price is unknown', /^[AB]/.test(iv0) && /Витрати за планом/.test(iv0) && /3 Divine/.test(iv0) && !/Прибуток, якщо|Стеля|NaN/.test(iv0), iv0.slice(130, 330));
+  await page.evaluate(() => { const S = PCL.UI.state; for (const k of Object.keys(S.mvNum)) S.mvNum[k] = { now: 60, target: 200 }; PCL.UI.render(); });
+  const iv = await txt('#investBox');
+  check('PROFIT 1b: measured prices → profit and spending cap (200 − 60 = 140 Chaos = 7 Divine)', /Зараз → готовий/.test(iv) && /Стеля витрат7 Divine/.test(iv) && /\+/.test(iv), iv.slice(130, 360));
   check('VALUE 4: verdict present and explains its basis', !!(await page.$('.mvverdict')) && /(Як рахується|How it is calculated)/.test(mv));
+  // journal: an executed plan step records its cost by itself; a sale gives the real profit
+  await page.evaluate(() => localStorage.removeItem('pcl-ledger-v1'));
+  await paste(ITEM + '\n+90 to maximum Life\n+30% to Fire Resistance'); await sleep(900);
+  await page.click('[data-tool="ledger"]'); await sleep(300);
+  const rowsN = (await page.$$('#tool-ledger tr[data-id]')).length;
+  if (!rowsN) await page.click('#tool-ledger [data-l="add"]');
+  const spent0 = Number(await page.inputValue('#tool-ledger input[data-f="spent"]'));
+  await page.fill('#tool-ledger input[data-f="spent"]', '5'); await page.press('#tool-ledger input[data-f="spent"]', 'Tab'); await sleep(200);
+  await page.fill('#tool-ledger input[data-f="sell"]', '45'); await page.press('#tool-ledger input[data-f="sell"]', 'Tab'); await sleep(200);
+  const lg = await txt('#tool-ledger');
+  check('PROFIT 2: journal: spent 5, sold 45 → +40 Chaos (2 Divine at 20)', /\+2 Divine/.test(lg) && /1 \/ 1/.test(lg), lg.slice(0, 300));
+  check('PROFIT 3: the step was journalled by itself, with its cost', rowsN === 1 && spent0 > 0, rowsN + ' ' + spent0);
+  await page.click('#navHome'); await paste(ITEM); await sleep(1200);
   // 5.7.0: market check of a replacement — runs by itself for a strong attribute while a resistance is missing
   {
     const BELT = 'Item Class: Belts\nRarity: Rare\nSwap Strap\nHeavy Belt\n--------\nItem Level: 82\n--------\n+100 to maximum Life\n+80 to Armour\n+32 to Strength\n+40% to Cold Resistance\n+35% to Fire Resistance';

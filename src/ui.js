@@ -30,15 +30,14 @@
     : State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
-  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'resource', route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optMode || 'resource' }; })());
+  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
   // 5.6.2: the plan fills every slot by default (as before 5.6.1); "stop at the build goals" is an option
   Object.defineProperty(S, 'fillAll', { get: () => !S.stopGoals, enumerable: true });
-  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, stopGoals: S.stopGoals, optMode: S.optMode })); } catch (e) { /* ignore */ } };
+  const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, stopGoals: S.stopGoals, optMode: S.optMode, optV: 6 })); } catch (e) { /* ignore */ } };
   const modKey = m => (m.side || '?') + ':' + (m.family || m.text);
 
   // ------------------------------------------------------------------ small helpers
   function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2600); }
-  function flow(n) { document.querySelectorAll('#flow span').forEach(s => s.classList.toggle('on', Number(s.dataset.s) <= n)); }
   const abbrev = name => String(name || '?').replace(/^(Omen of( the)?|Orb of|Greater Essence of( the)?|Essence of( the)?)\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
   function iconHTML(c, cls = '') {
     const img = c.icon ? '<img src="' + esc(Data.iconSrc(c.icon)) + '" alt="' + esc(c.name) + '" decoding="async">' : '';
@@ -103,11 +102,24 @@
       S.diff = res.status === 'new-item' && prevRev ? { newItem: true } : null;
       S.labels = {}; S.strategy = null; S.route = null; S.confirmed = {};
     }
+    trackCraft(res.status, prevRev, prevAn, rev);
     S.session = Emulator.createSession(rev.item); S.emuLog = [];
     cancelJob();
     analyze(rev, runId, false);
     shareItem(raw, origin);
     return res;
+  }
+  /** Craft journal (6.0.0): an executed plan step adds its market cost and its hit / miss to the journal by itself. */
+  function trackCraft(status, prevRev, prevAn, rev) {
+    if (isCompactView || status !== 'new' || !prevRev || !prevAn || !S.diff || !S.diff.expectation) return;
+    const v = S.diff.expectation.verdict, own = v !== 'as_planned' && v !== 'off_target'; // own = the player did something else: a step with an unknown cost
+    if (own && !(S.diff.added || []).length && !(S.diff.removed || []).length && !S.diff.rarityChange) return;
+    const plan = prevAn.strategies && prevAn.strategies[prevAn.recommended];
+    const st = plan && plan.steps.find(x => !x.optional); if (!st) return;
+    const LG = PCL.Profit.Ledger, d = LG.load(localStorage);
+    const c = Prices.stepCost(st, S.priceClient.book(), manualPrices());
+    LG.record(d, { id: rev.lineage, name: rev.item.name || rev.item.baseType, base: rev.item.baseType, cls: rev.item.itemClass, at: Date.now(), kind: own ? 'own' : st.kind, cost: own ? null : c.cost, random: !own && !!st.random, hit: v === 'as_planned' });
+    LG.save(localStorage, d);
   }
   // ------------------------------------------------------------------ MINI OVERLAY (5.8.0, opt-in in Settings)
   // The main window tells the overlay about every new item (same origin, same browser profile: BroadcastChannel); the
@@ -124,8 +136,8 @@
 
   function analyze(rev, runId, fresh) {
     const pr = prices();
-    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.itemValue[rev.item.fingerprint] === undefined ? null : S.itemValue[rev.item.fingerprint], market: S.market[rev.item.fingerprint] || null, optMode: S.optMode, prices: S.optMode === 'cost' ? pr : null } };
-    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.itemValue[rev.item.fingerprint], market: S.market[rev.item.fingerprint] || null, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? pr : null });
+    const settings = { dataset: $('#dataset').value, lang: I18N ? I18N.lang : 'src', options: { strategy: S.strategy, labels: S.labels, purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.itemValue[rev.item.fingerprint] === undefined ? null : S.itemValue[rev.item.fingerprint], market: S.market[rev.item.fingerprint] || null, optMode: S.optMode, prices: S.optMode !== 'resource' ? pr : null, value: S.itemChaos[rev.item.fingerprint] || null } };
+    const compute = () => Engine.evaluate(rev.item, { labels: labelsByIndex(rev.item), strategy: S.strategy, purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.itemValue[rev.item.fingerprint], market: S.market[rev.item.fingerprint] || null, optimizerMode: S.optMode, prices: S.optMode !== 'resource' && Object.keys(pr).length ? pr : null, itemValueChaos: S.itemChaos[rev.item.fingerprint] });
     let an;
     try { an = fresh ? compute() : store.cached(rev, settings, compute); } catch (e) { console.error(e); toast(_T('Ошибка расчёта: ') + e.message); return; }
     if (!store.isLatest(runId)) return; // a newer paste already started — never overwrite it
@@ -141,12 +153,11 @@
   // ------------------------------------------------------------------ RENDER (all panels from S.rev / S.an)
   function render() {
     const { an } = S;
-    $('#welcome').classList.add('hidden');
+    $('#welcome').classList.add('hidden'); document.body.classList.add('hasitem');
     $('#revline').innerHTML = _T('Ревизия <b>#') + esc(S.rev.seq) + '</b> · ' + esc(new Date(S.rev.at).toLocaleTimeString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined))) + _T(' · отпечаток <code>') + esc(S.rev.fingerprint.slice(0, 10)) + '</code>';
     renderItem(an.item, an); renderBanner(); renderProgress(an); renderTarget(an); renderPlan(an); renderPrice(an); renderSwap(an); renderValuation(an); renderAbyss(an); if (S.compact) renderCompact(an); renderForge(an); renderFinal(an);
     renderEmu(); renderCalc(); renderSim(); renderActions(an); renderTech(an); renderHistory();
     wireIcons(document);
-    flow(an.canPlan ? 3 : 2);
     for (const fn of S.hooks) { try { fn(S); } catch (e) { console.error(e); } }
   }
 
@@ -221,15 +232,41 @@
       '<div class="metric"><small>Current item</small><strong>' + c.current + '/' + rare.max + '</strong><em>' + esc(item.rarity || '') + '</em>' + slotsBar(c.current, rare.max) + '</div>' +
       '<div class="metric"><small>Prefixes</small><strong>' + c.prefixes + '/' + rare.maxPrefixes + _T('</strong><em>свободно в Rare: ') + Math.max(0, rare.maxPrefixes - c.prefixes) + '</em>' + slotsBar(c.prefixes, rare.maxPrefixes) + '</div>' +
       '<div class="metric"><small>Suffixes</small><strong>' + c.suffixes + '/' + rare.maxSuffixes + _T('</strong><em>свободно в Rare: ') + Math.max(0, rare.maxSuffixes - c.suffixes) + '</em>' + slotsBar(c.suffixes, rare.maxSuffixes) + '</div>' +
-      '<div class="metric' + (item.forge.pending ? ' warnm' : '') + '"><small>Crafted · Fractured</small><strong class="sm">' + item.stateCounts.crafted + '/' + Data.CRAFTED.limit + ' · ' + item.stateCounts.fractured + '</strong><em>Bloodforged ' + item.stateCounts.bloodforged + ' · Forgemarks ' + item.forge.forgemarks.length + ' · Upgr ' + item.forge.upgrades.length + ' · Bloodmark ' + item.forge.bloodmarks.length + '</em></div>' +
-      '<div class="metric ' + (des.unrevealed.length ? 'warnm' : '') + '"><small>Desecrated</small><strong class="sm">' + esc(desTxt) + '</strong><em>' + esc(des.unrevealed.length ? _T('ждёт Reveal') : des.revealed.length ? _T('повторно нельзя') : _T('Abyss доступен: ') + (Data.bonesFor(item.itemClass, item.itemLevel).some(b => b.usable) ? _T('да') : _T('нет'))) + '</em></div>' +
+      '<div class="metric' + (item.forge.pending ? ' warnm' : item.stateCounts.crafted || item.stateCounts.fractured || item.stateCounts.bloodforged ? '' : ' quiet') + '"><small>Crafted · Fractured</small><strong class="sm">' + item.stateCounts.crafted + '/' + Data.CRAFTED.limit + ' · ' + item.stateCounts.fractured + '</strong><em>Bloodforged ' + item.stateCounts.bloodforged + ' · Forgemarks ' + item.forge.forgemarks.length + ' · Upgr ' + item.forge.upgrades.length + ' · Bloodmark ' + item.forge.bloodmarks.length + '</em></div>' +
+      '<div class="metric ' + (des.unrevealed.length ? 'warnm' : des.revealed.length || des.mark.length ? '' : 'quiet') + '"><small>Desecrated</small><strong class="sm">' + esc(desTxt) + '</strong><em>' + esc(des.unrevealed.length ? _T('ждёт Reveal') : des.revealed.length ? _T('повторно нельзя') : _T('Abyss доступен: ') + (Data.bonesFor(item.itemClass, item.itemLevel).some(b => b.usable) ? _T('да') : _T('нет'))) + '</em></div>' +
       '<div class="metric grade g-' + esc(an.completion.grade) + _T('"><small>Статус</small><strong>') + esc(Advisor.completionText(an.completion)) + '</strong><em>' + esc(an.profile ? _T('Профиль: ') + an.profile.label : _T('Профиль не найден')) + '</em></div>';
     const plan = currentPlan(an);
     const first = plan && (plan.steps.find(s => !s.optional) || plan.steps.find(s => s.finishing));
     const nd = first ? Advisor.describeStep(first, an) : null;
-    $('#nextAction').innerHTML = '<div class="nextaction ' + (first && first.kind === 'reveal' ? 'reveal' : first && first.kind === 'reforge' ? 'bench' : '') + '"><small>NEXT ACTION</small><b>' + esc(nd ? nd.title.toUpperCase() : an.canPlan ? _T('КРАФТ ЗАВЕРШЁН') : _T('ДЕЙСТВИЙ НЕТ')) + '</b>' + (nd ? '<span>' + esc(nd.components.map(x => x.name).join(' + ')) + '</span>' : '') + '</div>';
+    const later = plan ? plan.steps.filter(s => !s.optional).length - 1 : 0;
+    $('#nextAction').innerHTML = '<div class="nextaction ' + (first && first.kind === 'reveal' ? 'reveal' : first && first.kind === 'reforge' ? 'bench' : '') + '">' + (nd ? '<span class="naicons">' + nd.components.map(x => iconHTML(x)).join('') + '</span>' : '') +
+      '<div class="natext"><small>' + esc(_T('Следующий шаг')) + '</small><b>' + esc(nd ? nd.title : an.canPlan ? _T('Крафт завершён') : _T('Действий нет')) + '</b>' + (nd ? '<span>' + esc(nd.components.map(x => x.name).join(' + ')) + '</span>' : '') + '</div>' + (nd && later > 0 ? '<em class="naleft">' + esc(_T('ещё шагов: ') + later) + '</em>' : '') + '</div>';
+    renderInvest(an);
     $('#progressNote').textContent = (item.baseType || '') + (item.itemLevel ? ' · iLvl ' + item.itemLevel : '') + _T(' · ревизия #') + S.rev.seq;
     $('#blockers').innerHTML = an.blocked.map(b => '<div class="notice ' + (b.soft ? '' : 'err') + '">' + esc(b.text) + '</div>').join('');
+  }
+
+  // ------------------------------------------------------------------ PROFIT VERDICT (6.0.0): worth spending on or not, and the money
+  const money = (c, book) => c === null || c === undefined ? '—' : (book && book.chaosPerDivine && Math.abs(c) >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
+  function mvKey(an) { return an.item.fingerprint + '|' + (S.priceClient.state.league || '') + '|' + an.recommended + '|' + (an.build || ''); }
+  function economicsOf(an) {
+    const plan = currentPlan(an); if (!plan) return null;
+    const cost = Prices.planCost(plan, S.priceClient.book(), manualPrices(), budgetState().inventory), n = S.mvNum[mvKey(an)] || {};
+    return Object.assign(PCL.Profit.economics({ cost, now: n.now, target: n.target }), { now: n.now === undefined ? null : n.now, target: n.target === undefined ? null : n.target, cost, measured: !!S.mvNum[mvKey(an)] });
+  }
+  function renderInvest(an) {
+    const el = $('#investBox'); if (!el) return;
+    const v = PCL.Profit.invest(an);
+    if (!v) { el.innerHTML = ''; el.className = ''; return; }
+    const book = S.priceClient.book(), ec = economicsOf(an);
+    const cell = (label, val, cls) => '<div class="mny ' + (cls || '') + '"><small>' + esc(label) + '</small><b>' + esc(val) + '</b></div>';
+    const cost = ec.cost, spend = cost.marketValue > 0 || cost.complete ? (cost.complete ? '' : '≥ ') + money(cost.marketValue, book) : '—';
+    const cells = v.code === 'sell' ? '' : [cell(_T('Затраты по плану'), spend),
+      ec.measured && ec.target !== null ? cell(_T('Сейчас → готовый'), money(ec.now, book) + ' → ' + money(ec.target, book)) : ec.measured && ec.now !== null ? cell(_T('Предмет сейчас'), money(ec.now, book)) : '',
+      ec.measured && ec.profit !== null ? cell(_T('Прибыль при удаче'), ec.profit === null ? '—' : (ec.profit > 0 ? '+' : '') + money(ec.profit, book), ec.profit === null ? '' : ec.profit > 0 ? 'up' : 'down') : '',
+      ec.measured && ec.cap !== null ? cell(_T('Потолок затрат'), money(Math.max(0, ec.cap), book)) : ''].join('');
+    el.className = 'invest iv-' + v.grade + ' ic-' + v.code;
+    el.innerHTML = '<div class="ivgrade" title="' + esc(_T('Оценка заготовки: A — отличная, D — не тратиться')) + '">' + v.grade + '</div><div class="ivtext"><b>' + esc(v.title) + '</b><p>' + esc(v.action) + '</p>' + (v.why.length ? '<p class="ivwhy">' + esc(v.why.join(' ')) + '</p>' : '') + '</div>' + (cells ? '<div class="ivmoney">' + cells + '</div>' : '');
   }
 
   // ------------------------------------------------------------------ TRADE PRICE (finished items, desktop app only)
@@ -250,10 +287,11 @@
    */
   function noteItemValue(fp, sm) {
     const div = sm && sm.estimateDivine !== null && sm.estimateDivine !== undefined ? sm.estimateDivine : null;
-    const was = S.itemValue[fp];
+    const was = S.itemValue[fp], hadChaos = typeof S.itemChaos[fp] === 'number';
     S.itemValue[fp] = div;
+    if (sm && typeof sm.estimateChaos === 'number' && isFinite(sm.estimateChaos)) S.itemChaos[fp] = sm.estimateChaos;
     const lim = Engine.EXPENSIVE_DIVINE, side = v => typeof v === 'number' && v >= lim;
-    if (side(was) !== side(div) && S.rev && S.rev.item.fingerprint === fp) setTimeout(() => recompute(), 0);
+    if ((side(was) !== side(div) || (S.optMode === 'auto' && !hadChaos && typeof S.itemChaos[fp] === 'number')) && S.rev && S.rev.item.fingerprint === fp) setTimeout(() => recompute(), 0);
   }
   function runPrice(an, force) {
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league;
@@ -338,12 +376,16 @@
     if (S.mvView && S.mvView.key === key) { $('#mvBody').innerHTML = S.mvView.html; return; }
     S.mvView = { key, html: '<p class="muted">' + esc(_T('Сравнит цену предмета сейчас, цену готового предмета на трейде и стоимость крафта по плану. Делает 2 поиска на трейде.')) + '</p><div class="pcbtns"><button class="btn mini" id="mvRun">' + esc(_T('Оценить на рынке')) + '</button></div>' };
     $('#mvBody').innerHTML = S.mvView.html;
+    // 6.0.0: a promising item is valued by itself — at most once a minute (2 trade searches, GGG rate limits), else the button
+    const v = PCL.Profit.invest(an);
+    if (!S.compact && v && (v.grade === 'A' || v.grade === 'B') && S.priceClient.book().sets.length && Date.now() - S.mvAuto > 60000) { S.mvAuto = Date.now(); setTimeout(() => { if (S.an && S.an.item.fingerprint === fp) runValuation(); }, 0); }
   }
   async function runValuation() {
     const an = S.an; if (!an) return;
     const V = PCL.Valuation, PC = PCL.PriceCheck;
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league + '|' + an.recommended + '|' + (an.build || '');
-    $('#mvBody').innerHTML = '<p class="muted">' + esc(_T('Ищу на трейде: предмет сейчас и готовый предмет…')) + '</p>';
+    S.mvView = { key, html: '<p class="muted">' + esc(_T('Ищу на трейде: предмет сейчас и готовый предмет…')) + '</p>' };
+    $('#mvBody').innerHTML = S.mvView.html;
     const book = S.priceClient.book(), names = null;
     const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed, groupsSkipped: (r.groupsSkipped || []).length }; };
     let now = null, target = null; const errs = [];
@@ -357,15 +399,15 @@
     const cost = Prices.planCost(plan, book, manualPrices(), budgetState().inventory);
     const pass = cost.complete ? cost.marketValue : null;
     const v = V.verdict({ now: now ? now.chaos : null, target: target ? target.chaos : null, pass, randomSteps: cost.randomSteps });
-    const money = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
+    const moneyV = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
     const row = (label, val, extra, url) => '<div class="mvrow"><span>' + esc(label) + '</span><b>' + esc(val) + '</b>' + (extra ? '<small>' + esc(extra) + '</small>' : '') + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('поиск')) + '</a>' : '') + '</div>';
     const verdictText = v.code === 'unknown' ? _T('Недостаточно данных для вывода: ') + v.missing.map(m => m === 'target' ? (tItem && tItem.unresolved.length ? _T('готовый предмет нельзя точно описать для поиска') : _T('нет цены готового предмета')) : m === 'now' ? _T('нет цены предмета сейчас') : _T('неизвестна цена части ресурсов') + (cost.unknown.length ? ' (' + cost.unknown.slice(0, 3).join(', ') + ')' : '')).join('; ') + '.' : v.text;
     const lotsText = e => e && e.total ? e.total + _T(' лотов') + (e.sm && e.sm.lowSample ? _T(' · мало предложений') : '') : '';
     const head = { sell: _T('Продать сейчас'), craft: _T('Крафтить дальше'), buy: _T('Купить готовый'), unknown: _T('Нет вывода') }[v.code];
     const html = '<div class="mvverdict mv-' + v.code + '"><b>' + esc(head) + '</b><span>' + esc(verdictText) + '</span></div>' +
-      row(_T('Предмет сейчас'), money(now && now.chaos), lotsText(now), now && now.url) +
-      row(_T('Готовый предмет'), tItem ? money(target && target.chaos) : _T('= предмет сейчас'), tItem ? lotsText(target) : '', tItem && target && target.url) +
-      row(_T('Один проход плана'), money(pass), cost.randomSteps ? cost.randomSteps + _T(' случайн. шаг(ов) — могут потребоваться повторы') : _T('без случайных шагов'), null) +
+      row(_T('Предмет сейчас'), moneyV(now && now.chaos), lotsText(now), now && now.url) +
+      row(_T('Готовый предмет'), tItem ? moneyV(target && target.chaos) : _T('= предмет сейчас'), tItem ? lotsText(target) : '', tItem && target && target.url) +
+      row(_T('Один проход плана'), moneyV(pass), cost.randomSteps ? cost.randomSteps + _T(' случайн. шаг(ов) — могут потребоваться повторы') : _T('без случайных шагов'), null) +
       '<details class="pcmore"' + (v.code === 'unknown' ? ' open' : '') + '><summary>' + esc(_T('Как считается')) + '</summary><ul class="pcnotes"><li>' + esc(_T('Цены — медиана самых дешёвых запрашиваемых цен продавцов на трейде (не цены сделок), объявления старше ') + PC.STALE_DAYS + _T(' дн. не учитываются, если есть свежие; ресурсы — poe.ninja той же лиги.')) + '</li>' +
       (tItem ? '<li>' + esc(_T('Готовый предмет для поиска: ваши моды без «заменить», плюс для каждого запланированного слота — любой мод этой категории не ниже нижней границы хорошего тира:')) + '<ul>' +
         tItem.groups.map(g => '<li>' + esc(g.side + ', ' + Advisor.label(g.category) + ': ' + (g.all ? _T('все: ') : g.count > 1 ? _T('любые ') + g.count + _T(' из ') : _T('любой из ')) + g.options.slice(0, 4).map(o => o.line).join(' · ') + (g.options.length > 4 ? ' · …(+' + (g.options.length - 4) + ')' : '')) + '</li>').join('') +
@@ -374,7 +416,8 @@
       '<li>' + esc(_T('Вероятности исходов в данных игры не подтверждены, поэтому вместо «ожидаемой стоимости» — сколько проходов крафт может занять и остаться в плюсе.')) + '</li></ul></details>' +
       '<div class="pcbtns"><button class="btn mini ghost" id="mvRun">' + esc(_T('Оценить снова')) + '</button></div>';
     S.mvView = { key, html };
-    if (S.an && S.an.item.fingerprint === fp) $('#mvBody').innerHTML = html;
+    S.mvNum[key] = { now: now ? now.chaos : null, target: target ? target.chaos : null };
+    if (S.an && S.an.item.fingerprint === fp) { $('#mvBody').innerHTML = html; renderInvest(S.an); }
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#mvRun')) runValuation(); });
 
@@ -451,7 +494,9 @@
     const warn = d.condition ? '<p class="rndwarn">⚠ ' + esc(d.condition) + '</p>' : ''; // the RANDOM badge and the ⚠ line below already say the outcome is not guaranteed
     const sc = d.cost;
     const costTxt = !sc || !sc.lines.length ? '' : sc.cost !== null ? (sc.random ? _T('попытка: ') : '') + fmtC(sc.cost) + ' Chaos' : (sc.known > 0 ? '≥ ' + fmtC(sc.known) + ' Chaos · ' : '') + _T('цена неизвестна: ') + sc.unknown.join(', ');
-    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + '</p>' + warn;
+    const chk = d.check ? '<div class="checkpt"><div><b>' + esc(_T('Удача')) + '</b><ul>' + d.check.hits.slice(0, 4).map(h => '<li>' + esc(h.line) + ' <small>' + esc(h.tier === 1 ? 'T1' : _T('и выше') + ' · T1–T' + h.tier) + '</small></li>').join('') + (d.check.hits.length > 4 ? '<li class="more">+' + (d.check.hits.length - 4) + '</li>' : '') + '</ul></div><div class="miss"><b>' + esc(_T('Мимо')) + '</b><p>' + esc(d.check.miss) + '</p></div></div>' : '';
+    const runTxt = d.run && d.run.total > 0 && d.pos === 'later' ? '<span class="steprun" title="' + esc(_T('Потрачено всего к концу этого шага')) + '">Σ ' + (d.run.exact ? '' : '≥ ') + fmtC(d.run.total) + ' c</span>' : '';
+    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + warn + chk;
     const det = [];
     det.push(_T('<dl class="stepgrid"><dt>Количество</dt><dd>') + esc(amount) + _T('</dd><dt>Состояние</dt><dd class="state">') + esc(d.requiredState) + _T('</dd><dt>Причина</dt><dd>') + esc(d.reason) + _T('</dd><dt>Ожидается</dt><dd>') + esc(d.expected) + _T('</dd><dt>Риск</dt><dd class="riskt">') + esc(d.risk) + '</dd>' +
       (d.failures.length ? _T('<dt>Если неудача</dt><dd>') + d.failures.map(esc).join('<br>') + '</dd>' : '') + _T('<dt>Следующее</dt><dd class="state">') + esc(d.nextState) + _T('</dd><dt>Дальше</dt><dd>') + esc(d.next) + '</dd></dl>');
@@ -471,8 +516,8 @@
     if (d.omenSearch) det.push(omenTable(d.omenSearch));
     if (d.odds) det.push('<p>' + esc(d.odds) + '</p>');
     if (d.alternatives.length) det.push(_T('<p><b>Альтернативы:</b> ') + d.alternatives.map(esc).join('; ') + '</p>');
-    return '<article class="step compact risk-' + esc(d.riskLevel) + kindCls + (d.random ? ' random' : '') + (d.conditional ? ' cond' : '') + '">' + confirmBox + '<span class="idx">' + esc(d.n) + '</span>' + head + short +
-      _T('<details class="stepmore"><summary>Почему? / Детали</summary>') + det.join('') + '</details></article>';
+    return '<article class="step compact ' + esc(d.pos || 'now') + ' risk-' + esc(d.riskLevel) + kindCls + (d.random ? ' random' : '') + (d.conditional ? ' cond' : '') + '">' + confirmBox + '<span class="idx">' + esc(d.n) + '</span>' + head + short +
+      '<details class="stepmore"><summary>' + esc(d.pos === 'later' ? _T('Детали') : _T('Почему? / Детали')) + '</summary>' + det.join('') + '</details></article>';
   }
 
   function omenTable(os) {
@@ -564,7 +609,14 @@
     const book = S.priceClient.book(), manual = manualPrices(), bud = budgetState();
     const cost = Prices.planCost(plan, book, manual, bud.inventory);
     const costBy = new Map(cost.steps.map(c => [c.n, c]));
-    const steps = plan.steps.map(st => { const d = Advisor.describeStep(st, an); d.cost = costBy.get(st.n) || null; return stepHTML(d, false); }).join('');
+    const ec = PCL.Profit.economics({ cost }), runBy = new Map(ec.steps.map(x => [x.n, x]));
+    const nowIdx = Math.max(0, plan.steps.findIndex(x => !x.optional)); let split = false;
+    const steps = plan.steps.map((st, i) => {
+      const d = Advisor.describeStep(st, an); d.cost = costBy.get(st.n) || null; d.run = runBy.get(st.n) || null; d.pos = i === nowIdx ? 'now' : 'later'; d.check = PCL.Profit.checkpoint(st, an);
+      const sep = d.conditional && !split ? '<div class="stepsplit"><span>' + esc(_T('Дальше — только если шаг выше удался. Иначе вставьте предмет: план перестроится.')) + '</span></div>' : '';
+      if (d.conditional) split = true;
+      return sep + stepHTML(d, false);
+    }).join('');
     const finished = !plan.steps.some(s => !s.optional);
     const planNotes = (plan.notes || []).filter(n => n.text).map(n => '<div class="notice inline">' + esc(n.text) + '</div>').join('');
     $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : (an.completion.grade === 'GOALS_MET' ? _T('Цели билда выполнены: обязательных шагов нет, свободные слоты — по желанию.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.'))) + '</div>' : '');
@@ -600,7 +652,7 @@
     $('#totals').insertAdjacentHTML('beforeend', costBlock(an, key, plan, cost, book, bud) + catalystBlock(an, book));
     wireBudget(an, key);
     $('#timeline').querySelectorAll('.confirmLock').forEach(b => b.addEventListener('click', () => { S.confirmed[b.dataset.key] = true; renderPlan(S.an); wireIcons($('#planCard')); toast(_T('Риск для LOCKED-мода подтверждён')); }));
-    const om = _T('<div class="optbar"><label>Сравнение Omens <select id="optMode" class="select mini"><option value="resource"') + (S.optMode === 'resource' ? ' selected' : '') + _T('>Resource Efficiency — меньше ресурсов и применений</option><option value="cost"') + (S.optMode === 'cost' ? ' selected' : '') + _T('>Cost-Aware — по введённым ценам</option></select></label>') +
+    const om = _T('<div class="optbar"><label>Сравнение Omens <select id="optMode" class="select mini"><option value="auto"') + (S.optMode === 'auto' ? ' selected' : '') + '>' + esc(_T('Прибыль — по ценам рынка и цене самого предмета')) + _T('</option><option value="resource"') + (S.optMode === 'resource' ? ' selected' : '') + _T('>Resource Efficiency — меньше ресурсов и применений</option><option value="cost"') + (S.optMode === 'cost' ? ' selected' : '') + _T('>Cost-Aware — по введённым ценам</option></select></label>') +
       (S.optMode === 'cost' ? _T('<span class="subtle">Цены вводятся в Симуляторе или Batch Simulator; без цен сравнение идёт по количеству ресурсов.</span>') : '') + '</div>' +
       (S.route ? _T('<div class="routebanner">Применён маршрут What-If <b>') + esc(S.route.id + ' «' + S.route.name + '»') + _T('</b> — шаг ') + Math.min(S.route.pos + 1, S.route.steps.length) + _T(' из ') + S.route.steps.length + _T(' ведёт AI Crafting Coach. <button class="btn mini ghost" id="dropRoute">Вернуться к плану движка</button></div>') : '');
     const omEnd = om.indexOf('</div>') + 6; // optbar → Advanced; a What-If route banner stays visible
@@ -622,7 +674,9 @@
     const des = item.desecration;
     const stage = des.unrevealed.length ? 'reveal' : des.revealed.length ? 'done' : des.mark.length ? 'mark' : 'none';
     // Collapsed by default; opens on its own only while an Abyss action is in progress on the pasted item or in the chosen plan.
-    if (stage === 'reveal' || stage === 'mark' || abyssSteps.length) card.open = true;
+    // 6.0.0: opens by itself when Abyss is the CURRENT step, not when it is somewhere later in the plan
+    const curStep = plan && plan.steps.find(s => !s.optional);
+    card.open = stage === 'reveal' || stage === 'mark' || !!(curStep && abyssSteps.includes(curStep));
     const boneCards = bones.map(b => {
       const chk = Emulator.desecrateCheck(item, { bone: b.id });
       const inPlan = abyssSteps.some(s => s.components.some(c => c.id === b.id));
@@ -735,7 +789,7 @@
     const plan = currentPlan(an);
     const fsteps = plan ? plan.steps.filter(s => ['forgemark', 'reforge', 'upgrade'].includes(s.kind)) : [];
     const f = item.forge;
-    if (fsteps.some(s => !s.optional) || [...item.mods].some(m => m.marker)) card.open = true;
+    card.open = [...item.mods].some(m => m.marker); // 6.0.0: the plan step already names the material; the card opens when a mark is waiting for Reforging
     const d = S.diff || {};
     const reforgedNow = (d.stateChanged || []).some(t => /Fractured|Bloodforged/.test(t.split('→')[1] || '')) || (d.added || []).some(t => /^(Fractured|Bloodforged)/.test(t));
     if (reforgedNow) card.open = true;
@@ -1291,9 +1345,9 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
     const first = plan && (plan.steps.find(x => !x.optional) || plan.steps.find(x => x.finishing));
     const d = first ? Advisor.describeStep(first, an) : null;
     const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
-    const left = plan ? plan.steps.filter(x => !x.optional).length : 0;
-    box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' +
-      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p></div>'
+    const left = plan ? plan.steps.filter(x => !x.optional).length : 0, iv = PCL.Profit.invest(an), ck = first ? PCL.Profit.checkpoint(first, an) : null;
+    box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' + (iv ? '<div class="cpinvest iv-' + iv.grade + '"><b>' + iv.grade + '</b><span>' + esc(iv.title) + '</span></div>' : '') +
+      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + '</p>' : '') + '</div>'
         : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
       (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
     wireIcons(box);

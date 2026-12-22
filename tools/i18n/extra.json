@@ -2886,5 +2886,313 @@
  "Ценность Desecrated-модов для подсказок Reveal: S — уровни умений, Spirit, макс. сопротивления; A — множители урона; B — архетип и защита; C — утилити; D — атрибуты": [
   "Цінність Desecrated-модів для підказок Reveal: S — рівні вмінь, Spirit, макс. опори; A — множники шкоди; B — архетип і захист; C — утиліті; D — атрибути",
   "Value of Desecrated mods for Reveal hints: S — skill levels, Spirit, maximum resistances; A — damage multipliers; B — archetype and defence; C — utility; D — attributes"
+ ],
+ "Стоит ли вкладываться": [
+  "Чи варто вкладатися",
+  "Is it worth investing in"
+ ],
+ "Оценка заготовки от A до D. A и B — крафтите по плану, C — только дешёвые шаги, D — не тратьте валюту. Рядом — затраты, цена готового предмета и потолок, выше которого крафт уходит в минус.": [
+  "Оцінка заготовки від A до D. A і B — крафтіть за планом, C — лише дешеві кроки, D — не витрачайте валюту. Поруч — витрати, ціна готового предмета і стеля, вище якої крафт іде в мінус.",
+  "Grade of the starting item from A to D. A and B: craft by the plan. C: cheap steps only. D: do not spend currency. Next to it: the cost, the price of the finished item and the cap above which the craft loses money."
+ ],
+ "Журнал крафтов": [
+  "Журнал крафтів",
+  "Craft journal"
+ ],
+ "Затраты записываются сами после каждого шага. Впишите цену продажи — увидите настоящую прибыль и какие предметы её приносят.": [
+  "Витрати записуються самі після кожного кроку. Впишіть ціну продажу — побачите справжній прибуток і які предмети його приносять.",
+  "Costs are recorded by themselves after every step. Enter the sale price to see the real profit and which items earn it."
+ ],
+ "Потрачено, Chaos": [
+  "Витрачено, Chaos",
+  "Spent, Chaos"
+ ],
+ "Куплено за, Chaos": [
+  "Куплено за, Chaos",
+  "Bought for, Chaos"
+ ],
+ "Продано за, Chaos": [
+  "Продано за, Chaos",
+  "Sold for, Chaos"
+ ],
+ "Неудача": [
+  "Невдача",
+  "Failed"
+ ],
+ "Продан": [
+  "Проданий",
+  "Sold"
+ ],
+ "Удалить запись": [
+  "Видалити запис",
+  "Delete entry"
+ ],
+ "Прибыль": [
+  "Прибуток",
+  "Profit"
+ ],
+ "завершено: ": [
+  "завершено: ",
+  "finished: "
+ ],
+ "Окупаемость": [
+  "Окупність",
+  "Return"
+ ],
+ "В плюс": [
+  "У плюс",
+  "Profitable"
+ ],
+ "Сейчас вложено": [
+  "Зараз вкладено",
+  "Invested now"
+ ],
+ "в работе: ": [
+  "у роботі: ",
+  "in progress: "
+ ],
+ "Шагов": [
+  "Кроків",
+  "Steps"
+ ],
+ "Потрачено, c": [
+  "Витрачено, c",
+  "Spent, c"
+ ],
+ "Куплен, c": [
+  "Куплено, c",
+  "Bought, c"
+ ],
+ "Продан, c": [
+  "Продано, c",
+  "Sold, c"
+ ],
+ "Журнал пока пуст": [
+  "Журнал поки порожній",
+  "The journal is empty"
+ ],
+ "Крафтите как обычно: сделали шаг, вставили предмет снова — затраты запишутся сами. Когда продадите, впишите цену.": [
+  "Крафтіть як зазвичай: зробили крок, вставили предмет знову — витрати запишуться самі. Коли продасте, впишіть ціну.",
+  "Craft as usual: do a step, paste the item again, and the cost is recorded. When you sell it, enter the price."
+ ],
+ "Добавить текущий предмет": [
+  "Додати поточний предмет",
+  "Add the current item"
+ ],
+ "Что приносит деньги": [
+  "Що приносить гроші",
+  "What earns money"
+ ],
+ "Ваши реальные удачи": [
+  "Ваші реальні влучання",
+  "Your real hit rate"
+ ],
+ "Измерено на ваших крафтах, а не взято из модели. При малом числе попыток это ещё не вероятность.": [
+  "Виміряно на ваших крафтах, а не взято з моделі. За малої кількості спроб це ще не ймовірність.",
+  "Measured on your own crafts, not taken from a model. With few attempts this is not a probability yet."
+ ],
+ "Затраты считаются по ценам poe.ninja на момент шага. Любую сумму можно исправить. Журнал хранится только на этом компьютере.": [
+  "Витрати рахуються за цінами poe.ninja на момент кроку. Будь-яку суму можна виправити. Журнал зберігається лише на цьому комп'ютері.",
+  "Costs use poe.ninja prices at the moment of the step. Any amount can be corrected. The journal is stored only on this computer."
+ ],
+ "Удалить?": [
+  "Видалити?",
+  "Delete?"
+ ],
+ "Действий нет": [
+  "Дій немає",
+  "No action"
+ ],
+ "ещё шагов: ": [
+  "ще кроків: ",
+  "more steps: "
+ ],
+ "Затраты по плану": [
+  "Витрати за планом",
+  "Plan cost"
+ ],
+ "Сейчас → готовый": [
+  "Зараз → готовий",
+  "Now → finished"
+ ],
+ "Прибыль при удаче": [
+  "Прибуток, якщо вдасться",
+  "Profit if it works"
+ ],
+ "Потолок затрат": [
+  "Стеля витрат",
+  "Spending cap"
+ ],
+ "Оценка заготовки: A — отличная, D — не тратиться": [
+  "Оцінка заготовки: A — чудова, D — не витрачатися",
+  "Starting item grade: A is excellent, D means do not spend"
+ ],
+ "Удача": [
+  "Влучання",
+  "Hit"
+ ],
+ "и выше": [
+  "і вище",
+  "or better"
+ ],
+ "Мимо": [
+  "Повз",
+  "Miss"
+ ],
+ "Потрачено всего к концу этого шага": [
+  "Витрачено всього до кінця цього кроку",
+  "Total spent by the end of this step"
+ ],
+ "Дальше — только если шаг выше удался. Иначе вставьте предмет: план перестроится.": [
+  "Далі — лише якщо крок вище вдався. Інакше вставте предмет: план перебудується.",
+  "Continue only if the step above worked. Otherwise paste the item and the plan is rebuilt."
+ ],
+ "<div class=\"optbar\"><label>Сравнение Omens <select id=\"optMode\" class=\"select mini\"><option value=\"auto\"": [
+  "<div class=\"optbar\"><label>Порівняння Omens <select id=\"optMode\" class=\"select mini\"><option value=\"auto\"",
+  "<div class=\"optbar\"><label>Omen comparison <select id=\"optMode\" class=\"select mini\"><option value=\"auto\""
+ ],
+ "Прибыль — по ценам рынка и цене самого предмета": [
+  "Прибуток — за цінами ринку й ціною самого предмета",
+  "Profit: market prices and the item's own price"
+ ],
+ " — слабый мод занимает слот, а недостающих целей больше, чем свободных мест: ": [
+  " — слабкий мод займає слот, а цілей бракує більше, ніж є вільних місць: ",
+  ": a weak mod holds a slot while more targets are missing than there are free slots: "
+ ],
+ "Item Level ": [
+  "Item Level ",
+  "Item Level "
+ ],
+ " не даёт верхних тиров: ": [
+  " не дає верхніх тирів: ",
+  " does not allow the top tiers of: "
+ ],
+ "База слабая — только дёшево": [
+  "База слабка — лише дешево",
+  "Weak base: keep it cheap"
+ ],
+ "Для продажи берите ту же базу с Item Level 82.": [
+  "Для продажу беріть ту саму базу з Item Level 82.",
+  "To sell, take the same base at Item Level 82."
+ ],
+ "Item Level открывает верхние тиры нужных модов.": [
+  "Item Level відкриває верхні тири потрібних модів.",
+  "The Item Level allows the top tiers of the needed mods."
+ ],
+ "Хорошая база для старта": [
+  "Хороша база для старту",
+  "Good base to start with"
+ ],
+ "Сначала дешёвые Transmutation и Augmentation. Нет сильного мода — возьмите следующую белую базу, а не тратьте Essence.": [
+  "Спершу дешеві Transmutation і Augmentation. Немає сильного мода — візьміть наступну білу базу, а не витрачайте Essence.",
+  "Start with cheap Transmutation and Augmentation. No strong mod? Take the next white base instead of spending an Essence."
+ ],
+ "Сильные моды: ": [
+  "Сильні моди: ",
+  "Strong mods: "
+ ],
+ "Слабый тир занимает слот: ": [
+  "Слабкий тир займає слот: ",
+  "A low tier holds a slot: "
+ ],
+ "На замену: ": [
+  "На заміну: ",
+  "To replace: "
+ ],
+ "Стоит вкладываться": [
+  "Варто вкладатися",
+  "Worth investing in"
+ ],
+ "Сильный мод уже есть — переводите в Rare по плану.": [
+  "Сильний мод уже є — переводьте в Rare за планом.",
+  "A strong mod is already there. Turn it Rare by the plan."
+ ],
+ "Только дешёвый крафт": [
+  "Лише дешевий крафт",
+  "Cheap steps only"
+ ],
+ "Мод средний. Для продажи выгоднее новая белая база: на Magic-этапе попытка стоит копейки, дальше — дорого.": [
+  "Мод середній. Для продажу вигідніша нова біла база: на Magic-етапі спроба коштує копійки, далі — дорого.",
+  "The mod is average. To sell, a new white base pays better: an attempt at the Magic stage is almost free, later ones are not."
+ ],
+ "Не вкладывайтесь": [
+  "Не вкладайтеся",
+  "Do not invest"
+ ],
+ "Нет сильного мода. Возьмите новую белую базу той же основы и повторите Transmutation и Augmentation.": [
+  "Немає сильного мода. Візьміть нову білу базу тієї ж основи й повторіть Transmutation та Augmentation.",
+  "No strong mod. Take a new white item of the same base and repeat Transmutation and Augmentation."
+ ],
+ "Крафт окончен — продавайте": [
+  "Крафт завершено — продавайте",
+  "Crafting is done: sell it"
+ ],
+ "Платных шагов больше нет: проверьте цену на трейде и выставляйте.": [
+  "Платних кроків більше немає: перевірте ціну на трейді та виставляйте.",
+  "No paid steps are left. Check the price on the trade site and list it."
+ ],
+ "Главный мод класса слабый: ": [
+  "Головний мод класу слабкий: ",
+  "The key mod of this class is weak: "
+ ],
+ ". Он не даёт выпасть хорошему.": [
+  ". Він не дає випасти хорошому.",
+  ". It keeps a good one from rolling."
+ ],
+ "Нет главного мода класса: ": [
+  "Немає головного мода класу: ",
+  "The key mod of this class is missing: "
+ ],
+ " или ": [
+  " або ",
+  " or "
+ ],
+ "Продайте как есть или разберите. План ниже — только если предмет нужен вам самому.": [
+  "Продайте як є або розберіть. План нижче — лише якщо предмет потрібен вам самому.",
+  "Sell it as it is or salvage it. The plan below is only for an item you want to wear yourself."
+ ],
+ "Делайте недорогие шаги. Omen и Perfect-валюту сюда не тратьте.": [
+  "Робіть недорогі кроки. Omen і Perfect-валюту сюди не витрачайте.",
+  "Take the inexpensive steps. Do not spend Omens or Perfect currency here."
+ ],
+ "Уже можно продавать": [
+  "Уже можна продавати",
+  "Ready to sell"
+ ],
+ "Главные моды на месте. Сначала узнайте цену: продолжайте, только если прирост больше затрат.": [
+  "Головні моди на місці. Спершу дізнайтеся ціну: продовжуйте, лише якщо приріст більший за витрати.",
+  "The key mods are in place. Check the price first and continue only if the gain is larger than the cost."
+ ],
+ "Идите по плану и останавливайтесь на контрольной точке, если шаг не удался.": [
+  "Ідіть за планом і зупиняйтеся на контрольній точці, якщо крок не вдався.",
+  "Follow the plan and stop at the checkpoint if a step misses."
+ ],
+ "Все три варианта слабые — Omen of Abyssal Echoes даёт один повтор, иначе берите самый дорогой из них.": [
+  "Усі три варіанти слабкі — Omen of Abyssal Echoes дає один повтор, інакше беріть найдорожчий із них.",
+  "If all three options are weak, Omen of Abyssal Echoes gives one more set. Otherwise take the most valuable of them."
+ ],
+ "Промах на этом этапе дешёвый — начните с новой белой базы.": [
+  "Промах на цьому етапі дешевий — почніть з нової білої бази.",
+  "A miss at this stage is cheap: start again from a new white base."
+ ],
+ "Мод мимо — уберите его через Varric's Reforging Bench. Второй промах подряд — остановитесь и продайте.": [
+  "Мод повз — приберіть його через Varric's Reforging Bench. Другий промах поспіль — зупиніться й продайте.",
+  "Remove the wrong mod at Varric's Reforging Bench. After a second miss in a row, stop and sell."
+ ],
+ "Мод мимо — остановитесь и продайте: исправлять дороже, чем начать заново.": [
+  "Мод повз — зупиніться й продайте: виправляти дорожче, ніж почати заново.",
+  "Stop and sell: fixing the wrong mod costs more than starting over."
+ ],
+ "Не страшно: сильный мод остался. Вставьте предмет — план учтёт новый мод.": [
+  "Не страшно: сильний мод залишився. Вставте предмет — план врахує новий мод.",
+  "No harm done: the strong mod is still there. Paste the item and the plan takes the new mod into account."
+ ],
+ "Детали": [
+  "Деталі",
+  "Details"
+ ],
+ "Почему? / Детали": [
+  "Чому? / Деталі",
+  "Why? / Details"
  ]
 }

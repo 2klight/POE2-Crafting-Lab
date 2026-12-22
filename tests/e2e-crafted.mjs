@@ -55,7 +55,7 @@ check('TEST 1: old plan replaced', plan1 !== plan2 && /Rare 3\/6/.test(plan2), p
 await page.screenshot({ path: join(here, '..', 'test-results', 'v3-crafted-repaste.png'), fullPage: true });
 
 await paste(PLUS_PREFIX);
-check('TEST 2: added Prefix detected, P 2/3, free slots recalculated', /Prefixes 2\/3/i.test(await flat('#progress')) && /ADDED Prefix: \+125 to maximum Life/.test(await flat('#banner')) && /вільно в Rare: 1/.test(await flat('#progress')));
+check('TEST 2: added Prefix detected, P 2/3, free slots recalculated', /Prefixes 2\/3/i.test(await flat('#progress')) && /ADDED Prefix: \+125 to maximum Life/.test(await flat('#banner')) && /вільно в Rare: 1/.test(await page.$eval('#progress', e => e.textContent)));
 check('TEST 2: crafted state survives re-analysis', (await page.$$('#itemCard .modrow.craft')).length === 1);
 
 await paste(REMOVED);
@@ -71,7 +71,7 @@ const H = 'Item Class: Boots\nRarity: Rare\nForge Test\nFaithful Leggings\n-----
 // 5.2.2: the Mana Prefix is a WEAK tier (T7) — a strong T2 Mana is protected by the tier floor and is no longer a removal target
 const SIX = H + '{ Prefix Modifier "Cheetah\'s" (Tier: 2) }\n30% increased Movement Speed\n{ Prefix Modifier "Virile" (Tier: 2) }\n+125 to maximum Life\n{ Prefix Modifier "Azure" (Tier: 7) }\n+32 to maximum Mana\n{ Suffix Modifier "of the Ice" (Tier: 2) }\n+37(36-40)% to Cold Resistance\n{ Crafted Suffix Modifier "of the Volcano" (Tier: 3) }\n+32(31-35)% to Fire Resistance\n{ Suffix Modifier "of the Bear" (Tier: 6) }\n+14(13-16) to Strength';
 await paste(SIX);
-check('Forge card state follows the plan (open when the plan uses the bench — 5.6.2 rule for junk mods)', (await page.$eval('#forgeCard', e => e.open)) === /REFORGING AT VARRIC'S REFORGING BENCH/i.test(await page.$eval('#timeline', e => e.innerText)));
+check('6.0.0: Forge card stays closed until a mark is waiting for Reforging', (await page.$eval('#forgeCard', e => e.open)) === false);
 await page.$eval('#forgeCard', e => { e.open = true; });
 check("Forge card shows materials for Boots with compatibility", await page.isVisible('#forgeCard') && /Incurable Hide/.test(await T('#forge')) && /Undying Hide/.test(await T('#forge')) && /Bloodvial of Eldra/.test(await T('#forge')) && !/Sanguine Iron/.test(await T('#forge')));
 check('Crafted 1/1 shown in progress', /1\/1 · 0/.test(await flat('#progress')));

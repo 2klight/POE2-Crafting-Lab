@@ -146,7 +146,7 @@
       if (q.rec === 'REPLACE' && !a.fractured) a.protected = false;
     }
     const goal = item.rarity === 'Rare' ? goalCheck(target, mods.filter(a => a.side).map(a => ({ side: a.side, category: a.category, useful: usefulVerdict(a.verdict) })), rareCap) : null;
-    return { quality, purpose: opts.purpose || 'unknown', build: profile ? profile.build : 'auto', fillAll: opts.fillAll !== false, itemValueDivine: typeof opts.itemValueDivine === 'number' ? opts.itemValueDivine : null, goal, profile, pool, capacity, target, mods, ilvlNotes: ilvlNotes(pool, ilvl, profile), optimizer: { mode: opts.optimizerMode || 'resource', prices: opts.prices || null } };
+    return { quality, purpose: opts.purpose || 'unknown', build: profile ? profile.build : 'auto', fillAll: opts.fillAll !== false, itemValueDivine: typeof opts.itemValueDivine === 'number' ? opts.itemValueDivine : null, goal, profile, pool, capacity, target, mods, ilvlNotes: ilvlNotes(pool, ilvl, profile), optimizer: { mode: opts.optimizerMode || 'resource', prices: opts.prices || null, stake: typeof opts.itemValueChaos === 'number' ? opts.itemValueChaos : null } };
   }
 
   // ------------------------------------------------------------------ blockers
@@ -205,7 +205,8 @@
       planned: [...s.P, ...s.S].filter(m => !m.existing).map(m => ({ side: m.side, category: m.category, guaranteed: !!m.guaranteed, desecrated: !!m.desecrated, unrevealed: !!m.unrevealed })),
       desecrated: s.desecrated, unrevealed: [...s.P, ...s.S].some(m => m.unrevealed) };
   }
-  const free = (ctx, s, side) => { const cap = Data.capacityFor(ctx.itemClass, s.rarity); if (!cap) return 0; return side === 'Prefix' ? cap.maxPrefixes - s.P.length : cap.maxSuffixes - s.S.length; };
+  // a mod of unknown side still holds one of the item's slots: never plan more mods than the item can carry (6.0.0)
+  const free = (ctx, s, side) => { const cap = Data.capacityFor(ctx.itemClass, s.rarity); if (!cap) return 0; const own = side === 'Prefix' ? cap.maxPrefixes - s.P.length : cap.maxSuffixes - s.S.length; return s.unknown ? Math.min(own, Math.max(0, cap.max - s.P.length - s.S.length - s.unknown)) : own; };
   const put = (s, side, entry) => { (side === 'Prefix' ? s.P : s.S).push(Object.assign({ side, existing: false }, entry)); };
 
   /**
@@ -332,9 +333,26 @@
     if (!o.ignoreGate && !gate.ok) for (const r of rows.slice(1)) if (r.usable) { r.usable = false; r.why = 'gate_low_quality'; }
     // with market prices: the higher version must not cost more per target share than the normal one
     const pr = r => prices && typeof prices[r.id] === 'number' ? prices[r.id] : null;
+    const auto = ctx.optimizer && ctx.optimizer.mode === 'auto', stake = ctx.optimizer && typeof ctx.optimizer.stake === 'number' ? ctx.optimizer.stake : null;
+    const goodShare = r => {
+      let all = 0, good = 0;
+      for (const f of famsAt(r.minLevel)) {
+        const usable = f.tiers.filter(t => !ctx.ilvl || t.ilvl <= ctx.ilvl), half = Math.max(1, Math.ceil(usable.length / 2));
+        usable.forEach((t, i) => { if (t.ilvl < r.minLevel) return; all += 1; if (i < half && need.has(f.category)) good += 1; });
+      }
+      return all ? good / all : 0;
+    };
     for (const r of rows.slice(1)) {
       r.price = pr(r);
       if (!r.usable || pr(r) === null || pr(normal) === null || !need.size) continue;
+      if (auto) {
+        // Profit mode (6.0.0): a miss also costs the item. Compare (orb + item value) per GOOD target tier the orb can give;
+        // the item's value is its measured trade price — unknown value → the quality gate above decides, nothing is guessed.
+        if (stake === null) continue;
+        const effA = x => (pr(x) + stake) / Math.max(1e-9, goodShare(x));
+        if (effA(r) > effA(normal) * 1.0001) { r.usable = false; r.why = 'too_expensive'; }
+        continue;
+      }
       const eff = x => pr(x) / Math.max(1e-9, share(x));
       if (eff(r) > eff(normal) * 1.0001) { r.usable = false; r.why = 'too_expensive'; }
     }
@@ -484,11 +502,12 @@
   function routeMetrics(plan, prices) {
     const req = plan.steps.filter(st => !st.optional);
     const addKinds = new Set(['transmute', 'augment', 'regal', 'exalt', 'reveal']);
-    let cost = 0, costKnown = !!prices, resources = 0;
+    let cost = 0, costKnown = !!prices, resources = 0, exposure = 0;
     for (const st of req) for (const c of st.components || []) {
       if (c.type === 'place' || !c.qty) continue;
       resources += c.qty;
       if (prices) { const v = prices[c.id]; if (typeof v === 'number') cost += v * c.qty; else costKnown = false; }
+      if (c === st.components[st.components.length - 1] && st.random) exposure += cost; // money already spent when this random step resolves
     }
     return {
       keepRisk: req.reduce((t, st) => t + ((st.atRisk || []).length), 0),
@@ -500,7 +519,7 @@
       randomSteps: req.filter(st => st.random).length,
       usesAbyss: req.some(st => st.kind === 'desecrate' || st.kind === 'abyss_replace'),
       usesForge: req.some(st => st.kind === 'forgemark'),
-      resources, cost: costKnown ? cost : null, ops: req.length
+      resources, cost: costKnown ? cost : null, exposure: costKnown ? exposure : null, ops: req.length
     };
   }
   /** Lexicographic: KEEP losses → side blocking → completeness → targets → blind adds → choice → cost → resources. */
@@ -515,6 +534,8 @@
       if (!dear(more, less)) return y.choiceSteps - x.choiceSteps;
     }
     if (x.cost !== null && y.cost !== null && Math.abs(x.cost - y.cost) > 1e-9) return x.cost - y.cost;
+    // same price: the cheap random steps first, so that a miss is found before the expensive ones are paid (6.0.0)
+    if (x.exposure !== null && y.exposure !== null && Math.abs(x.exposure - y.exposure) > 1e-9) return x.exposure - y.exposure;
     return x.resources - y.resources || x.ops - y.ops;
   }
 
@@ -833,7 +854,7 @@
         let fams = famsFor(grade);
         // never pick a min-level orb that would remove every target family
         if (grade !== 'normal' && fams && !['Prefix', 'Suffix'].some(sd => fams[sd].some(f => needs[sd][f.category]))) { grade = 'normal'; fams = famsFor('normal'); orb.chosen = 'exalted'; orb.grade = 'normal'; orb.minLevel = 0; orb.why = 'loses_target'; }
-        const search = Omens.search({ free: { Prefix: Math.max(0, fp - (s.unknown || 0)), Suffix: fs }, needs, fams, grade, mode: ctx.optimizer.mode, prices: ctx.optimizer.prices });
+        const search = Omens.search({ free: { Prefix: Math.max(0, fp - (s.unknown || 0)), Suffix: fs }, needs, fams, grade, mode: ctx.optimizer.mode === 'auto' ? 'resource' : ctx.optimizer.mode, prices: ctx.optimizer.prices });
         const best = search.best;
         if (!best) {
           const why = [...new Set(search.ranked.flatMap(r => r.issues))].slice(0, 2).join(' ');
