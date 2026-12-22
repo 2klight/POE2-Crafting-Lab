@@ -349,11 +349,13 @@ test('V33-SW-1 Magic physical 2H sword: Greater Essence of Abrasion (not Haste) 
 });
 // ---- reference 1.0 (user-compiled) — archetypes
 const magicOf = (cls, mods, ilvl) => { const b = (globalThis.PCL.DataSnapshot.bases || []).find(x => x.itemClass === cls && Data.pool(x.pool)); return b ? Parser.parse('Item Class: ' + cls + '\nRarity: Magic\n' + b.name + '\n--------\nItem Level: ' + (ilvl || 82) + '\n--------\n' + mods.join('\n')) : null; };
-test('V33-REF-1 armour / boots / belts: Life Essence first while Life is missing; with Life present → resistance Essence (MF purpose: master test 4)', () => {
+test('V33-REF-1 (6.1.1) armour: the Essence is a resistance and Prefixes stay for defence; an explicit Life purpose and belts keep Life first; with Life present → resistance Essence (MF purpose: master test 4)', () => {
   if (!imported) return 'skip';
   const ess = an => { const st = an.strategies.optimal.steps.find(s => s.kind === 'essence'); return st && st.essence.category; };
-  assert.equal(ess(Engine.evaluate(magicOf('Boots', ['35% increased Movement Speed', '+41% to Cold Resistance']))), 'life', 'boots MS + res');
-  assert.equal(ess(Engine.evaluate(magicOf('Body Armours', ['101% increased Armour', '+41% to Fire Resistance']))), 'life', 'body armour');
+  assert.match(ess(Engine.evaluate(magicOf('Boots', ['35% increased Movement Speed', '+41% to Cold Resistance']))), /^res_/, 'boots MS + res');
+  assert.equal(ess(Engine.evaluate(magicOf('Boots', ['35% increased Movement Speed', '+41% to Cold Resistance']), { purpose: 'life' })), 'life', 'Life purpose');
+  assert.equal(ess(Engine.evaluate(magicOf('Belts', ['+41% to Cold Resistance']))), 'life', 'belt');
+  assert.match(ess(Engine.evaluate(magicOf('Body Armours', ['101% increased Armour', '+41% to Fire Resistance']))), /^res_/, 'body armour');
   assert.match(ess(Engine.evaluate(magicOf('Belts', ['+160 to maximum Life', '+41% to Cold Resistance']))), /^res_/, 'belt with life → resistance');
   assert.match(ess(Engine.evaluate(magicOf('Rings', ['+120 to maximum Life', '+41% to Fire Resistance']))), /^res_/, 'ring → missing resistance');
   assert.equal(K.rule('armour.life_first').status, 'GUIDE_ONLY');

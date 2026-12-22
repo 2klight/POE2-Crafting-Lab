@@ -156,6 +156,8 @@
         d.action = _T('Примените ') + e.name + _T(' к Magic-предмету.');
         d.reason = _T('Essence переводит предмет в Rare, сохраняет текущие моды и гарантированно добавляет ') + L(e.category) + ' (' + e.side + ', +' + range(r) + ').' + essenceTierNote(an, e) +
           _T(' Выбрана по профилю ') + an.profile.label + ': ' + L(e.category) + _T(' — один из главных недостающих модов. Regal добавил бы случайный мод.');
+        // 6.1.1: why the guaranteed mod is a Suffix on armour
+        if (an.profile.defenceKind && e.side === 'Suffix') d.reason += _T(' Essence of the Body здесь не нужна: её Life среднего тира занял бы Prefix, а Prefix оставлены под защиту.');
         d.expected = _T('Rare 3/6: текущие моды + ') + L(e.category) + '.';
         d.risk = _T('Детерминированный результат; случайно только число в диапазоне.'); d.riskLevel = 'low';
         d.failures = [_T('Неудачного исхода по составу нет. Если Essence недоступна — Regal Orb (+ Omen of ') + (e.side === 'Prefix' ? 'Sinistral' : 'Dextral') + _T(' Coronation) даст случайный ') + e.side + '.'];

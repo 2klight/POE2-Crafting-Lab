@@ -17,7 +17,8 @@ const results = []; let failed = 0;
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); if (!ok) failed++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); };
 
 const MAGIC = "Item Class: Boots\nRarity: Magic\nCheetah's Faithful Leggings of the Ice\n\nArmour: 134\nEnergy Shield: 37\n\nItem Level: 81\n\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance";
-const RARE3 = "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance\n{ Prefix Modifier \"Athlete's\" (Tier: 5) — Life }\n+125(115-129) to maximum Life"; // 5.2.5: the planned Essence for these boots is Greater Essence of the Body (reference 1.0)
+const RARE3 = "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance\n{ Prefix Modifier \"Athlete's\" (Tier: 5) — Life }\n+125(115-129) to maximum Life";
+const RARE_PLANNED = "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Cheetah's\" (Tier: 2) — Speed }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n+37(36-40)% to Cold Resistance\n{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }\n+33(31-35)% to Fire Resistance"; // 6.1.1: the planned Essence on armour is a resistance
 const UNREV = RARE3 + "\nUnrevealed Desecrated Suffix (desecrated)";
 const UNEXPECTED = "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n30% increased Movement Speed\n+37% to Cold Resistance\n+33% to Fire Resistance\n+95 to maximum Mana\n+14 to Strength";
 
@@ -62,10 +63,10 @@ check('every step card has an icon slot (img or text badge, no emoji)', await pa
 await page.screenshot({ path: join(shots, 'v2-01-magic.png'), fullPage: true });
 
 // 2. TEST 1 — re-paste after the craft: everything must move to the new revision
-await paste(RARE3);
+await paste(RARE_PLANNED);
 check('TEST1: revision #2 is current', /Ревізія #2/.test(await txt('#revline')));
 check('TEST1: progress 3/6 from the NEW item', /Current item\s*3\/6/i.test(await txt('#progress')));
-check('TEST1: item card shows the new maximum Life', /maximum Life/.test(await txt('#itemCard')) && /Rare/.test(await txt('#itemCard')));
+check('TEST1: item card shows the new Fire Resistance', /Fire Resistance/.test(await txt('#itemCard')) && /Rare/.test(await txt('#itemCard')));
 check('TEST1: banner says step executed as planned', /як заплановано/.test(await txt('#banner')), (await txt('#banner')).slice(0, 80));
 steps = await pendingSteps();
 check('TEST1: old Essence step is no longer pending; new first step = Greater Exaltation (two open slots)', !steps.some(s => /Magic → Rare/.test(s)) && /Omen of Greater Exaltation/.test(steps[0]), steps[0] && steps[0].slice(0, 80));
@@ -74,7 +75,7 @@ check('TEST1: history keeps both revisions', (await page.$$('#history .histrow')
 await page.screenshot({ path: join(shots, 'v2-02-repaste.png'), fullPage: true });
 
 // 3. Identical paste → no false change
-await paste(RARE3);
+await paste(RARE_PLANNED);
 check('identical paste: still revision #2, "змін немає"', /Ревізія #2/.test(await txt('#revline')) && /змін немає/.test(await txt('#banner')));
 await page.click('#update');
 check('UPDATE with same text: re-check, no new revision', /Ревізія #2/.test(await txt('#revline')) && (await page.$$('#history .histrow')).length === 2);

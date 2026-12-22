@@ -406,7 +406,7 @@
         }
         // nothing at 90 %: every minimum at 80 % — no stat or sum is dropped, so "100 resistance" keeps its meaning
         if (!r.total && !ctx.noRelax && (q.used.length + Object.keys(q.equipment || {}).length) >= 2) { q = buildQuery(item, stats, Object.assign({}, qo, { relaxed: true })); r = await post(q); }
-        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, summary: q.summary, buckets: q.buckets, junkLeft: q.junkLeft, addons: q.addons, names };
+        return { searchUrl: manualUrl(league, q.query), league, total: r.total, url: r.url, listings: r.listings || [], fetchedAt: r.fetchedAt, cached: !!r.cached, used: q.used, skipped: q.skipped, relaxed: q.relaxed, groupsUsed: q.groupsUsed, groupsSkipped: q.groupsSkipped, summary: q.summary, buckets: q.buckets, equipment: q.equipment, junkLeft: q.junkLeft, addons: q.addons, names };
       })();
       memo.set(key, p);
       p.catch(() => memo.delete(key)); // errors are not remembered: the next action may try again

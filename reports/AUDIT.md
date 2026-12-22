@@ -218,3 +218,7 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 89 | A weak item with one T1 was only "do not invest" | Fracturing alternative, 1 in N eligible mods. V61-F-1 |
 | 90 | Hybrid lines were filed under their add-on (% Physical + Accuracy → accuracy, Spell Damage + Mana → mana) | `CATEGORY_ERRATA` hybrids. V61-H-1 |
 | 91 | Well of Souls hits listed narrow conditional mods while a plain one existed | `checkpoint` skips conditional / off-type rows |
+| 92 | Armour plans aimed at "Life, Life, Defence": Essence of the Body closed a Prefix with a middle-tier Life (user report) | The Essence takes a Suffix; three defence Prefixes on body armour / Energy Shield bases; hybrids with Life are filed as defence. V611-E-1, V611-T-1 |
+| 93 | The loss from a Life Prefix was invisible | `Profit.defencePotential` from base values and tiers. V611-P-1 |
+| 94 | A weak flat Life on Rare armour stayed while defence was missing | Quality `blocksTarget` for Life below the top quarter. V611-L-1 |
+| 95 | Three planned defence slots could not be searched one by one | Market target uses the finished Armour / Evasion / Energy Shield. V611-M-1 |

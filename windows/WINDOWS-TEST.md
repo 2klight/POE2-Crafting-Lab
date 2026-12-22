@@ -139,3 +139,10 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. A random step shows "≈ N%" and, when prices and the item value are known, what a hit must add for the step to pay.
 3. A step whose required gain is above the whole possible gain of the plan is marked "Не окупається".
 4. Weak Rare boots with one T1 and three weak mods: the verdict mentions a Fracturing Orb, 1 in 4.
+
+## 6.1.1 — armour: defence first (manual)
+
+1. Paste a Magic Vile Robe with "increased Energy Shield" and a resistance: the Magic → Rare step is a resistance Essence, the verdict shows the defence ceiling with and without a Life Prefix.
+2. Paste the same robe as Rare with "+130 to maximum Life": Life is marked REPLACE and goes to Varric's bench.
+3. Market Valuation of that robe: "Как считается" lists the finished Energy Shield, the trade link has an Energy Shield minimum.
+4. A belt still gets Essence of the Body.

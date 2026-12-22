@@ -39,6 +39,7 @@
    * distinct families, the target is marked unresolved and no price is claimed for it.
    */
   function targetItem(an) {
+    const Data = PCL.Data;
     const item = an.item, plan = an.strategies ? an.strategies[an.recommended] : null;
     if (!item || !plan || !an.pool) return null;
     const recOf = i => { const q = (Array.isArray(an.quality) ? an.quality : []).find(x => x.index === i); return q ? q.rec : null; };
@@ -55,6 +56,22 @@
       need[k] = (need[k] || 0) + 1;
     }
     const groups = [], unresolved = [];
+    // 6.1.1: buyers of armour search the finished Energy Shield / Evasion / Armour, not single defence mods — so does the target:
+    // the base with the kept mods and the best planned defence Prefixes at the low end of a good tier, 20% quality.
+    const base = an.profile && an.profile.defenceKind && Data.ITEM_BASES[item.baseType], st = base && base.base_stats;
+    let properties = null, defence = null;
+    if (st && need['Prefix|defence']) {
+      let lines = keep.flatMap(m => m.lines || []); const sum = v => v ? Object.values(v).reduce((a, x) => a + x, 0) : 0;
+      const cands = an.pool.families.filter(f => f.side === 'Prefix' && f.category === 'defence' && !keptFamilies.has(f.id)).map(f => { const t = goodTier(f, item.itemLevel); return t && t.ranges.length >= f.text.length ? f.text.map((tx, i) => tx.replace('#', t.ranges[i][0])) : null; }).filter(Boolean);
+      for (let n = need['Prefix|defence']; n > 0 && cands.length; n--) {
+        cands.sort((a, b) => sum(Data.defenceOf(st, lines.concat(b))) - sum(Data.defenceOf(st, lines.concat(a)))); lines = lines.concat(cands.shift());
+      }
+      defence = Data.defenceOf(st, lines);
+      if (defence) {
+        properties = ['Quality: +20%'].concat(Data.DEFENCE_KEYS.filter(([, , id]) => defence[id]).map(([, n, id]) => (n === 'Evasion' ? 'Evasion Rating' : n) + ': ' + Math.round(defence[id])));
+        delete need['Prefix|defence'];
+      }
+    }
     for (const [k, count] of Object.entries(need)) {
       const [side, category] = k.split('|');
       let fams = an.pool.families.filter(f => f.side === side && f.category === category && !keptFamilies.has(f.id) && f.text && f.text.length && f.tiers && f.tiers.length);
@@ -70,8 +87,8 @@
       else if (options.length === count) groups.push({ side, category, count, options, all: true });
       else unresolved.push({ side, category, count, options: options.length });
     }
-    if (!groups.length && !unresolved.length) return null; // nothing to add: the finished item is the item itself
-    return { itemClass: item.itemClass, baseType: item.baseType, rarity: 'Rare', mods: keep.map(m => Object.assign({}, m)), groups, unresolved, added: groups };
+    if (!groups.length && !unresolved.length && !properties) return null; // nothing to add: the finished item is the item itself
+    return { itemClass: item.itemClass, baseType: item.baseType, rarity: 'Rare', mods: keep.map(m => Object.assign({}, m)), groups, unresolved, added: groups, defence, ...(properties ? { properties, quality: 20 } : {}) };
   }
 
   /**

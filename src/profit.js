@@ -54,6 +54,25 @@
     for (const [k, name] of [['es', 'Energy Shield'], ['ev', 'Evasion'], ['ar', 'Armour']]) if (e[k] > 0) { share += e[k] / max[k]; parts.push(Math.round(e[k]) + ' ' + name); }
     return parts.length ? { share, text: parts.join(' + ') } : null;
   }
+  /**
+   * What the base can reach (6.1.1): the best set of defence Prefixes at this item level (mid rolls, 20% quality, no runes)
+   * against the same set with a flat Life Prefix in place of one of them. The base values and tiers come from the game data.
+   */
+  function defencePotential(an) {
+    const item = an.item, pf = an.profile, base = pf && pf.defenceKind && Data.ITEM_BASES[item.baseType], st = base && base.base_stats; if (!st || !an.pool) return null;
+    const slots = (an.target.Prefix || []).filter(t => t.category === 'defence').length; if (!slots || an.target.Prefix.some(t => t.category === 'life')) return null; // a plan with a Life goal does not compare the two
+    const keys = Data.DEFENCE_KEYS.filter(([k]) => st[k]), mods = [];
+    for (const f of an.pool.families) {
+      if (f.side !== 'Prefix' || f.category !== 'defence') continue;
+      const t = f.tiers.find(x => x.ilvl <= (item.itemLevel || 100)); if (!t || t.ranges.length < f.text.length) continue;
+      mods.push(f.text.map((line, i) => line.replace('#', (t.ranges[i][0] + t.ranges[i][1]) / 2)));
+    }
+    const value = set => { const v = Data.defenceOf(st, set.flat()); return { v, sum: keys.reduce((a, [, , id]) => a + v[id], 0) }; };
+    const best = n => { let top = null; const walk = (i, set) => { if (set.length === n || i === mods.length) { const r = value(set); if (!top || r.sum > top.sum) top = r; return; } walk(i + 1, set.concat([mods[i]])); walk(i + 1, set); }; walk(0, []); return top; };
+    if (mods.length < slots) return null;
+    const text = r => keys.map(([, n, id]) => Math.round(r.v[id]) + ' ' + n).join(' + '), a = best(slots), b = best(slots - 1);
+    return { slots, full: a.sum, withLife: b.sum, fullText: text(a), withLifeText: text(b), loss: 1 - b.sum / a.sum };
+  }
   /** A premium T1 among weak mods: a Fracturing Orb can turn it into a base other crafters buy (1 in N, equal chance per mod). */
   function fractureAlt(an, r) {
     const item = an.item; if (item.rarity !== 'Rare' || item.reforged || item.flags.corrupted || item.mods.some(m => m.fractured || m.marker || m.unrevealed)) return null;
@@ -71,9 +90,12 @@
     const why = [];
     const out = (grade, code, title, action) => ({ grade, code, title, action, why, alt: grade === 'C' || grade === 'D' ? fractureAlt(an, r) : null, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
 
+    // the ceiling of the base, while its defence Prefixes are not all there yet
+    const lifeOn = an.mods.some(a => a.side === 'Prefix' && a.category === 'life' && !a.fractured), pot = lifeOn || item.rarity !== 'Rare' ? defencePotential(an) : null;
+    const potWhy = () => { if (pot) why.push(_T('Потолок защиты: ≈ ') + pot.fullText + _T(' (без рун). Отдельный Life на месте одного защитного Prefix — ≈ ') + pot.withLifeText + '.'); };
     if (item.rarity === 'Normal') {
       if (ilvlCap.length) { why.push(_T('Item Level ') + item.itemLevel + _T(' не даёт верхних тиров: ') + [...new Set(ilvlCap.map(n => L(n.category)))].slice(0, 3).join(', ') + '.'); return out('C', 'cheap', _T('База слабая — только дёшево'), _T('Для продажи берите ту же базу с Item Level 82.')); }
-      why.push(_T('Item Level открывает верхние тиры нужных модов.'));
+      why.push(_T('Item Level открывает верхние тиры нужных модов.')); potWhy();
       return out('B', 'start', _T('Хорошая база для старта'), _T('Сначала дешёвые Transmutation и Augmentation. Нет сильного мода — возьмите следующую белую базу, а не тратьте Essence.'));
     }
     const hasKey = !key || [...r.strong, ...r.ok].some(x => key.includes(x.category));
@@ -83,7 +105,10 @@
     if (r.junk.length) why.push(_T('На замену: ') + names(r.junk) + '.');
     if (ilvlCap.length) why.push(_T('Item Level ') + item.itemLevel + _T(' не даёт верхних тиров: ') + [...new Set(ilvlCap.map(n => L(n.category)))].slice(0, 3).join(', ') + '.');
 
+    potWhy();
     if (item.rarity === 'Magic') {
+      // Energy Shield base: a flat Life Prefix closes one of the three defence Prefixes for good, while a new try costs next to nothing
+      if (lifeOn && an.profile.defenceKind && an.profile.defenceKind.esOnly) return out('C', 'cheap', _T('Life занимает Prefix защиты'), _T('На базе с Energy Shield уберите Life через Orb of Annulment или начните с новой белой базы. Essence сюда не тратьте.'));
       if (r.strong.length && !weakKey) return out(r.strong.length > 1 ? 'A' : 'B', 'invest', _T('Стоит вкладываться'), _T('Сильный мод уже есть — переводите в Rare по плану.'));
       if (r.ok.length && hasKey && !weakKey) return out('C', 'cheap', _T('Только дешёвый крафт'), _T('Мод средний. Для продажи выгоднее новая белая база: на Magic-этапе попытка стоит копейки, дальше — дорого.'));
       return out('D', 'stop', _T('Не вкладывайтесь'), _T('Нет сильного мода. Возьмите новую белую базу той же основы и повторите Transmutation и Augmentation.'));
@@ -170,7 +195,11 @@
       if (phys && /Fire|Cold|Lightning|Elemental/.test(f.text.join(' ')) && !/Physical/.test(f.text.join(' '))) continue;
       const usable = f.tiers.filter(t => (!ilvl || t.ilvl <= ilvl) && t.ilvl >= min);
       if (!usable.length) continue;
-      const t = usable[Math.max(1, Math.ceil(usable.length / 2)) - 1];
+      // 6.1.1: armour is made for its defence — flat Life is a hit only where the plan has a slot for it, and defence needs a top-third tier
+      const armour = an.profile && an.profile.defenceKind;
+      if (armour && f.category === 'life' && f.side === 'Prefix' && !(an.target.Prefix || []).some(x => x.category === 'life')) continue;
+      const mid = usable[Math.max(1, Math.ceil(usable.length / (armour && f.category === 'defence' ? 3 : 2))) - 1];
+      const t = f.category === 'spirit' ? usable.filter(x => x.tier <= 3).pop() || mid : mid; // Spirit is worth taking from T3 up
       const prof = an.profile && an.profile[f.side === 'Prefix' ? 'prefix' : 'suffix'];
       rows.push({ family: id, side: f.side, category: f.category, tier: t.tier, line: fill(f.text.join(' / '), t.ranges || []), weight: (prof && prof[f.category]) || 0, hybrid: f.text.length > 1 });
     }
@@ -225,7 +254,7 @@
   }
   const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary };
 
-  const Profit = { invest, rate, synergy, defenceShare, checkpoint, payback, economics, Ledger };
+  const Profit = { invest, rate, synergy, defenceShare, defencePotential, checkpoint, payback, economics, Ledger };
   PCL.Profit = Profit;
   if (typeof module !== 'undefined' && module.exports) module.exports = Profit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

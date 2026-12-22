@@ -48,7 +48,7 @@
       if (!n && cat === 'skill_level' && peobFor(itemClassOf(profile))) n = 1;
       // one "+# to Level of …" mod is the goal; a second, different +level family is rarely useful (reference 1.0, ch. 7)
       if (cat === 'skill_level') n = Math.min(n, 1);
-      else if (cat === 'defence') n = 2;
+      else if (cat === 'defence') n = profile.defenceSlots ? Math.min(n, profile.defenceSlots) : 2;
       for (let k = 0; k < n && out.length < slots; k++) add(cat, w, w >= 70 ? 'core' : 'target');
     }
     if (out.length < slots) for (const [cat, w] of prefs) {
@@ -95,7 +95,7 @@
   // ------------------------------------------------------------------ assessment
   function assess(item, opts) {
     const labels = opts.labels || {};
-    const profile = Quality.profileFor(item.itemClass, opts.purpose, opts.build);
+    const profile = Quality.profileFor(item.itemClass, opts.purpose, opts.build, item.pool);
     const pool = item.pool;
     const ilvl = item.itemLevel;
     const c = item.counts;
@@ -239,7 +239,10 @@
     if (!ctx.damageTypes.size && ctx.profile && ctx.profile.build === 'attack_ele') ['Fire', 'Cold', 'Lightning'].forEach(t => ctx.damageTypes.add(t));
     const LIFE_FIRST = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Belts|Amulets)$/;
     // only for the default / life builds — an explicit purpose (Magic Find, ES, mana …) decides by its own weights
-    const lifeFirst = LIFE_FIRST.test(cls) && ['unknown', 'life', 'hybrid', 'regen'].includes((ctx.profile && ctx.profile.purpose) || 'unknown') && missingSlots(ctx, state, 'Prefix').some(m => m.category === 'life');
+    // 6.1.1 (user): on armour the Essence of the Body closed a Prefix with a middle-tier Life roll and the defence lost its
+    // third Prefix. Without an explicit Life purpose the guaranteed mod goes to a SUFFIX (resistance); Prefixes stay for defence.
+    const keepPrefixes = !!(ctx.profile && ctx.profile.defenceKind);
+    const lifeFirst = !keepPrefixes && LIFE_FIRST.test(cls) && ['unknown', 'life', 'hybrid', 'regen'].includes((ctx.profile && ctx.profile.purpose) || 'unknown') && missingSlots(ctx, state, 'Prefix').some(m => m.category === 'life');
     const all = Data.ESSENCES.filter(e => e.byClass && e.byClass[cls]).map(e => {
       const w = weightOf(ctx.profile, e.side, e.category);
       const missing = missingSlots(ctx, state, e.side).some(m => m.category === e.category);
@@ -259,7 +262,7 @@
       const affinity = e.category === 'damage' && etype && ctx.damageTypes.size ? (ctx.damageTypes.has(etype) ? 20 : -20) : 0;
       // classes with Perfect Essence of Battle: the crafted slot / Suffix room is kept for it (user rule; Diztoh, Chiba)
       const peK = peobFor(Data.normalizeClass(cls)), keepForBattle = peK && e.side === peK.side && e.id !== peK.id ? -40 : 0;
-      const score = w + (lifeFirst && e.category === 'life' ? 50 : 0) + affinity + keepForBattle;
+      const score = w + (lifeFirst && e.category === 'life' ? 50 : 0) + affinity + keepForBattle - (keepPrefixes && e.side === 'Prefix' && (e.category === 'life' || e.category === 'defence') ? 60 : 0);
       return { id: e.id, name: e.name, side: e.side, category: e.category, grade: e.grade, range: e.byClass[cls], weight: w, score, lifeFirst: lifeFirst && e.category === 'life', ok, why, price: prices && typeof prices[e.id] === 'number' ? prices[e.id] : null, icon: e.icon };
     });
     const usable = all.filter(x => x.ok).sort((a, b) => b.score - a.score || b.weight - a.weight || gradeRank(b.grade) - gradeRank(a.grade) || (a.price !== null && b.price !== null ? a.price - b.price : 0));

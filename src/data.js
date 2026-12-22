@@ -115,6 +115,8 @@
     { id: 'hybrid-phys', match: /^#% increased Physical Damage \/ (\+# to Accuracy Rating|#% reduced Attack Speed)$/i, to: 'damage', status: 'VERIFIED_DATA', note: 'local % Physical Damage with an add-on line' },
     { id: 'hybrid-spell', match: /^(#% (more|increased) Spell Damage \/ \+# to maximum Mana|Minions deal #% increased Damage \/ #% (more|increased) Spell Damage)$/i, to: 'damage', status: 'VERIFIED_DATA', note: 'Spell Damage with an add-on line' },
     { id: 'hybrid-ele', match: /^#% increased (Fire|Cold|Lightning) Damage \/ #% increased (Ignite Magnitude|Freeze Buildup|Magnitude of Shock you inflict)$/i, to: 'damage', status: 'VERIFIED_DATA', note: 'elemental damage with an ailment line' },
+    // 6.1.1: a buyer of armour counts the finished defence; the Life line of the hybrid comes on top
+    { id: 'hybrid-defence-life', match: /^#% increased (Armour|Evasion|Energy Shield)[A-Za-z ]* \/ \+# to maximum Life$/i, to: 'defence', status: 'VERIFIED_DATA', note: 'local defence with a Life line' },
     { id: 'hybrid-defence-mana', match: /^#% increased (Armour|Evasion|Energy Shield)[A-Za-z ]* \/ \+# to maximum Mana$/i, to: 'defence', status: 'VERIFIED_DATA', note: 'local defence with a Mana line' },
     { id: 'hybrid-spirit', match: /^#% increased Spirit \/ \+# to maximum Mana$/i, to: 'spirit', status: 'VERIFIED_DATA', note: '% Spirit with a Mana line' }
   ];
@@ -435,6 +437,21 @@
   const tradeValue = (cls, lines) => { const t = (lines || []).map(x => String(x).replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+#/, '+#')); const r = (TRADE_VALUE[cls] || []).find(([re]) => t.length === 1 && re.test(t[0])); return r ? r[1] : 0; };
   // Approximate maximum defences of a slot at 20% quality on ordinary bases (Mobalytics pricing guide): the closer, the dearer.
   const DEFENCE_MAX = { 'Body Armours': { es: 1100, ev: 2700, ar: 3400 }, Helmets: { es: 620, ev: 1700, ar: 1900 }, Boots: { es: 480, ev: 1400, ar: 1450 }, Gloves: { es: 380, ev: 1100, ar: 1100 } };
+  /** What the base defends with, read from its own Prefix pool: { es, ev, ar, esOnly } or null (jewellery, no pool). */
+  const defenceKind = pool => {
+    const t = ((pool && pool.families) || []).filter(f => f.side === 'Prefix' && /^#% increased (Armour|Evasion|Energy Shield)/.test((f.text || [])[0] || '')).map(f => f.text[0]).join(' ');
+    const k = { es: /Energy Shield/.test(t), ev: /Evasion/.test(t), ar: /Armour/.test(t) }; return k.es || k.ev || k.ar ? Object.assign(k, { esOnly: k.es && !k.ev && !k.ar }) : null;
+  };
+  /** Finished local defence at 20% quality, without runes: base values of the game data + mod lines with numbers. */
+  const DEFENCE_KEYS = [['energy_shield', 'Energy Shield', 'es'], ['evasion', 'Evasion', 'ev'], ['armour', 'Armour', 'ar']];
+  const defenceOf = (stats, lines) => {
+    const keys = DEFENCE_KEYS.filter(([k]) => stats && stats[k]); if (!keys.length) return null;
+    let inc = 100; const out = {}, flat = {};
+    for (const l of lines) { const m = /^\+?([\d.]+)(%? increased | to (?:maximum )?)(.*)$/.exec(String(l).trim()); if (!m) continue; const v = parseFloat(m[1]);
+      if (/increased/.test(m[2])) { if (/^(Armour|Evasion|Energy Shield)/.test(m[3])) inc += v; } else for (const [k, n] of keys) if (m[3] === n || m[3] === n + ' Rating') flat[k] = (flat[k] || 0) + v; }
+    for (const [k, , id] of keys) out[id] = ((stats[k].min + stats[k].max) / 2 + (flat[k] || 0)) * inc / 100 * 1.2;
+    return out;
+  };
   const WEAPON_CLASSES = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|Quivers|Foci)/i;
   const CLASS_ALIASES = { 'Body Armour': 'Body Armours', Helmet: 'Helmets', Shield: 'Shields', Ring: 'Rings', Amulet: 'Amulets', Belt: 'Belts', Jewel: 'Jewels', Glove: 'Gloves' };
   const UNSUPPORTED_CLASSES = /^(Stackable Currency|Currency|Skill Gems|Support Gems|Uncut|Waystones|Tablets|Relics|Charms|Flasks|Life Flasks|Mana Flasks|Map Fragments|Omen|Socketable|Runes)/i;
@@ -496,7 +513,7 @@
     ORB_TIERS,
     orbTiers(base) { return (ORB_TIERS[base] || [base]).map(id => CURRENCIES.find(c => c.id === id)).filter(Boolean); },
     GAME_VERSION, DATA_SNAPSHOT, SOURCES, CAPACITY, CURRENCIES, OMENS, ESSENCES, ITEM_BASES, POOLS, GENERIC, PROFILES, CATEGORY_LABELS, CRAFTING_RULES,
-    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, DEFENCE_MAX, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
+    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
     forgeMaterial(id) { return FORGE_MATERIALS.find(f => f.id === id) || null; },
     forgeFor(itemClass) { const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') && c !== 'Quivers' ? 'Weapons' : c; return FORGE_MATERIALS.filter(f => f.classes.includes(cls)); },
     bone(id) { return BONES.find(b => b.id === id) || null; },

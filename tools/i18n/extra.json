@@ -3310,5 +3310,33 @@
  "Удача после перековки": [
   "Влучання після перековки",
   "Hit after the reforge"
+ ],
+ "Life занимает Prefix защиты": [
+  "Life займає Prefix захисту",
+  "Life takes a defence Prefix"
+ ],
+ "На базе с Energy Shield уберите Life через Orb of Annulment или начните с новой белой базы. Essence сюда не тратьте.": [
+  "На базі з Energy Shield приберіть Life через Orb of Annulment або почніть з нової білої бази. Essence сюди не витрачайте.",
+  "On an Energy Shield base remove Life with an Orb of Annulment or start with a new white base. Do not spend an Essence here."
+ ],
+ "Потолок защиты: ≈ ": [
+  "Стеля захисту: ≈ ",
+  "Defence ceiling: ≈ "
+ ],
+ " (без рун). Отдельный Life на месте одного защитного Prefix — ≈ ": [
+  " (без рун). Окремий Life на місці одного захисного Prefix — ≈ ",
+  " (no runes). With a flat Life Prefix in place of one defence Prefix: ≈ "
+ ],
+ " Essence of the Body здесь не нужна: её Life среднего тира занял бы Prefix, а Prefix оставлены под защиту.": [
+  " Essence of the Body тут не потрібна: її Life середнього тиру зайняв би Prefix, а Prefix лишаються під захист.",
+  " Essence of the Body is not used here: its middle-tier Life would take a Prefix, and the Prefixes are kept for defence."
+ ],
+ "Защита готового предмета: от ": [
+  "Захист готового предмета: від ",
+  "Defence of the finished item: from "
+ ],
+ " (база, моды и лучшие недостающие Prefix при 20% качества, без рун)": [
+  " (база, моди й найкращі відсутні Prefix при 20% якості, без рун)",
+  " (base, mods and the best missing Prefixes at 20% quality, no runes)"
  ]
 }

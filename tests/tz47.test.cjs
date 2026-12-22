@@ -22,9 +22,10 @@ test('TEST 7 — armour: Resistances KEEP, Life Regeneration a REPLACE candidate
     assert.ok(['REPLACE', 'CONDITIONAL'].includes(q(/Regeneration/).rec), cls);
     const life = it.mods.find(m => /maximum Life/.test(m.text)), regen = it.mods.find(m => /Regeneration/.test(m.text));
     assert.equal(life.side, 'Prefix'); assert.equal(regen.side, 'Suffix', 'Life is a Prefix, Regeneration a Suffix — they never compete for one slot');
-    assert.notEqual(q(/maximum Life/).rec, 'REPLACE', 'Maximum Life is not treated like Life Regeneration');
+    // 6.1.1 (user): on a body armour a middle-tier flat Life that holds a Prefix the defence needs goes to the bench
+    if (cls === 'Body Armours') assert.ok(q(/maximum Life/).factors.blocksTarget, cls); else assert.notEqual(q(/maximum Life/).rec, 'REPLACE', 'Maximum Life is not treated like Life Regeneration');
     assert.ok(!/Regeneration/.test(q(/maximum Life/).reasons.join(' ')), 'Life reason does not talk about regeneration');
-    for (const k of ['safe', 'optimal']) for (const st of an.strategies[k].steps) if (st.removes && !st.optional) assert.ok(!/Resistance|Movement|maximum Life|Armour/.test(it.mods[st.removes.index].text), k + ' never removes a KEEP mod');
+    for (const k of ['safe', 'optimal']) for (const st of an.strategies[k].steps) if (st.removes && !st.optional) assert.ok(!(cls === 'Body Armours' ? /Resistance|Armour/ : /Resistance|Movement|maximum Life|Armour/).test(it.mods[st.removes.index].text), k + ' never removes a KEEP mod');
     const ro = an.strategies.optimal.steps.find(s => s.kind === 'replace_options');
     if (ro) { assert.ok(ro.optional || ro.decision); assert.ok(/Regeneration/.test(it.mods[ro.removes.index].text)); }
   }

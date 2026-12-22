@@ -387,13 +387,13 @@
     S.mvView = { key, html: '<p class="muted">' + esc(_T('Ищу на трейде: предмет сейчас и готовый предмет…')) + '</p>' };
     $('#mvBody').innerHTML = S.mvView.html;
     const book = S.priceClient.book(), names = null;
-    const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed, groupsSkipped: (r.groupsSkipped || []).length }; };
+    const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed, groupsSkipped: (r.groupsSkipped || []).length, noEquip: !!r.equipment && !Object.keys(r.equipment).length }; };
     let now = null, target = null; const errs = [];
     try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); noteItemValue(fp, now.sm); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
     const tItem = V.targetItem(an);
     if (tItem && !tItem.unresolved.length) {
       try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; }
-      if (target && target.groupsSkipped) target.chaos = null; // a planned slot could not be put into the search: no price is claimed for it
+      if (target && (target.groupsSkipped || (tItem.properties && target.noEquip))) target.chaos = null; // a planned slot could not be put into the search: no price is claimed for it
     } else if (!tItem && now) target = now; // the plan adds nothing: the finished item is this item
     const plan = an.strategies[an.recommended];
     const cost = Prices.planCost(plan, book, manualPrices(), budgetState().inventory);
@@ -410,6 +410,7 @@
       row(_T('Один проход плана'), moneyV(pass), cost.randomSteps ? cost.randomSteps + _T(' случайн. шаг(ов) — могут потребоваться повторы') : _T('без случайных шагов'), null) +
       '<details class="pcmore"' + (v.code === 'unknown' ? ' open' : '') + '><summary>' + esc(_T('Как считается')) + '</summary><ul class="pcnotes"><li>' + esc(_T('Цены — медиана самых дешёвых запрашиваемых цен продавцов на трейде (не цены сделок), объявления старше ') + PC.STALE_DAYS + _T(' дн. не учитываются, если есть свежие; ресурсы — poe.ninja той же лиги.')) + '</li>' +
       (tItem ? '<li>' + esc(_T('Готовый предмет для поиска: ваши моды без «заменить», плюс для каждого запланированного слота — любой мод этой категории не ниже нижней границы хорошего тира:')) + '<ul>' +
+        (tItem.properties ? '<li>' + esc(_T('Защита готового предмета: от ') + tItem.properties.slice(1).join(' · ') + _T(' (база, моды и лучшие недостающие Prefix при 20% качества, без рун)')) + '</li>' : '') +
         tItem.groups.map(g => '<li>' + esc(g.side + ', ' + Advisor.label(g.category) + ': ' + (g.all ? _T('все: ') : g.count > 1 ? _T('любые ') + g.count + _T(' из ') : _T('любой из ')) + g.options.slice(0, 4).map(o => o.line).join(' · ') + (g.options.length > 4 ? ' · …(+' + (g.options.length - 4) + ')' : '')) + '</li>').join('') +
         tItem.unresolved.map(u => '<li>' + esc(u.side + ', ' + Advisor.label(u.category) + _T(': в пуле базы не хватает подходящих модов для поиска — цена готового предмета не считается.')) + '</li>').join('') +
         (target && target.groupsSkipped ? '<li>' + esc(_T('Часть запланированных модов не найдена среди статов трейда — цена готового предмета не считается.')) + '</li>' : '') + '</ul></li>' : '') +

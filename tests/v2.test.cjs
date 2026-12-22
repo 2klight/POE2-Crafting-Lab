@@ -67,7 +67,7 @@ test('History persists across store instances; compare and delete work', () => {
 });
 test('TEST 2 — unexpected result → route rebuilt, old sequence not continued', () => {
   const before = Parser.parse(MAGIC); const an = Engine.evaluate(before);
-  const after = rare([MS, COLD, FIRE]); // planned: Life Essence (Prefix) — a Suffix result contradicts the guaranteed step
+  const after = rare([MS, COLD, LIFE]); // planned (6.1.1): resistance Essence (Suffix) — a Life Prefix contradicts the guaranteed step
   const d = Advisor.diff(before, an.strategies.optimal, after);
   assert.equal(d.expectation.verdict, 'unexpected');
   const p = plan(after); assert.equal(p.steps[0].before.count, 3); assert.ok(p.reachesFull);
@@ -316,7 +316,7 @@ test('Simulator: adaptive (re-plan every action) produces statistics', () => {
   const it = Parser.parse(MAGIC); const an = Engine.evaluate(it);
   const st = Calc.simulate(it, { mode: 'adaptive', goal: Calc.goalFromTarget(an), limit: { runs: 150 }, seed: 11 });
   assert.equal(st.runs, 150); assert.ok(st.successes > 0 && st.successes <= 150); assert.equal(st.kind, 'simulation');
-  assert.ok(st.avgActions > 2); assert.ok(st.currency['essence-body-greater'] >= 150 * 0.99); // Life Essence first on boots (reference 1.0)
+  assert.ok(st.avgActions > 2); assert.ok(!st.currency['essence-body-greater']); assert.ok(Object.entries(st.currency).filter(([k]) => /^essence-(insulation|thawing|grounding)-greater/.test(k)).reduce((a, [, v]) => a + v, 0) >= 150 * 0.99); // 6.1.1: a resistance Essence on armour, Prefixes stay free
   assert.ok(st.samples.length > 0); assert.ok(Object.keys(st.modDistribution).length > 3);
 });
 test('Simulator: fixed route from plan with success/failure routes and END', () => {

@@ -93,7 +93,8 @@ test('V56-MV-1 finished-item target: one "any of" group per planned side + categ
   const t = Valuation.targetItem(an);
   assert.ok(t && t.groups.length >= 1 && !t.unresolved.length);
   const planned = an.strategies[an.recommended].final.planned.filter(p => p.category);
-  assert.equal(t.groups.reduce((n, g) => n + g.count, 0), planned.length - 0, 'every planned slot is in the search (duplicates are not collapsed)');
+  assert.equal(t.groups.reduce((n, g) => n + g.count, 0), planned.filter(p => p.category !== 'defence').length, 'every planned slot is in the search (duplicates are not collapsed)');
+  assert.ok(t.properties && t.properties.some(x => /^Armour: \d+$/.test(x)), 'planned defence is searched as the finished Armour (6.1.1)');
   for (const g of t.groups) {
     assert.ok(g.options.length >= g.count);
     for (const o of g.options) {

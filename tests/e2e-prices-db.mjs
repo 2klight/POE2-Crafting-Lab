@@ -71,7 +71,7 @@ try {
   check('VALUE 2: shows the item now, the finished item and one plan pass', (await page.$$('.mvrow')).length === 3 && /3 Divine|60 Chaos/.test(mv), mv.slice(0, 300));
   check('VALUE 3 (6.0.0): a promising item is valued by itself; the button then answers from the cache, no extra trade searches', searchesAfter - searchesBefore === 0, String(searchesAfter - searchesBefore));
   const iv0 = await txt('#investBox');
-  check('PROFIT 1: verdict card: grade, plan cost, price now; no invented profit while the finished price is unknown', /^[AB]/.test(iv0) && /Витрати за планом/.test(iv0) && /3 Divine/.test(iv0) && !/Прибуток, якщо|Стеля|NaN/.test(iv0), iv0.slice(130, 330));
+  check('PROFIT 1: verdict card: grade, plan cost, price now and finished (6.1.1: armour is searched by its total defence); equal prices → a loss, no invented profit', /^[AB]/.test(iv0) && /Витрати за планом/.test(iv0) && /3 Divine → 3 Divine/.test(iv0) && /якщо вдасться-/.test(iv0) && !/NaN/.test(iv0), iv0.slice(130, 400));
   await page.evaluate(() => { const S = PCL.UI.state; for (const k of Object.keys(S.mvNum)) S.mvNum[k] = { now: 60, target: 200 }; PCL.UI.render(); });
   const iv = await txt('#investBox');
   check('PROFIT 1b: measured prices → profit and spending cap (200 − 60 = 140 Chaos = 7 Divine)', /Зараз → готовий/.test(iv) && /Стеля витрат7 Divine/.test(iv) && /\+/.test(iv), iv.slice(130, 360));

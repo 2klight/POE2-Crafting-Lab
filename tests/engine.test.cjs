@@ -76,7 +76,7 @@ test('REGRESSION: full Magic → Rare plan reaching 6/6 with resistance suffixes
   const sfx = an.target.Suffix.map(s => s.category).sort();
   assert.deepEqual(sfx, ['res_cold', 'res_fire', 'res_lightning']);
   const pfx = an.target.Prefix.map(s => s.category);
-  assert.deepEqual(pfx, ['speed', 'life', 'defence']);
+  assert.deepEqual(pfx, ['speed', 'defence', 'life']); // 6.1.1: defence first, Life only as a random roll
 });
 test('REGRESSION: preserves both valuable mods (core, best tier at iLvl 81)', () => {
   const an = ev(Parser.parse(REGRESSION));
@@ -211,15 +211,15 @@ test('18 Modifier impossible at the item level → error, plan blocked', () => {
 });
 test('19 Unexpected random result → old recipe not continued', () => {
   const before = Parser.parse(REGRESSION); const an = ev(before);
-  // 5.2.5: the planned Essence for Magic boots with MS + resistance is Life (reference 1.0, ch. 9) — a Suffix result contradicts it
-  const after = Parser.parse('Item Class: Boots\nRarity: Rare\nX\nFaithful Leggings\n--------\nItem Level: 81\n--------\n' + MS + '\n' + COLD + '\n' + FIRE);
+  // 6.1.1: the planned Essence on armour is a resistance (Suffix) — a Life Prefix contradicts it
+  const after = Parser.parse('Item Class: Boots\nRarity: Rare\nX\nFaithful Leggings\n--------\nItem Level: 81\n--------\n' + MS + '\n' + COLD + '\n' + LIFE);
   const d = Advisor.diff(before, an.strategies.optimal, after);
   assert.equal(d.expectation.verdict, 'unexpected');
   const re = ev(after); assert.ok(re.strategies.optimal.steps[0].kind === 'exalt');
 });
 test('20 Re-paste after craft → step recognised, remaining route rebuilt', () => {
   const before = Parser.parse(REGRESSION); const an = ev(before);
-  const after = Parser.parse('Item Class: Boots\nRarity: Rare\nX\nFaithful Leggings\n--------\nItem Level: 81\n--------\n' + MS + '\n' + COLD + '\n' + LIFE);
+  const after = Parser.parse('Item Class: Boots\nRarity: Rare\nX\nFaithful Leggings\n--------\nItem Level: 81\n--------\n' + MS + '\n' + COLD + '\n' + FIRE);
   const d = Advisor.diff(before, an.strategies.optimal, after);
   assert.equal(d.expectation.verdict, 'as_planned'); assert.equal(d.rarityChange, 'Magic → Rare');
   const p = ev(after).strategies.optimal; assert.equal(p.steps[0].before.count, 3); assert.ok(p.reachesFull);

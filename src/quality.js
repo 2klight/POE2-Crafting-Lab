@@ -53,7 +53,7 @@
   };
 
   /** Purpose-adjusted profile weights (used for the 6/6 target composition too). */
-  function profileFor(itemClass, purpose, build) {
+  function profileFor(itemClass, purpose, build, pool) {
     const base = Data.profileFor(itemClass);
     if (!base) return null;
     const p = { label: base.label, prefix: Object.assign({}, base.prefix), suffix: Object.assign({}, base.suffix), purpose: purpose || 'unknown', build: BUILDS[build] ? build : 'auto', itemClass: Data.normalizeClass(itemClass) };
@@ -64,6 +64,16 @@
       if (purpose === 'hybrid') { if (p.prefix.life !== undefined) p.prefix.life = Math.max(p.prefix.life, 80); if (p.prefix.defence !== undefined) p.prefix.defence = Math.max(p.prefix.defence, 80); }
       if (purpose === 'regen') { p.suffix.regen = 85; if (p.prefix.life !== undefined) p.prefix.life = Math.max(p.prefix.life, 80); }
       if (purpose === 'mana' && p.prefix.mana !== undefined) p.prefix.mana = 70;
+    }
+    // 6.1.1: armour sells by its finished defence, and a flat Life Prefix takes the place of a defence one. Without an explicit
+    // purpose the base decides: Energy Shield only → Life is not a goal; Armour / Evasion → defence first, Life after it.
+    const kind = g === 'armour' && Data.defenceKind ? Data.defenceKind(pool) : null;
+    if (kind && p.purpose === 'unknown' && p.prefix.defence !== undefined) {
+      p.defenceKind = kind; p.prefix.defence = Math.max(p.prefix.defence, 90);
+      if (p.prefix.life !== undefined) p.prefix.life = kind.esOnly ? 30 : p.itemClass === 'Body Armours' ? 60 : Math.min(p.prefix.life, 70);
+      // how many Prefixes the defence takes: all of them on a body armour or an Energy Shield base; on the rest one stays for
+      // a Life roll (a random one — never the Essence), on boots next to Movement Speed
+      p.defenceSlots = p.itemClass === 'Body Armours' || kind.esOnly ? 3 : p.itemClass === 'Boots' ? 1 : 2;
     }
     // Magic Find: Rarity of Items found becomes a main Suffix where the class can roll it (Essence of Opulence classes)
     if (purpose === 'mf' && /^(Boots|Gloves|Helmets|Rings|Amulets)$/.test(itemClass || '')) p.suffix.rarity = 95;
@@ -222,7 +232,7 @@
       // A weak filler that blocks a target (6.0.0): more valuable mods are still missing on this side than there are free
       // slots, so filling the rest would leave this slot dead. It goes to the bench BEFORE Exalted Orbs are spent.
       const freeHere = a.side === 'Prefix' ? ax.capacity.freePrefixes : a.side === 'Suffix' ? ax.capacity.freeSuffixes : null;
-      if (!junk && !resistRule && rec !== 'REPLACE' && role !== 'keep' && item.rarity === 'Rare' && a.tier && tq < 0.5 && u < 40 && typeof freeHere === 'number' && better.length > freeHere) {
+      if (!junk && !resistRule && rec !== 'REPLACE' && role !== 'keep' && item.rarity === 'Rare' && a.tier && (a.category === 'life' && ax.profile && ax.profile.defenceKind ? tq < 0.75 : u < 40 && tq < 0.5) && typeof freeHere === 'number' && better.length > freeHere) {
         rec = 'REPLACE'; factors.blocksTarget = better.map(x => x.category); reasons.length = 0;
         reasons.push(L(a.category) + ' T' + a.tier + _T(' — слабый мод занимает слот, а недостающих целей больше, чем свободных мест: ') + [...new Set(better.map(x => L(x.category)))].join(', ') + '.');
       }
