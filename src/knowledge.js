@@ -17,7 +17,7 @@
 (function (root) {
   'use strict';
   const PCL = root.PCL = root.PCL || {};
-  const KB_VERSION = '1.0.0';
+  const KB_VERSION = '1.1.0';
   const PATCH = '1.0.0c';                 // game data the rules were checked against (RePoE import 2026-12-18)
   const CHECKED = '2026-12-19';
 
@@ -38,6 +38,13 @@
     S('poe2wiki_quality', 'PoE2Wiki Quality', 'https://www.poe2wiki.net/wiki/Quality', 4, { retrieved: false, note: 'page blocked by bot protection; search excerpt only: rings/amulets catalyst = 1% increased modifier magnitude per 1% quality' }),
     S('poe2wiki_catalyst', 'PoE2Wiki Catalyst', 'https://www.poe2wiki.net/wiki/Catalyst', 4, { retrieved: false, note: 'blocked by bot protection' }),
     S('poe2wiki_catalysing', 'PoE2Wiki Omen of Catalysing Exaltation', 'https://www.poe2wiki.net/wiki/Omen_of_Catalysing_Exaltation', 4, { retrieved: false, note: 'blocked by bot protection' }),
+    S('mmochronicles_quality', 'MMO Chronicles — Crafting and Currency Guide', 'https://mmochronicles.com/en/guides/path-of-exile-2/path-of-exile-2-crafting-and-currency-guide-orbs-runes-essences-item-affixes-and-amulet-anointments', 5, { lastChecked: '2026-12-22', retrieved: false, note: 'search excerpt 2026-12-22: Normal +5% per Catalyst, Rare +1%' }),
+    S('lolcohol_ring', 'lolcohol — Chaos Resistance Ring', 'https://mobalytics.gg/poe-2/profile/lolcohol/guides/crafting-guide-55-68-chaos-resistance-ring', 5, { lastChecked: '2026-12-22', retrieved: true, reviewed: true, note: 'up to 40 Catalysts for the 40% of a Breach Ring; one type to roll, another to finish' }),
+    S('unstoppable_rings', 'Unstoppable — Ring crafting (1.0)', 'https://unstoppablepoe.com/en/guides/craft-rings/', 5, { lastChecked: '2026-12-22', patch: '1.0.0', retrieved: true, reviewed: true, note: 'calls Flesh Catalyst physical; the game data says Life (physical = Uul-Netol\'s)' }),
+    S('gf_rings', 'Guides Factory — Rare Gold Rings', 'https://guides-factory.com/guides/poe2-ring-crafting-guide', 5, { lastChecked: '2026-12-22', patch: '1.0.0', retrieved: true, reviewed: true, note: 'fill the quality to the cap, pick the type of the missing mod' }),
+    S('exiledesk_exalt', 'ExileDesk — Exaltation omens', 'https://exiledesk.com/en/blog/exaltation-omens-guide/', 5, { lastChecked: '2026-12-22', retrieved: true, reviewed: true, note: '1 + 0.2 × quality; Catalysing + Greater weights both modifiers' }),
+    S('coe_exalted_params', 'Craft of Exile (formula quoted by poe2crafting)', 'https://github.com/huythinh2507/poe2crafting/pull/6', 3, { lastChecked: '2026-12-22', retrieved: false, note: 'search excerpt: ×(1 + 0.2 × quality), +0.12 per % beyond 20' }),
+    S('mobalytics_amulet', 'Mobalytics — Endgame Spellcaster Amulet (1.0)', 'https://mobalytics.gg/poe-2/guides/4-spells-spirit-amulet-crafting-guide', 5, { lastChecked: '2026-12-22', patch: '1.0.0', retrieved: true, reviewed: true, note: 'Skittering 40% + Dextral + Catalysing + Greater + Perfect Exalted; Sibilant from 34% afterwards' }),
     S('ggg_forum_rounding', 'GGG forum — catalyst quality and rounding', 'https://www.pathofexile.com/forum/view-thread/3208354', 6, { retrieved: false, note: 'search excerpt: values are "for the most part always rounded down"' }),
     S('conquestcapped_catalysts', 'ConquestCapped — PoE 2 Catalysts List', 'https://conquestcapped.com/guides/path-of-exile-2/catalysts/', 5, { retrieved: false, note: 'search excerpt: quality multiplies matching modifiers' }),
     S('coe_poe2', 'Craft of Exile PoE2 Beta', 'https://beta.craftofexile.com/?game=poe2', 3, { retrieved: false, note: 'no documented API; network-restricted build environment — differential checks not run' }),
@@ -75,12 +82,13 @@
     R('catalyst.rounding', 'Enhanced values are rounded down to the displayed precision.', 'ESTIMATED', ['ggg_forum_rounding'], { note: 'community observation, not an official formula' }),
     R('catalyst.default_max_quality', 'Default maximum quality is 20%.', 'CROSS_CHECKED', ['poe2db_quality', 'poe2wiki_quality']),
     R('catalyst.breach_ring_max_quality', 'Breach Ring: +20% to Maximum Quality; Refined Breach Ring: +25% (implicit RingImplicitMaximumQualityAdditional1/2).', 'VERIFIED_DATA', ['repoe'], { tests: ['V33-36'] }),
-    R('catalyst.quality_per_use', 'Quality added by one Catalyst application.', 'UNKNOWN', [], { note: 'not in the exported data; the app never assumes a number — the user reads the item after applying' }),
+    R('catalyst.quality_per_use', 'One Catalyst adds 5% quality to a Normal item and 1% to a Rare one (Magic: 2%, from PoE 1, not confirmed for PoE 2).', 'ESTIMATED', ['mmochronicles_quality', 'lolcohol_ring', 'unstoppable_rings'], { note: 'Normal and Rare: stated by one PoE 2 guide; Rare also follows from "up to 40 Catalysts" for the 40% of a Breach Ring and from the price of one ring in the rings guide. The app asks to check the gain on the first Catalyst.', tests: ['V71-1'] }),
+    R('catalyst.early_quality', 'Quality applied to a Normal or Magic item stays when the item becomes Rare.', 'GUIDE_ONLY', ['mmochronicles_quality', 'gf_rings'], { note: 'guides apply the quality on the Magic ring and use it on the Rare one' }),
     R('catalyst.no_affix_slot', 'Catalyst quality is not a modifier and occupies no Prefix/Suffix slot.', 'VERIFIED_DATA', ['client_text'], { tests: ['V33-30'] }),
     R('omen.catalysing.consumes', 'Omen of Catalysing Exaltation: the next Exalted Orb consumes ALL catalyst quality.', 'VERIFIED_DATA', ['client_text', 'poe2db_catalysing'], { tests: ['V33-31', 'V33-34'] }),
     R('omen.catalysing.increases_chance', 'The consumed quality increases the chance of a modifier of the corresponding type.', 'VERIFIED_DATA', ['client_text', 'poe2db_catalysing']),
-    R('omen.catalysing.multiplier', 'Exact weight multiplier of the chance increase.', 'UNKNOWN', [], { note: 'not stated in item text or data; guides disagree — no exact probability is shown', tests: ['V33-37'] }),
-    R('omen.catalysing.with_greater', 'Catalysing + Greater Exaltation on the same Exalted Orb (two added mods both boosted?).', 'UNKNOWN', [], { note: 'combination accepted by item texts (both trigger on the next Exalted Orb) but the boost on the 2nd mod is not documented — route is ESTIMATED', tests: ['V33-32'] }),
+    R('omen.catalysing.multiplier', 'Weight multiplier of the matching modifiers: 1 + 0.2 × quality (×5 at 20%), +0.12 for each % above 20.', 'ESTIMATED', ['coe_exalted_params', 'exiledesk_exalt'], { note: 'Craft of Exile formula, not published by GGG; every chance built on it is shown as an estimate', tests: ['V33-37', 'V71-2'] }),
+    R('omen.catalysing.with_greater', 'Catalysing + Greater Exaltation on the same Exalted Orb: both added modifiers are weighted.', 'ESTIMATED', ['exiledesk_exalt', 'mobalytics_amulet'], { note: 'used in a 1.0 amulet guide; the boost on the 2nd modifier is a Craft of Exile assumption', tests: ['V33-32'] }),
     R('omen.catalysing.with_side', 'Catalysing + Dextral/Sinistral on the same Exalted Orb.', 'CROSS_CHECKED', ['client_text'], { note: 'side restriction from the side Omen text; boost size unknown', tests: ['V33-33'] }),
     R('whittling.lowest_level', 'Omen of Whittling: the next Chaos Orb removes the modifier with the lowest modifier level (ties: one of them).', 'VERIFIED_DATA', ['client_text'], { tests: ['NEG-03'] }),
     R('peob.effect', 'Perfect Essence of Battle: removes a random modifier and adds a guaranteed Suffix +2 (one-handed melee, Bows) / +3 (two-handed melee, Crossbows, Traps) to Level of all Attack Skills.', 'CROSS_CHECKED', ['repoe', 'poe2db_essence_saved', 'poe2db_peob', 'muffins_peob'], { tests: ['V33-PEOB-1', 'V33-PEOB-2', 'V33-PEOB-3', 'V33-PEOB-4'] }),

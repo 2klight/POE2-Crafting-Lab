@@ -45,12 +45,15 @@
     if (item.flags && item.flags.corrupted) return { supported: false, cls, reason: 'corrupted' };
     const valuable = an.mods.filter(m => (an.quality || []).some(q => q.index === m.index && (q.rec === 'KEEP' || q.locked)) || m.verdict === 'core' || m.verdict === 'target');
     const unknownTags = item.mods.filter(m => !m.unrevealed && !m.marker && !C.tagsOf(item, m)).length;
+    const max = C.maxQuality(item).value;
     const rows = list.map(c => {
-      const hit = C.matching(item, c.id).matched;
+      // 7.1.0: a mod whose number stays the same at full quality (+3 to skills at 20%) is not a match
+      const pv = C.preview(item, c.id), grows = new Set(pv.ok ? pv.rows.filter(r => r.gains && r.after.some((v, i) => v !== r.before[i])).map(r => r.index) : []);
+      const hit = C.matching(item, c.id).matched.filter(m => !pv.ok || grows.has(m.index));
       const hitValuable = hit.filter(m => valuable.some(v => v.index === m.index));
       return { id: c.id, name: c.name, tag: c.tags.join('/'), tags: c.tags, icon: c.icon, matched: hit.map(m => m.index), matchedValuable: hitValuable.map(m => m.index),
-        score: hitValuable.reduce((t, m) => t + ((valuable.find(v => v.index === m.index) || {}).weight || 50), 0) + hit.length, price: priceOf ? priceOf(c.name) : null, inData: c.inData };
-    }).sort((a, b) => b.score - a.score || (a.price !== null && b.price !== null ? a.price - b.price : 0));
+        score: hitValuable.reduce((t, m) => t + ((valuable.find(v => v.index === m.index) || {}).weight || 50), 0) + hit.length, price: priceOf ? priceOf(c.name) : null, units: C.units('Rare', item.rarity === 'Rare' ? C.owned(item, c.id) : 0, max), inData: c.inData };
+    }).sort((a, b) => b.score - a.score || (a.price !== null && b.price !== null ? a.price * a.units - b.price * b.units : 0));
     const cur = C.currentType(item);
     const best = rows[0] && rows[0].matchedValuable.length ? rows[0] : null;
     const cap = Data().capacityFor(item.itemClass, item.rarity);
@@ -60,7 +63,7 @@
     const catalysing = item.rarity === 'Rare' && free > 0 ? {
       omen: 'Omen of Catalysing Exaltation', needsQualityTag: cur || (best ? best.tags[0] : null),
       effect: 'consumes all Catalyst quality on the next Exalted Orb to raise the chance of a modifier of that type',
-      coefficient: 'unknown', withGreater: 'unknown', reapply: true, status: 'ESTIMATED'
+      coefficient: C.multiplier(max), withGreater: 'estimated', reapply: true, status: 'ESTIMATED'
     } : null;
     return { supported: true, cls, rows, best, preview, strategy: strat, maxQuality: C.maxQuality(item), currentQuality: item.qualityType ? { type: item.qualityType, value: item.quality, tag: cur } : null, unknownTags, catalysing,
       replaceNote: 'a new Catalyst replaces the current quality type; quality types do not stack' };

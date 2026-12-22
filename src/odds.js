@@ -35,6 +35,8 @@
     if (/^#% increased Cast Speed$/.test(t)) return doubling(250);
     return null;
   }
+  /** Omen of Catalysing Exaltation: families with a matching client tag weigh × mult (7.1.0, community formula). */
+  const boosted = (f, b) => (b && b.mult > 1 && (f.tags || []).some(t => b.tags.includes(String(t).toLowerCase())) ? b.mult : 1);
   const weight = (f, i, cls) => { const p = pattern(f, cls); if (p) { const v = p(i); return [v, v]; } return [LO, HI]; };
 
   /** Families → [low, high] weight sums; hit(f, tier, index) marks the wanted entries. Returns the chance of ONE added mod. */
@@ -43,10 +45,11 @@
     let hl = 0, hh = 0, ol = 0, oh = 0, n = 0;
     for (const f of families) {
       if (f.side === 'Prefix' && CASTER.test(cls || '')) return null;
+      const k = boosted(f, o.boost);
       f.tiers.forEach((t, i) => {
         if (t.ilvl > il || t.ilvl < min) return;
         const [a, b] = weight(f, i, cls);
-        if (o.hit(f, t, i)) { hl += a; hh += b; n += 1; } else { ol += a; oh += b; }
+        if (o.hit(f, t, i)) { hl += a * k; hh += b * k; n += 1; } else { ol += a * k; oh += b * k; }
       });
     }
     if (hh + oh === 0) return null;
@@ -73,7 +76,7 @@
     const r = v => { const x = v * 100; return x >= 10 ? Math.round(x) : x >= 1 ? Math.round(x * 2) / 2 : x > 0 ? Math.max(0.1, Math.round(x * 10) / 10) : 0; };
     const a = r(p.lo), b = r(p.hi); return '≈ ' + (a === b ? a : a + '–' + b) + '%';
   }
-  const Odds = { SOURCE, LO, HI, pattern, weight, single, any, reveal, text };
+  const Odds = { SOURCE, LO, HI, pattern, weight, boosted, single, any, reveal, text };
   PCL.Odds = Odds;
   if (typeof module !== 'undefined' && module.exports) module.exports = Odds;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

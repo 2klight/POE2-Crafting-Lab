@@ -290,8 +290,8 @@ test('Calculator: deterministic → Exact; random → Unknown with labelled mode
   const g2 = { groups: [{ type: 'AND', reqs: [{ kind: 'mod', family: 'lightning_res' }] }] };
   const u = Calc.calculate(r, { op: 'exalt', params: { omens: ['omen-dextral-exaltation'] } }, g2, { trials: 4000 });
   assert.equal(u.kind, 'unknown'); assert.equal(u.p, null); assert.equal(u.model.kind, 'simulation');
-  // equal-tier model: lightning has 7 eligible tiers among 13 suffix families' tiers at iLvl 81
-  const cands = E.candidates(r, { side: 'Suffix' }); const share = cands.filter(c => c.family.id === 'lightning_res').length / cands.length;
+  // 7.1.0: the emulator draws by the community weights the plan shows its chances with, not by equal tiers
+  const cands = E.candidates(r, { side: 'Suffix' }), sum = a => a.reduce((t, c) => t + c.weight, 0); const share = sum(cands.filter(c => c.family.id === 'lightning_res')) / sum(cands);
   assert.ok(Math.abs(u.model.p - share) < 0.03, u.model.p + ' vs ' + share);
   assert.ok(u.tries.c90 > u.tries.c50);
   assert.equal(Calc.calculate(it, { op: 'vaal', params: {} }, goal).kind, 'no-handler');

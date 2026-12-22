@@ -626,6 +626,10 @@
     const coreCategory = coreCat ? coreCat[0] : null;
     const notes = [];
     let guard = 0, goalStop = null;
+    // Catalyst quality on the (virtual) item: a steered Exalted Orb consumes it (7.1.0)
+    const CT = PCL.Catalyst, jewel = !!CT && CT.JEWELLERY.includes(Data.normalizeClass(ctx.itemClass)) && strategy !== 'safe';
+    const picks = (popts && popts.steer) || [], steerOptions = [];
+    let quality = jewel ? { type: CT.currentType(item), q: CT.currentType(item) ? item.quality || 0 : 0 } : null;
     const rareCapP = Data.capacityFor(ctx.itemClass, 'Rare');
     const goalOf = st => goalCheck(ctx.target, [...st.P, ...st.S].map(m => ({ side: m.side, category: m.category,
       useful: m.existing ? usefulVerdict(m.verdict) : !!(m.category && !m.filler && !m.unrevealed && m.category !== 'abyssal_mark') })), rareCapP);
@@ -644,9 +648,11 @@
       const miss = missingSlots(ctx, without, side);
       const n = clone(s); const narr = side === 'Prefix' ? n.P : n.S; narr.splice(narr.indexOf(u), 1);
       put(n, side, { category: miss[0] ? miss[0].category : null, planned: true, hopeful: !!miss[0], desecrated: true, filler: !miss[0] });
-      const echoes = strategy === 'high';
-      push({ kind: 'reveal', components: echoes ? [comp('omen', 'omen-abyssal-echoes'), comp('place', 'well-of-souls')] : [comp('place', 'well-of-souls')], side, choice: true, echoes,
-        wanted: miss.map(m => m.category), odds: (() => { const o = candidates(ctx, without, side, minLevel || 0); const df = desecratedFamilies(ctx, without, side, minLevel || 0); if (df && o.status) { const need = new Set(miss.map(m => m.category)); o.total = df.length; o.targets = df.filter(f => need.has(f.category)).length; o.families = df.map(f => f.id); o.targetFamilies = df.filter(f => need.has(f.category)).map(f => f.id); o.desecratedPool = true; } return o; })(), minLevel: minLevel || 0, existingUnrevealed: !!u.existing }, n);
+      const echoes = strategy === 'high', rej = ctx.profile && ctx.profile.reject;
+      const est = jewel ? (() => { const df = desecratedFamilies(ctx, without, side, minLevel || 0); if (!df || !df.length) return null; const w = {}; for (const m of miss) if (w[m.category] === undefined) w[m.category] = Math.min(1, (m.weight || 0) / 100);
+        const good = df.filter(f => w[f.category] !== undefined && !(rej && rej(f))), q = good.length / df.length / 2, avg = good.reduce((t, f) => t + w[f.category], 0) / (good.length || 1); return { hits: (1 - Math.pow(1 - q, echoes ? 6 : 3)) * avg }; })() : null;
+      push({ kind: 'reveal', components: echoes ? [comp('omen', 'omen-abyssal-echoes'), comp('place', 'well-of-souls')] : [comp('place', 'well-of-souls')], side, choice: true, echoes, est,
+        wanted: miss.map(m => m.category), odds: (() => { const o = candidates(ctx, without, side, minLevel || 0); const df = desecratedFamilies(ctx, without, side, minLevel || 0); if (df && o.status) { const need = new Set(miss.map(m => m.category)), good = df.filter(f => need.has(f.category) && !(rej && rej(f))); o.total = df.length; o.targets = good.length; o.families = df.map(f => f.id); o.targetFamilies = good.map(f => f.id); o.desecratedPool = true; } return o; })(), minLevel: minLevel || 0, existingUnrevealed: !!u.existing }, n);
     };
 
     const forgeMats = Data.forgeFor(ctx.itemClass);
@@ -912,9 +918,33 @@
           notes.push({ code: 'no_add_route', text: _T('Открытые слоты есть, но добавить мод нельзя: ') + (why || _T('в пуле базы не осталось совместимых модов для этих сторон.')) + _T(' Проверьте пул в Modifier Explorer.') });
           break;
         }
-        const first = best.ops[0];
+        // 7.1.0: on a ring or amulet the same Orb can be steered by Catalyst quality. plan() measures the options and follows
+        // popts.steer (one entry per Exalted step); steerRoute() compares the whole plans and decides.
+        let first = best.ops[0], steer = null, est = null;
+        const op = ctx.optimizer, pick = picks[steerOptions.length] || null;
+        if (jewel && ctx.pool) {
+          const worth = { Prefix: {}, Suffix: {} };
+          for (const [sd, l] of [['Prefix', mp], ['Suffix', ms]]) for (const m of l) if (worth[sd][m.category] === undefined) worth[sd][m.category] = Math.min(1, (m.weight || 0) / 100);
+          const st = CT.steer({ cls: Data.normalizeClass(ctx.itemClass), families: ctx.pool.families, free: { Prefix: Math.max(0, fp - (s.unknown || 0)), Suffix: fs }, needs, worth,
+            taken: new Set([...present, ...[...s.P, ...s.S].filter(m => m.existing && m.index !== undefined).map(m => (item.mods[m.index] || {}).group).filter(Boolean)]), ilvl: ctx.ilvl, rarity: item.rarity === 'Rare' || steps.some(x => x.steer) ? 'Rare' : 'Magic',
+            quality, max: CT.maxQuality(item).value, prices: op.prices, grades: orb.rows.filter(r => r.usable || r.id === Omens.ORB[grade]).map(r => ({ id: r.id, minLevel: r.minLevel || 0 })),
+            base: { omens: first.omens, adds: first.adds, side: first.side, orb: Omens.ORB[grade], minLevel: Omens.MIN_LEVEL[grade] || 0 }, reject: ctx.profile && ctx.profile.reject });
+          if (st) {
+            est = { hits: st.base.hits, chance: st.base.chance };
+            if (pick && pick.single && first.adds === 2) { first = { omens: first.omens.filter(o => o !== 'omen-greater-exaltation'), adds: 1, side: first.side }; est = { hits: st.base.hits / 2, chance: null }; }
+            const x = pick && pick.catalyst && st.options.find(o => o.catalyst === pick.catalyst && o.side === pick.side && o.adds === pick.adds && o.orb === pick.orb && o.units === pick.units);
+            if (x) {
+              steer = Object.assign({ use: true, from: st.base.chance, fromCost: st.base.cost, early: item.rarity !== 'Rare' && !steps.some(z => z.steer) }, x); est = { hits: x.hits, chance: x.chance };
+              first = { omens: x.omens, adds: x.adds, side: x.side }; grade = Object.keys(Omens.ORB).find(g => Omens.ORB[g] === x.orb) || grade;
+            }
+          }
+          steerOptions.push(st);
+        }
+        const steered = !!steer;
         const components = first.omens.map(id => comp('omen', id));
         components.push(comp('currency', Omens.ORB[grade]));
+        if (steered && steer.units) components.unshift({ type: 'catalyst', id: steer.catalyst, name: steer.name, icon: steer.icon, qty: steer.units });
+        const drawn = new Set(steered ? ctx.pool.families.filter(f => (f.tags || []).some(t => steer.tags.includes(t))).map(f => f.side + '|' + f.category) : []);
         const n = clone(s);
         const landed = [];
         let freeP = fp, freeS = fs; const nd = { Prefix: Object.assign({}, needs.Prefix), Suffix: Object.assign({}, needs.Suffix) };
@@ -926,7 +956,7 @@
             sd = open.length === 1 ? open[0] : first.adds === 2 && freeP === 1 && freeS === 1 ? (k === 0 ? 'Prefix' : 'Suffix') : open.sort((a, b) => needOf(b) - needOf(a) || (a === side ? -1 : 1))[0];
           }
           if (!sd) break;
-          const want = Object.keys(nd[sd]).find(c => nd[sd][c] > 0) || null;
+          const want = Object.keys(nd[sd]).find(c => nd[sd][c] > 0 && drawn.has(sd + '|' + c)) || Object.keys(nd[sd]).find(c => nd[sd][c] > 0) || null;
           if (want) nd[sd][want] -= 1;
           if (sd === 'Prefix') freeP -= 1; else freeS -= 1;
           landed.push({ side: sd, category: want });
@@ -938,8 +968,9 @@
         push({ kind: 'exalt', components, random: true, side: stepSide || landed[0].side, sides: sidesLanded, sideRandom, forcedSide: !first.side && !sideRandom, adds: first.adds,
           addedCategories: landed.map(l => l.category).filter(Boolean), filler: landed.every(l => !l.category),
           odds: candidates(ctx, s, first.side || null, Omens.MIN_LEVEL[grade]), minLevel: Omens.MIN_LEVEL[grade], alternatives: [],
-          omenSearch: summarizeSearch(search), patterns: best.patterns, sameSideRisk: !!best.sameSideRisk, orb,
+          omenSearch: summarizeSearch(search), patterns: best.patterns, sameSideRisk: !steered && !!best.sameSideRisk, orb, steer, est,
           branches: exaltBranches({ Prefix: Math.max(0, fp - (s.unknown || 0)), Suffix: fs }, needs, first, best.ops.length) }, n);
+        if (steered) quality = { type: null, q: 0 };
         const st = steps[steps.length - 1];
         if (!s.desecrated && abyssClass && (mp.length || ms.length)) st.alternatives.push('abyss_fill');
         continue;
@@ -1028,6 +1059,15 @@
         steps.push({ kind: 'upgrade', optional: true, components: [comp('forge', up.id), comp('place', 'conquerors_reforging_bench')], material: up, target: cand.a.index, toTier: cand.next.tier, toRange: cand.next.ranges, before: fs2, after: fs2, n: steps.length + 1, deterministic: true });
       }
     }
+    // 7.1.0: a Magic item takes fewer Catalysts than a Rare one — the first steered Orb gets its quality before the item becomes Rare.
+    if (jewel && item.rarity !== 'Rare') {
+      const iEx = steps.findIndex(x => x.kind === 'exalt' && x.steer && x.steer.use && x.steer.units), iUp = steps.findIndex(x => x.kind === 'essence' || x.kind === 'regal');
+      if (iEx > iUp && iUp >= 0) {
+        const ex = steps[iEx], c = ex.components.shift(), at = steps[iUp].before;
+        steps.splice(iUp, 0, { kind: 'catalyst', early: true, catalyst: c.id, tags: ex.steer.tags, matched: [], preview: [], maxQuality: ex.steer.quality, evidence: 'ESTIMATED', perUse: CT.PER_USE.Magic, units: c.qty, rareUnits: CT.units('Rare', 0, ex.steer.quality), deterministic: true, components: [c], before: at, after: at });
+        steps.forEach((x, i) => { x.n = i + 1; });
+      }
+    }
     // Every step after the first random step depends on that result: it is shown as conditional, never as certain.
     let seenRandom = false;
     for (const st of steps) { if (RANDOM_KINDS.has(st.kind)) st.random = true; if (st.optional) continue; if (seenRandom) st.conditional = true; if (st.random) seenRandom = true; }
@@ -1055,6 +1095,7 @@
       const list = risk.length ? risk : sideRandom || [];
       if (list.length) { st.lockedAtRisk = list.map(m => m.index); st.requiresConfirm = true; }
     }
+    if (jewel) steps.steerOptions = steerOptions; // for steerRoute(); not part of the saved plan
     return { strategy, steps, final: finalState, reachesFull, full, goalMet: !!finalGoal.met, goalStop, totals: Object.values(totals), notes, plannedTargets,
       randomSteps: steps.filter(x => x.random && !x.optional).length, removalSteps: steps.filter(x => !x.optional && ['replace', 'annul_targeted', 'abyss_replace', 'light_annul', 'forgemark', 'essence_rare'].includes(x.kind)).length, replaceOptions: steps.find(x => x.kind === 'replace_options') || null,
       usesForge: steps.some(x => ['forgemark', 'reforge'].includes(x.kind)),
@@ -1146,6 +1187,46 @@
 
   // ------------------------------------------------------------------ public
   /**
+   * 7.1.0: Catalysts + Omen of Catalysing Exaltation on rings and amulets. Every option is played out as a WHOLE plan (what is
+   * left for the next Orb and for the bone counts too) and judged by one number: (cost of the plan + price of the item) ÷ expected
+   * number of wanted mods. Item price unknown → a steered plan is taken only when it costs almost the same, otherwise it is
+   * shown as an option with the item price from which it pays off. Never without prices, never in the Safe plan.
+   */
+  const STAKE_HIGH = 10; // Divine: what High Investment assumes when the item price is not known
+  function planEconomy(p, prices) {
+    let cost = 0, hits = 0; const unpriced = {}; // the same unpriced item in both plans changes nothing between them
+    for (const x of p.steps) { if (x.optional) continue; if (x.est) hits += x.est.hits; for (const c of x.components || []) { if (c.type === 'place' || !c.qty) continue; const v = prices[c.id]; if (typeof v === 'number') cost += v * c.qty; else unpriced[c.id] = (unpriced[c.id] || 0) + c.qty; } }
+    return { cost, hits, unpriced };
+  }
+  function steerRoute(item, ax, strategy, base, abyss) {
+    const CT = PCL.Catalyst, op = ax.optimizer, opts0 = base.steps.steerOptions; delete base.steps.steerOptions;
+    if (!CT || !opts0 || !opts0.length || !op || op.mode !== 'auto' || !op.prices) return base;
+    const known = typeof op.stake === 'number' && op.stake > 0, v = Math.max(known ? op.stake : 0, strategy === 'high' && op.prices.divine ? op.prices.divine * STAKE_HIGH : 0) || null;
+    const e0 = planEconomy(base, op.prices), comparable = (a, b) => Object.keys(a).every(k => a[k] <= (b[k] || 0));
+    const popts = pk => ({ abyss: abyss || undefined, steer: pk }), score = e => (e.cost + v) / Math.max(1e-9, e.hits);
+    // the exalt step without / with the Catalysts, kept so that both chances are counted by the same rule (Profit.checkpoint)
+    const brief = x => x && { kind: x.kind, random: true, side: x.side, sides: x.sides, sideRandom: x.sideRandom, forcedSide: x.forcedSide, adds: x.adds, odds: x.odds, minLevel: x.minLevel, components: x.components, steer: x.steer && x.steer.use ? { use: true, tags: x.steer.tags, mult: x.steer.mult } : null }, nth = (p, i) => p.steps.filter(z => z.kind === 'exalt')[i];
+    let cur = { plan: base, e: e0, picks: [], opts: opts0 }, hint = null, tried = 0;
+    for (let i = 0; i < 2; i++) { // at most two steered Orbs in one plan: each one needs its own full quality
+      const st = cur.opts[i]; if (!st) break;
+      const list = CT.shortlist(st); if (v && st.base.adds === 2) list.push({ single: true });
+      const rows = [];
+      for (const x of list) {
+        const pk = cur.picks.slice(); pk[i] = x; const p = plan(item, ax, strategy, popts(pk)), o = p.steps.steerOptions, e = planEconomy(p, op.prices); delete p.steps.steerOptions; tried += 1;
+        if (e.hits > 0 && comparable(e.unpriced, cur.e.unpriced)) rows.push({ plan: p, e, picks: pk, opts: o, x, paysFrom: e.hits > cur.e.hits * 1.001 ? Math.max(0, (e.cost * cur.e.hits - cur.e.cost * e.hits) / (e.hits - cur.e.hits)) : null });
+      }
+      const win = v ? rows.filter(r => score(r.e) < score(cur.e) * 0.95).sort((a, b) => score(a.e) - score(b.e))[0]
+        : rows.filter(r => r.x.catalyst && r.e.hits >= cur.e.hits * 1.2 && (r.e.cost - cur.e.cost <= BLIND_ORB_MAX || r.paysFrom <= 1)).sort((a, b) => b.e.hits - a.e.hits)[0];
+      if (win) { const from = cur; cur = win; if (win.x.catalyst) { const s = nth(win.plan, i); if (s && s.steer) Object.assign(s.steer, { other: brief(nth(from.plan, i)), paysFrom: win.paysFrom, plan: win.e, planFrom: from.e }); } else if (i === 0) cur.opts[0] = null; continue; }
+      if (i === 0) hint = rows.filter(r => r.x.catalyst && r.paysFrom !== null && r.e.hits >= cur.e.hits * 1.15).sort((a, b) => a.paysFrom - b.paysFrom)[0] || null;
+    }
+    const ex = cur.plan.steps.find(z => z.kind === 'exalt');
+    if (hint && ex && !ex.steer) ex.steer = Object.assign({ use: false, other: brief(nth(hint.plan, 0)), from: opts0[0].base.chance, fromCost: opts0[0].base.cost, paysFrom: hint.paysFrom, plan: hint.e, planFrom: e0, early: item.rarity !== 'Rare' }, hint.x);
+    cur.plan.steering = { tried, cost: cur.e.cost, hits: cur.e.hits, stake: v, used: cur.plan.steps.some(z => z.steer && z.steer.use) };
+    return cur.plan;
+  }
+
+  /**
    * Optimal Craft = the best of several COMPLETE sequences: ordinary Orbs / Essences / Omens, and the same with an Abyss
    * step (Bone + Reveal, a choice of 3) where the item and the target pool allow it. Abyss is analysed for every
    * compatible item and used only when it wins the comparison; otherwise the reason is recorded.
@@ -1177,7 +1258,8 @@
       decision = { used: false, code: x.keepRisk > y.keepRisk ? 'keep_risk' : x.sideBlock && !y.sideBlock ? 'side_block' : x.plannedTargets < y.plannedTargets || (!x.reachesFull && y.reachesFull) ? 'fewer_targets'
         : x.blindAdds > y.blindAdds ? 'blind' : x.cost !== null && y.cost !== null && x.cost > y.cost ? 'cost' : 'no_advantage' };
     } else decision = { used: false, code: abyss.status === 'rejected' ? abyss.reasons[abyss.reasons.length - 1] : abyss.reasons.includes('after_regal') ? 'after_regal' : 'not_applicable' };
-    const out = best.plan;
+    const out = steerRoute(item, ax, 'optimal', best.plan, (variants.find(v => v.id === best.id) || {}).abyss);
+    if (out !== best.plan) { best.plan = out; best.metrics = routeMetrics(out, prices); }
     out.routes = routes.map((r, i) => ({ id: r.id, chosen: i === 0, metrics: r.metrics, steps: r.plan.steps.filter(x => !x.optional).map(x => ({ kind: x.kind, components: (x.components || []).map(c => c.id) })) }));
     out.alternative = routes[1] ? { id: routes[1].id, plan: routes[1].plan, metrics: routes[1].metrics } : null;
     out.abyss = Object.assign({}, abyss, { decision, ordinaryMetrics: ordinary ? ordinary.metrics : null });
@@ -1200,7 +1282,7 @@
     }
     const canPlan = !hard.length && !blocked.some(b => b.code === 'ambiguous') && ['Normal', 'Magic', 'Rare'].includes(item.rarity) && ax.profile;
     if (canPlan) {
-      strategies = { safe: plan(item, ax, 'safe'), optimal: optimalRoute(item, ax), high: plan(item, ax, 'high') };
+      strategies = { safe: plan(item, ax, 'safe'), optimal: optimalRoute(item, ax), high: steerRoute(item, ax, 'high', plan(item, ax, 'high'), null) };
       recommended = strategies.optimal.reachesFull || !strategies.safe.reachesFull ? 'optimal' : 'safe';
       for (const st of new Set(Object.values(strategies))) { catalystStep(item, ax, st); runeStep(item, st, ax); }
     }
@@ -1238,18 +1320,30 @@
    * never before a later Exalted Orb with Catalysing Exaltation (that Omen would consume the quality).
    */
   function catalystStep(item, ax, strat) {
-    const C = PCL.Catalyst; if (!C || !strat || strat.steps.some(x => x.kind === 'catalyst')) return;
+    const C = PCL.Catalyst; if (!C || !strat || strat.steps.some(x => x.kind === 'catalyst' && !x.early)) return;
     const keep = ax.mods.filter(a => a.verdict === 'core' || a.verdict === 'target' || (ax.quality || []).some(q => q.index === a.index && (q.rec === 'KEEP' || q.locked))).map(a => a.index);
-    const laterCatalysing = strat.steps.some(x => (x.components || []).some(c => c.id === 'omen-catalysing-exaltation'));
+    // this step goes last, so an Exalted Orb steered by the plan itself is already behind it: its quality is gone, a new one is applied
+    const laterCatalysing = false;
     const weights = {}; for (const a of ax.mods) weights[a.index] = a.weight || 0;
     const sg = C.strategy(item, { keep, weights, finished: true, laterCatalysing });
     strat.catalyst = { action: sg.action, code: sg.code || null, best: sg.best ? sg.best.id : null };
     if (sg.action !== 'apply_final') return;
-    const cat = PCL.Knowledge.catalyst(sg.best.id);
+    // 7.1.0: the type whose numbers really grow, with the number of Catalysts and their price; a much cheaper type is named next to it
+    const prices = ax.optimizer && ax.optimizer.prices, rarity = 'Rare', used = strat.steps.some(x => x.steer && x.steer.use);
+    const list = C.finals(used ? Object.assign({}, item, { rarity, quality: 0, qualityType: null }) : Object.assign({}, item, { rarity }), { keep, weights, prices }), best = list[0];
+    if (!best) { strat.catalyst = { action: 'skip', code: 'no_gain', best: null }; return; }
+    const units = best.units, stake = ax.optimizer && ax.optimizer.stake, cheaper = list.find(x => x !== best && x.cost !== null && best.cost !== null && x.score >= best.score * 0.4 && x.cost * 3 <= best.cost) || null;
+    // the quality must not cost more than the ring itself: the cheaper type, or none
+    if (typeof stake === 'number' && best.cost !== null && best.cost > stake) { if (cheaper && cheaper.cost <= stake) return addFinal(cheaper, cheaper.units, null); strat.catalyst = { action: 'skip', code: 'too_dear', best: best.id, cost: best.cost }; return; }
+    addFinal(best, units, cheaper);
+    function addFinal(best, units, cheaper) {
+    strat.catalyst.best = best.id;
+    const cat = PCL.Knowledge.catalyst(best.id);
     const pv = C.preview(item, cat.id);
-    strat.steps.push({ kind: 'catalyst', optional: true, final: true, n: strat.steps.length + 1, catalyst: cat.id, tags: cat.tags, matched: sg.best.valuable, preview: pv.ok ? pv.rows : [],
-      maxQuality: pv.ok ? pv.quality.value : 20, replaces: sg.replaces || null, evidence: sg.status, perUse: 'unknown', deterministic: true,
-      components: [{ type: 'catalyst', id: cat.id, name: cat.name, icon: cat.icon, qty: 1, qtyUnknown: true }], before: strat.final, after: strat.final });
+    strat.steps.push({ kind: 'catalyst', optional: true, final: true, n: strat.steps.length + 1, catalyst: cat.id, tags: cat.tags, matched: best.matched, preview: pv.ok ? pv.rows : [], units, cheaper: cheaper && { id: cheaper.id, name: cheaper.name, units: cheaper.units, cost: cheaper.cost, matched: cheaper.matched },
+      maxQuality: pv.ok ? pv.quality.value : 20, replaces: item.qualityType && C.currentType(item) !== cat.typeKey && !used ? item.qualityType : null, evidence: sg.status, perUse: C.PER_USE[rarity], deterministic: true,
+      components: [{ type: 'catalyst', id: cat.id, name: cat.name, icon: cat.icon, qty: units }], before: strat.final, after: strat.final });
+    }
   }
 
   /**

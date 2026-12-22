@@ -30,7 +30,7 @@
     : State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
-  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, autoTrade: (() => { try { return JSON.parse(localStorage.getItem('pcl-settings-v1') || '{}').tradeAuto === true; } catch (e) { return false; } })(), swapAsked: null, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
+  const S = Object.assign({ ownPrice: {}, rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, autoTrade: (() => { try { return JSON.parse(localStorage.getItem('pcl-settings-v1') || '{}').tradeAuto === true; } catch (e) { return false; } })(), swapAsked: null, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
   // 5.6.2: the plan fills every slot by default (as before 5.6.1); "stop at the build goals" is an option
   Object.defineProperty(S, 'fillAll', { get: () => !S.stopGoals, enumerable: true });
   const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, stopGoals: S.stopGoals, optMode: S.optMode, optV: 6 })); } catch (e) { /* ignore */ } };
@@ -57,7 +57,7 @@
   /** Unit prices in Chaos by resource id: market (selected league) for every known resource; the user's own prices win. */
   const prices = () => {
     const out = {}; const book = S.priceClient ? S.priceClient.book() : null;
-    if (book && book.sets.length) for (const list of [Data.CURRENCIES, Data.OMENS, Data.ABYSS_OMENS, Data.ESSENCES, Data.BONES, Data.FORGE_MATERIALS]) for (const r of list || []) {
+    if (book && book.sets.length) for (const list of [Data.CURRENCIES, Data.OMENS, Data.ABYSS_OMENS, Data.ESSENCES, Data.BONES, Data.FORGE_MATERIALS, PCL.Knowledge.CATALYSTS]) for (const r of list || []) {
       const u = Prices.unitPrice(book, { id: r.id, name: r.name, type: 'currency', qty: 1 }, null); if (u && u.chaos !== null) out[r.id] = Prices.round(u.chaos, 4);
     }
     return Object.assign(out, manualPrices());
@@ -103,6 +103,7 @@
       S.labels = {}; S.strategy = null; S.route = null; S.confirmed = {};
     }
     trackCraft(res.status, prevRev, prevAn, rev);
+    { const was = prevRev && prevRev.item && prevRev.lineage === rev.lineage && S.ownPrice[prevRev.item.fingerprint]; if (was && S.itemChaos[rev.item.fingerprint] === undefined) setOwnPrice(rev.item.fingerprint, Object.assign({}, was, { from: true })); }
     S.session = Emulator.createSession(rev.item); S.emuLog = [];
     cancelJob();
     analyze(rev, runId, false);
@@ -245,7 +246,7 @@
     const later = plan ? plan.steps.filter(s => !s.optional).length - 1 : 0;
     $('#nextAction').innerHTML = '<div class="nextaction ' + (first && first.kind === 'reveal' ? 'reveal' : first && first.kind === 'reforge' ? 'bench' : '') + '">' + (nd ? '<span class="naicons">' + nd.components.map(x => iconHTML(x)).join('') + '</span>' : '') +
       '<div class="natext"><small>' + esc(_T('Следующий шаг')) + '</small><b>' + esc(nd ? nd.title : an.canPlan ? _T('Крафт завершён') : _T('Действий нет')) + '</b>' + (nd ? '<span>' + esc(nd.components.map(x => x.name).join(' + ')) + '</span>' : '') + '</div>' + (nd && later > 0 ? '<em class="naleft">' + esc(_T('ещё шагов: ') + later) + '</em>' : '') + '</div>';
-    renderInvest(an);
+    renderInvest(an); renderOwnPrice(an);
     $('#progressNote').textContent = (item.baseType || '') + (item.itemLevel ? ' · iLvl ' + item.itemLevel : '') + _T(' · ревизия #') + S.rev.seq;
     $('#blockers').innerHTML = an.blocked.map(b => '<div class="notice ' + (b.soft ? '' : 'err') + '">' + esc(b.text) + '</div>').join('');
   }
@@ -275,6 +276,31 @@
     el.innerHTML = '<div class="ivgrade" title="' + esc(_T('Оценка заготовки: A — отличная, D — не тратиться')) + '">' + v.grade + '</div><div class="ivtext"><b>' + esc(v.title) + '</b><p>' + esc(v.action) + '</p>' + (v.why.length ? '<p class="ivwhy">' + esc(v.why.join(' ')) + '</p>' : '') + (v.alt ? '<p class="ivalt">' + esc(_T('Другой вариант: Fracturing Orb. Шанс 1 из ') + v.alt.n + _T(' закрепить «') + v.alt.line + _T('» и продать предмет как базу для крафта.')) + '</p>' : '') + '</div>' + (cells ? '<div class="ivmoney">' + cells + '</div>' : '');
   }
 
+  /**
+   * 7.1.0: what the item is worth now, typed by the user. Dear Orbs and Catalysts are judged by it; without it the plan stays
+   * careful. The number follows the item through the craft (same lineage) until the user changes it or the trade gives a price.
+   */
+  function renderOwnPrice(an) {
+    const el = $('#ownPrice'); if (!el) return;
+    const show = an.canPlan && an.strategies && S.optMode === 'auto' && !an.revealOnly && an.strategies[an.recommended].steps.some(s => !s.optional);
+    if (!show) { el.innerHTML = ''; return; }
+    const fp = an.item.fingerprint, v = S.itemChaos[fp], own = S.ownPrice[fp], cpd = S.priceClient.book().chaosPerDivine, div = own ? own.unit === 'div' : !!cpd && v >= cpd;
+    const val = own ? own.n : typeof v === 'number' ? Math.round(v / (div ? cpd : 1) * 100) / 100 : '';
+    const src = own ? (own.from ? _T('с прошлого шага — поправьте, если цена изменилась') : _T('ваша цена')) : typeof v === 'number' ? _T('по трейду') : _T('не указана: дорогие сферы и катализаторы план не навязывает');
+    el.innerHTML = '<label for="ownPriceN">' + esc(_T('Цена предмета сейчас')) + '</label><input id="ownPriceN" type="number" min="0" step="any" inputmode="decimal" placeholder="—" value="' + esc(val) + '">' +
+      '<select id="ownPriceU" aria-label="' + esc(_T('Валюта')) + '"><option value="chaos">Chaos</option>' + (cpd ? '<option value="div"' + (div ? ' selected' : '') + '>Divine</option>' : '') + '</select><small>' + esc(src) + '</small>';
+    const set = () => {
+      const raw = $('#ownPriceN').value, n = Number(raw), unit = $('#ownPriceU').value;
+      if (raw === '' || !(n > 0)) { delete S.ownPrice[fp]; delete S.itemChaos[fp]; delete S.itemValue[fp]; } else setOwnPrice(fp, { n, unit });
+      recompute();
+    };
+    $('#ownPriceN').addEventListener('change', set); $('#ownPriceU').addEventListener('change', () => { if ($('#ownPriceN').value !== '') set(); });
+  }
+  function setOwnPrice(fp, o) {
+    const cpd = S.priceClient.book().chaosPerDivine; if (o.unit === 'div' && !cpd) return;
+    const chaos = o.unit === 'div' ? o.n * cpd : o.n; S.ownPrice[fp] = o; S.itemChaos[fp] = chaos; S.itemValue[fp] = cpd ? chaos / cpd : null;
+  }
+
   // ------------------------------------------------------------------ TRADE PRICE (finished items, desktop app only)
   function renderPrice(an) {
     const card = $('#priceCard'); if (!card) return;
@@ -296,6 +322,8 @@
    */
   function noteItemValue(fp, sm) {
     const div = sm && sm.estimateDivine !== null && sm.estimateDivine !== undefined ? sm.estimateDivine : null;
+    if (S.ownPrice[fp] && !S.ownPrice[fp].from) return; // the user's own number wins
+    delete S.ownPrice[fp];
     const was = S.itemValue[fp], hadChaos = typeof S.itemChaos[fp] === 'number';
     S.itemValue[fp] = div;
     if (sm && typeof sm.estimateChaos === 'number' && isFinite(sm.estimateChaos)) S.itemChaos[fp] = sm.estimateChaos;
@@ -514,8 +542,9 @@
     const chk = d.check ? '<div class="checkpt"><div><b>' + esc(d.after ? _T('Удача после перековки') : _T('Удача')) + '</b><ul>' + d.check.hits.slice(0, 4).map(h => '<li>' + esc(h.line) + ' <small>' + esc(h.tier === 1 ? 'T1' : _T('и выше') + ' · T1–T' + h.tier) + '</small></li>').join('') + (d.check.hits.length > 4 ? '<li class="more">+' + (d.check.hits.length - 4) + '</li>' : '') + '</ul></div><div class="miss"><b>' + esc(_T('Мимо')) + '</b><p>' + esc(d.check.miss) + '</p></div>' + chanceHTML(d) + '</div>' : '';
     const chTxt = d.pos === 'later' && d.rowOdds && d.check && d.check.chance && d.check.chance.hi > 0 ? '<span class="stepodds" title="' + esc(_T('Оценка шанса удачи')) + '">' + esc(PCL.Odds.text(d.check.chance)) + '</span>' : '';
     const runTxt = d.run && d.run.total > 0 && d.pos === 'later' ? '<span class="steprun" title="' + esc(_T('Потрачено всего к концу этого шага')) + '">Σ ' + (d.run.exact ? '' : '≥ ') + fmtC(d.run.total) + ' c</span>' : '';
-    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + chTxt + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + warn + chk;
-    const det = [];
+    const steer = d.steer && d.steer.text ? '<p class="steerline' + (d.steer.use ? ' on' : '') + '">' + esc(d.steer.text) + '</p>' : '';
+    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + chTxt + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + (d.pos === 'later' ? '' : steer) + warn + chk;
+    const det = d.pos === 'later' && steer ? [steer] : []; // a collapsed row keeps one line
     det.push(_T('<dl class="stepgrid"><dt>Количество</dt><dd>') + esc(amount) + _T('</dd><dt>Состояние</dt><dd class="state">') + esc(d.requiredState) + _T('</dd><dt>Причина</dt><dd>') + esc(d.reason) + _T('</dd><dt>Ожидается</dt><dd>') + esc(d.expected) + _T('</dd><dt>Риск</dt><dd class="riskt">') + esc(d.risk) + '</dd>' +
       (d.failures.length ? _T('<dt>Если неудача</dt><dd>') + d.failures.map(esc).join('<br>') + '</dd>' : '') + _T('<dt>Следующее</dt><dd class="state">') + esc(d.nextState) + _T('</dd><dt>Дальше</dt><dd>') + esc(d.next) + '</dd></dl>');
     if (d.exact) det.push('<p class="exact"><b>' + esc(d.exact) + '</b></p>');
@@ -592,12 +621,15 @@
     const O = root.PCL.Optimizer;
     const ca = O.catalystAdvice(an, name => { const e = Prices.lookup(book, name); return e && e.chaos !== null ? e.chaos : null; });
     if (!ca.supported) return '';
-    const rows = ca.rows.slice(0, 6).map(r => '<tr><td>' + iconHTML({ type: 'currency', id: r.id, name: r.name, icon: r.icon }) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.tag) + '</td><td>' + r.matched.length + ' / ' + r.matchedValuable.length + '</td><td>' + (r.price === null ? '—' : fmtC(r.price)) + '</td></tr>').join('');
+    const rows = ca.rows.filter(r => r.matched.length).slice(0, 6).map(r => '<tr><td>' + iconHTML({ type: 'currency', id: r.id, name: r.name, icon: r.icon }) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.tag) + '</td><td>' + r.matched.length + ' / ' + r.matchedValuable.length + '</td><td>' + r.units + '</td><td>' + (r.price === null ? '—' : fmtC(r.price * r.units)) + '</td></tr>').join('');
     const best = ca.best ? _T('Для финального усиления: ') + ca.best.name + _T(' (моды с тегом ') + ca.best.tag + ')' : _T('Ни один Catalyst не усиливает ценные моды этого предмета.');
-    return '<details class="budget"><summary>Catalyst · ' + esc(best) + '</summary>' +
+    const hints = Advisor.jewelHints(an, prices());
+    return (hints.length ? '<div class="jewelhints"><div class="sectionlabel">' + esc(_T('Ещё можно усилить')) + '</div><ul class="plain">' + hints.map(h => '<li>' + esc(h.text) + '</li>').join('') + '</ul></div>' : '') +
+      '<details class="budget"><summary>Catalyst · ' + esc(best) + '</summary>' +
       (ca.currentQuality ? '<p>' + esc(_T('Сейчас: Quality (') + ca.currentQuality.type + ') ' + (ca.currentQuality.value || 0) + _T('%. Новый Catalyst заменит этот тип quality, а не добавится к нему.')) + '</p>' : '') +
-      '<table class="costtable"><tr><th></th><th>Catalyst</th><th>' + esc(_T('Тег')) + '</th><th>' + esc(_T('Моды / ценные')) + '</th><th>' + esc(_T('Цена, c')) + '</th></tr>' + rows + '</table>' +
-      (ca.catalysing ? '<p>' + esc(_T('Маршрут Catalyst + Omen of Catalysing Exaltation + Exalted: Omen расходует всё Catalyst quality и повышает шанс мода этого типа. Коэффициент неизвестен (не публиковался) — точный шанс не показывается. С Greater Exaltation влияние на оба мода тоже не подтверждено. После расхода quality для финального усиления Catalyst нужно нанести снова.')) + '</p>' : '') +
+      (rows ? '<table class="costtable"><tr><th></th><th>Catalyst</th><th>' + esc(_T('Тег')) + '</th><th>' + esc(_T('Моды / ценные')) + '</th><th>' + esc(_T('Штук на Rare')) + '</th><th>' + esc(_T('Всего, c')) + '</th></tr>' + rows + '</table>' : '') +
+      '<p class="muted">' + esc(_T('Один Catalyst даёт 5% качества на Normal, 2% на Magic и 1% на Rare (по гайдам; для Magic не подтверждено). Проверьте прибавку на первом.')) + '</p>' +
+      (ca.catalysing ? '<p>' + esc('Omen of Catalysing Exaltation' + _T(': следующий Exalted Orb тратит всё качество, а моды этого типа выпадают примерно в ') + Math.round(ca.catalysing.coefficient * 10) / 10 + _T(' раза чаще (оценка Craft of Exile). План сравнивает это по ценам сам; для финального усиления качество наносят заново.')) + '</p>' : '') +
       (ca.preview && ca.preview.ok && ca.preview.rows.length ? '<p>' + esc(_T('При ') + ca.preview.quality.value + _T('% качества (') + ca.best.name + '): ' + ca.preview.rows.map(r => r.before.join('/') + ' → ' + r.after.join('/')).join('; ') + _T(' (округление вниз — оценка).')) + '</p>' : '') +
       (ca.maxQuality && ca.maxQuality.extra ? '<p class="muted">' + esc(_T('Максимум качества: ') + ca.maxQuality.value + '% (' + ca.maxQuality.from.join(', ') + ').') + '</p>' : '') +
       (ca.unknownTags ? '<p class="muted">' + esc(_T('У ') + ca.unknownTags + _T(' модов теги неизвестны (нет семьи в данных).')) + '</p>' : '') + '</details>';
@@ -940,7 +972,7 @@
       (it.desecration.unrevealed.length && !rv ? '<button class="btn" id="emuReveal">REVEAL AT THE WELL OF SOULS</button><label class="omenchk"><input type="checkbox" id="emuEchoes">Omen of Abyssal Echoes</label>' : '') + '</div>' +
       '<div class="actions"><button class="btn ghost" id="emuUndo"' + (S.session.canUndo ? '' : ' disabled') + '>Undo</button><button class="btn ghost" id="emuRedo"' + (S.session.canRedo ? '' : ' disabled') + _T('>Redo</button><button class="btn ghost" id="emuReset">Сбросить к ревизии #') + S.rev.seq + '</button></div>' +
       '<div class="emulog">' + (S.emuLog.slice(-8).reverse().map(l => '<div class="' + (l.ok ? '' : 'errt') + '">' + esc(l.text) + '</div>').join('') || _T('<span class="muted">Действий пока нет.</span>')) + '</div>' +
-      _T('<p class="muted small">Эмулятор использует ту же модель предмета, что и анализ вставки. Случайный выбор мода — модель равных весов на тир (веса PoE 2 не опубликованы). Операции без подтверждённого правила отклоняются с пометкой «No handler».</p>');
+      _T('<p class="muted small">Эмулятор использует ту же модель предмета, что и анализ вставки. Случайный мод выбирается по весам, которые измерило сообщество (GGG их не публикует). Операции без подтверждённого правила отклоняются с пометкой «No handler».</p>');
     wireOpControls('emu');
     $('#emuApply').addEventListener('click', () => { const { op, params } = emuParams('emu'); emuDo(op, params); });
     const nb = $('#emuNext'); if (nb && next) nb.addEventListener('click', () => { const a = Calc.routeFromPlan({ steps: [next] }, an).steps[0].action; if (!a) return; if (a.op === 'reveal') { startEmuReveal((next.components || []).some(c => c.id === 'omen-abyssal-echoes')); return; } emuDo(a.op, a.params); });
@@ -1066,7 +1098,7 @@
     let out = '<div class="calcres">';
     if (r.kind === 'exact') out += '<div class="rk exact"><small>EXACT PROBABILITY</small><b>' + pct(r.p) + '</b><span>' + esc(r.basis) + '</span></div>';
     else out += '<div class="rk unknown"><small>GAME PROBABILITY</small><b>Unknown</b><span>' + esc(r.basis) + '</span></div>' +
-      _T('<div class="rk sim"><small>SIMULATION ESTIMATE · модель равных весов</small><b>') + pct(r.model.p) + '</b><span>' + r.model.trials + _T(' попыток в Worker. ') + esc(r.model.basis) + '</span></div>';
+      _T('<div class="rk sim"><small>SIMULATION ESTIMATE · веса сообщества</small><b>') + pct(r.model.p) + '</b><span>' + r.model.trials + _T(' попыток в Worker. ') + esc(r.model.basis) + '</span></div>';
     if (r.tries) out += _T('<div class="rk"><small>ПОПЫТОК (по ') + (r.kind === 'exact' ? _T('точной') : _T('модельной')) + _T(' оценке)</small><b>~') + r.tries.expected + '</b><span>50%: ' + r.tries.c50 + ' · 90%: ' + r.tries.c90 + ' · 99%: ' + r.tries.c99 + '</span></div>' +
       _T('<div class="rk"><small>ОЖИДАЕМЫЕ ЗАТРАТЫ</small><b>') + esc(used.map(itemName).join(' + ')) + ' × ' + r.tries.expected + '</b><span>' + (unit ? _T('по вашим ценам ≈ ') + (unit * r.tries.expected).toFixed(1) : _T('Цены не заданы — см. Симулятор')) + '</span></div>';
     else out += _T('<div class="rk"><small>ПОПЫТОК</small><b>—</b><span>Успех невозможен этим действием.</span></div>');
@@ -1080,7 +1112,7 @@
     const plan = currentPlan(S.an);
     const used = {}; plan.steps.forEach(s => s.components.forEach(c => { if (c.type !== 'place') used[c.id] = c.name; }));
     const pr = prices();
-    $('#sim').innerHTML = _T('<p class="muted">Прогон крафта до цели 6/6 много раз на виртуальных копиях предмета (ревизия #') + S.rev.seq + _T('). Результат — <b>Simulation Estimate</b> на модели равных весов, не игровая вероятность.</p>') +
+    $('#sim').innerHTML = _T('<p class="muted">Прогон крафта до цели 6/6 много раз на виртуальных копиях предмета (ревизия #') + S.rev.seq + _T('). Результат — <b>Simulation Estimate</b> по весам сообщества, не игровая вероятность.</p>') +
       _T('<div class="ctrl"><select id="simMode" class="select"><option value="adaptive">Адаптивно: после каждого шага план пересчитывается (как в приложении)</option><option value="route">Фиксированный маршрут текущего плана (успех → END, иначе следующий шаг)</option></select>') +
       '<select id="simExec" class="select"><option value="realtime">Real-time</option><option value="fixed">Fixed</option></select>' +
       _T('<label class="omenchk">Запусков <input id="simRuns" class="num" type="number" value="1000" min="10" max="200000"></label><label class="omenchk">или до успехов <input id="simSucc" class="num" type="number" placeholder="—" min="1"></label></div>') +
@@ -1110,7 +1142,7 @@
     const top = Object.entries(st.modDistribution).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const per = st.perSuccess ? Object.entries(st.perSuccess).map(([k, v]) => v.toFixed(2) + '× ' + itemName(k)).join(', ') : '—';
     const pr = prices(); const hasPrice = Object.keys(st.currency).some(k => pr[k]);
-    return _T('<div class="calcres"><div class="rk sim"><small>SIMULATION ESTIMATE · модель равных весов</small><b>') + (st.rate * 100).toFixed(2) + '%</b><span>' + st.successes + _T(' успехов из ') + st.runs + _T(' запусков</span></div>') +
+    return _T('<div class="calcres"><div class="rk sim"><small>SIMULATION ESTIMATE · веса сообщества</small><b>') + (st.rate * 100).toFixed(2) + '%</b><span>' + st.successes + _T(' успехов из ') + st.runs + _T(' запусков</span></div>') +
       _T('<div class="rk"><small>СРЕДНЕЕ ДЕЙСТВИЙ</small><b>') + st.avgActions.toFixed(2) + _T('</b><span>за запуск') + (st.successes ? _T('; на успех: ') + (st.actionsOnSuccess / st.successes).toFixed(2) : '') + '</span></div>' +
       _T('<div class="rk"><small>РЕСУРСЫ НА 1 УСПЕХ</small><b class="sm">') + esc(per) + '</b><span>' + (hasPrice && st.successes ? _T('стоимость ≈ ') + (st.cost / st.successes).toFixed(1) : _T('цены не заданы')) + '</span></div></div>' +
       _T('<div class="sectionlabel">Распределение модов в итоговых предметах</div><div class="dist">') + top.map(([f, n]) => '<div><span>' + esc(L((Data.pool('boots_str_int').families.find(x => x.id === f) || {}).category) + ' · ' + f) + '</span><i style="width:' + (n / st.runs * 100).toFixed(1) + '%"></i><b>' + (n / st.runs * 100).toFixed(1) + '%</b></div>').join('') + '</div>' +

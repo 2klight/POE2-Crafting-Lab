@@ -1,7 +1,7 @@
 /* PoE2 Crafting Lab — EMULATOR
  * Applies a game operation to the SAME normalized item model the parser produces, and returns a new item.
  * Randomness: verified PoE2 spawn weights do not exist, so random picks use the explicit
- * WEIGHT_MODEL (equal weight per eligible tier). Every result produced this way is flagged `model:true`.
+ * WEIGHT_MODEL (community mod weights, 7.1.0). Every result produced this way is flagged `model:true`.
  * Operations without a confirmed rule return {ok:false, noHandler:true} — never an approximation.
  */
 (function (root) {
@@ -18,6 +18,9 @@
     return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
+  /** 7.1.0: a random modifier is drawn by the community weights the plan shows its chances with (Odds; unknown family → the middle of its range). */
+  const pickW = (arr, r) => { let t = 0; for (const c of arr) t += c.weight; let x = r() * t; for (const c of arr) { x -= c.weight; if (x < 0) return c; } return arr[arr.length - 1]; };
+  const Odds = () => PCL.Odds || (typeof require !== 'undefined' ? require('./odds.js') : null);
 
   // ------------------------------------------------------------------ model helpers
   function clone(item) {
@@ -59,15 +62,18 @@
     const pool = item.pool;
     if (!pool) return null;
     const exclude = new Set(item.mods.map(m => m.group).filter(Boolean));
-    const out = [];
+    const out = [], O = Odds(), cls = Data.normalizeClass(item.itemClass);
     for (const f of opts.families || pool.families) {
       if (opts.side && f.side !== opts.side) continue;
       if (opts.sides && !opts.sides.includes(f.side)) continue;
       if (exclude.has(f.group)) continue;
-      for (const t of f.tiers) {
+      const k = O ? O.boosted(f, opts.boost) : 1;
+      for (let i = 0; i < f.tiers.length; i++) {
+        const t = f.tiers[i];
         if (item.itemLevel && t.ilvl > item.itemLevel) continue;
         if (opts.minLevel && t.ilvl < opts.minLevel) continue;
-        out.push({ family: f, tier: t, weight: 1 });
+        const w = O && !opts.equal ? O.weight(f, i, cls) : [1, 1];
+        out.push({ family: f, tier: t, weight: (w[0] + w[1]) / 2 * k });
       }
     }
     return out;
@@ -75,10 +81,10 @@
   function addRandom(item, r, opts) {
     const sides = ['Prefix', 'Suffix'].filter(s => freeOn(item, s, opts.rarity) > 0 && (!opts.side || opts.side === s));
     if (!sides.length) return { ok: false, reason: opts.side ? _T('Нет свободного ') + opts.side + '.' : _T('Нет свободного слота.') };
-    const cands = candidates(item, { sides, minLevel: opts.minLevel });
+    const cands = candidates(item, { sides, minLevel: opts.minLevel, boost: opts.boost });
     if (cands === null) return { ok: false, noHandler: true, reason: _T('Пул модификаторов для этой базы не загружен — случайный исход нельзя смоделировать без выдумывания модов.') };
     if (!cands.length) return { ok: false, reason: _T('Нет допустимых модов для добавления (iLvl/уровень мода/группы).') };
-    const c = pick(cands, r);
+    const c = pickW(cands, r);
     const mod = makeMod(c.family, c.tier, r);
     item.mods.push(mod);
     return { ok: true, mod };
@@ -151,27 +157,28 @@
       const slots = ['Prefix', 'Suffix'].filter(s => !side || s === side).reduce((t, s) => t + freeOn(item, s, 'Rare'), 0);
       if (slots < 2) return { ok: false, undocumented: true, reason: _T('Omen of Greater Exaltation: нужно два допустимых свободных слота') + (side ? ' (' + side + ')' : '') + _T('. Что происходит при одном слоте, источники не описывают — действие не моделируется.') };
     }
-    // Omen of Catalysing Exaltation: consumes ALL catalyst quality (VERIFIED_DATA); the chance boost has no documented
-    // multiplier, so the equal-weight model is kept and the result is flagged estimated — never a made-up probability.
-    let catalysing = null;
+    // Omen of Catalysing Exaltation: consumes ALL catalyst quality (VERIFIED_DATA); the chance boost is the community
+    // formula of Catalyst.multiplier() on the matching modifiers — the result is flagged as an estimate.
+    let catalysing = null, boost = null;
     if (omens.includes('omen-catalysing-exaltation')) {
       const v = Cat() ? Cat().validateExaltOmens(item, omens) : { status: 'REJECTED', notes: ['catalyst engine missing'] };
       if (v.status === 'REJECTED') return { ok: false, code: v.code, reason: _T('Omen of Catalysing Exaltation: на предмете нет качества Catalyst.') };
-      catalysing = { type: v.consumes.type, consumed: v.consumes.quality, status: v.status, multiplier: 'unknown', notes: v.notes };
+      catalysing = { type: v.consumes.type, consumed: v.consumes.quality, status: v.status, multiplier: Cat().multiplier(v.consumes.quality), notes: v.notes };
+      const cc = PCL.Knowledge.CATALYSTS.find(x => x.typeKey === Cat().currentType(item)); if (cc) boost = { tags: cc.tags, mult: catalysing.multiplier };
     }
     const n = clone(item); const added = [];
-    for (let i = 0; i < times; i++) { const a = addRandom(n, r, { side, minLevel }); if (!a.ok) { if (!added.length) return a; break; } added.push(a.mod); }
+    for (let i = 0; i < times; i++) { const a = addRandom(n, r, { side, minLevel, boost }); if (!a.ok) { if (!added.length) return a; break; } added.push(a.mod); }
     if (catalysing) { n.quality = 0; n.qualityType = null; }
     return { ok: true, item: done(n), added, used: [p.grade ? p.grade + '-exalted' : 'exalted', ...omens], catalysing, estimated: !!catalysing };
   };
-  /** Catalyst: sets the quality TYPE (replacing another type). Quality per use is UNKNOWN, so the virtual item is modelled
-   *  at maximum quality (as if applied until capped) and the result says so. */
+  /** Catalyst: sets the quality TYPE (replacing another type). The virtual item is modelled at maximum quality; units = how many
+   *  Catalysts that takes (Catalyst.units, an estimate). */
   OPS.catalyst = (item, p) => {
     const C = Cat(); if (!C) return { ok: false, noHandler: true, reason: 'catalyst engine missing' };
     const chk = C.compat(item, p.catalyst); if (!chk.ok) return { ok: false, code: chk.code, reason: chk.reason };
     const n = clone(item); const prev = item.qualityType || null; const max = C.maxQuality(item).value;
     n.qualityType = chk.catalyst.label + ' Modifiers'; n.quality = max;
-    return { ok: true, item: done(n), added: [], removed: [], used: [chk.catalyst.id], replacedQuality: prev && C.currentType(item) !== chk.catalyst.typeKey ? prev : null, modelledQuality: max, perUse: 'unknown' };
+    return { ok: true, item: done(n), added: [], removed: [], used: Array(Math.max(1, C.units(item.rarity, C.owned(item, chk.catalyst.id), max))).fill(chk.catalyst.id), replacedQuality: prev && C.currentType(item) !== chk.catalyst.typeKey ? prev : null, modelledQuality: max, perUse: C.PER_USE[item.rarity] || 1, units: C.units(item.rarity, C.owned(item, chk.catalyst.id), max) };
   };
   /** Astrid's Creativity in an empty augment socket: one more crafted modifier allowed (no affix slot used). */
   OPS.astrid = (item) => {
@@ -315,7 +322,7 @@
     const minLevel = u.minModLevel || 0;
     const base = Object.assign({}, item, { mods: item.mods.filter(m => m !== u) });
     const extra = (item.pool.specialFamilies && item.pool.specialFamilies.desecrated) || [];
-    const cands = candidates(base, { side: u.side, minLevel, families: item.pool.families.concat(extra) });
+    const cands = candidates(base, { side: u.side, minLevel, families: item.pool.families.concat(extra), equal: true });
     const fams = [...new Set(cands.map(c => c.family.id))];
     const n = Math.min(Data.DESECRATION.revealOptions, fams.length);
     const chosen = [];
@@ -450,7 +457,7 @@
       const cands = candidates(base, { side: m.side, minLevel });
       if (cands === null) return { ok: false, noHandler: true, reason: _T('Пул модов этой базы не загружен — результат Forgemark нельзя сгенерировать без выдумывания.') };
       if (!cands.length) return { ok: false, reason: _T('Нет допустимых модов для Forgemark (') + m.side + _T(', уровень ≥ ') + minLevel + ').' };
-      const c = pick(cands, r);
+      const c = pickW(cands, r);
       return { ok: true, mod: makeMod(c.family, c.tier, r, { fractured: true, source: 'reforged', reforgedFrom: m.grade || 'normal' }) };
     },
     upgrade(n, m, r) {
@@ -467,7 +474,7 @@
       const base = Object.assign({}, n, { mods: n.mods.filter(x => x !== m) });
       const cands = candidates(base, { side: 'Suffix', families: fams });
       if (!cands.length) return { ok: false, reason: _T('Нет Bloodforged-модов, доступных на этом Item Level / без конфликта групп.') };
-      const c = pick(cands, r);
+      const c = pickW(cands, r);
       const nm = makeMod(c.family, c.tier, r, { bloodforged: true, source: 'reforged' });
       return { ok: true, mod: nm };
     }

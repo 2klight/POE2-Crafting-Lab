@@ -148,13 +148,14 @@
     const gradeOf = id => /^perfect-/.test(id) ? 'perfect' : /^greater-/.test(id) ? 'greater' : null;
     const toAction = st => {
       const omens = st.components.filter(c => c.type === 'omen').map(c => c.id);
-      const cur = st.components.find(c => c.type !== 'omen');
+      const cur = st.components.find(c => c.type !== 'omen' && c.type !== 'catalyst') || st.components[0];
       switch (st.kind) {
         case 'transmute': return { op: 'transmute', params: { grade: gradeOf(cur.id) } };
         case 'augment': return { op: 'augment', params: { grade: gradeOf(cur.id) } };
         case 'regal': return { op: 'regal', params: { omens, grade: gradeOf(cur.id) } };
         case 'essence': case 'essence_rare': return { op: 'essence', params: { essence: st.essence ? st.essence.id : cur.id, omens } };
         case 'astrid': return { op: 'astrid', params: {} };
+        case 'catalyst': return { op: 'catalyst', params: { catalyst: st.catalyst } };
         case 'exalt': return { op: 'exalt', params: { grade: /perfect/.test(cur.id) ? 'perfect' : /greater/.test(cur.id) ? 'greater' : null, omens } };
         case 'replace': return st.method === 'hysteria' ? { op: 'essence', params: { essence: 'essence-hysteria', omens } } : { op: 'chaos', params: { omens, grade: gradeOf((st.components.find(c => c.type === 'currency') || {}).id || '') } };
         case 'annul_targeted': case 'light_annul': return { op: 'annul', params: { omens } };
@@ -167,7 +168,8 @@
         default: return null;
       }
     };
-    plan.steps.filter(s => !s.optional && s.kind !== 'restart').forEach((st, i, arr) => {
+    // the quality of a steered Exalted Orb is an operation of its own
+    plan.steps.filter(s => !s.optional && s.kind !== 'restart').flatMap(s => { const c = s.kind === 'exalt' && (s.components || []).find(x => x.type === 'catalyst'); return c ? [{ kind: 'catalyst', catalyst: c.id, components: [c] }, s] : [s]; }).forEach((st, i, arr) => {
       const a = toAction(st);
       steps.push({ id: 's' + (i + 1), label: st.kind, action: a, routes: [{ when: goal, to: 'END' }, { when: 'always', to: i + 1 < arr.length ? 's' + (i + 2) : 'END' }], onNoRoute: 'end' });
     });

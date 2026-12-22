@@ -197,3 +197,11 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. "Що крафтити сьогодні": the ranking opens without searches; "Перевірити ціни баз на трейді" starts them, "Зупинити" stops them.
 3. Settings → the trade check box on → Save: the next finished item is priced by itself. The choice survives a restart.
 4. A good unfinished item without a known price: no Perfect Exalted in the first step; the reason is in the step details.
+
+## 7.1.0 — Catalysts on rings and amulets, reworked tabs (manual)
+
+1. Paste a Rare ring with 2–3 good mods. Without a price the plan uses a plain Exalted Orb and names the Catalyst option with the item price it needs.
+2. Type a price above the plan ("Ціна предмета зараз"): from that price the first step becomes "Спрямований Exalted" with 20 Catalysts and an Omen of Catalysing Exaltation.
+3. Paste a Magic ring with a price: the Catalysts come first (10 pieces). Check in the game how much ONE Catalyst adds on a Magic and on a Rare item — the 2% on Magic is not confirmed for PoE 2.
+4. Paste the ring again after the Catalysts: the quality is taken into account, the price is carried over with a note.
+5. Tabs: the mod database opens on the class of the item, guides and "What sells" show its class first, the ranking shows the last result at once.

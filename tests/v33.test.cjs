@@ -135,7 +135,7 @@ test('28. A different Catalyst replaces the quality type (emulator), never stack
   assert.equal(C.currentType(r), 'life');
   const res = Emulator.apply(r, 'catalyst', { catalyst: 'xophs-catalyst' });
   assert.ok(res.ok, res.reason); assert.equal(res.item.qualityType, 'Fire Modifiers'); assert.equal(res.replacedQuality, 'Life Modifiers');
-  assert.equal(res.perUse, 'unknown'); assert.equal(K.rule('catalyst.replaces_type').status, 'VERIFIED_DATA');
+  assert.equal(res.perUse, 1); assert.equal(res.used.length, 20, '7.1.0: 20 Catalysts on a Rare ring'); assert.equal(K.rule('catalyst.replaces_type').status, 'VERIFIED_DATA');
 });
 test('29. Magnitude: +1% per 1% quality on matching tags only; rounding down marked ESTIMATED', () => {
   assert.equal(C.enhance(33, 20), 39); assert.equal(C.enhance(125, 20), 150); assert.equal(C.enhance(1.57, 20), 1.88); assert.equal(C.enhance(7, 20), 8);
@@ -145,17 +145,17 @@ test('30. Catalyst quality occupies no affix slot', () => {
   const r = ring([LIFE, FIRE]); const res = Emulator.apply(r, 'catalyst', { catalyst: 'flesh-catalyst' });
   assert.equal(res.item.counts.explicit, r.counts.explicit); assert.equal(res.item.counts.prefixes, r.counts.prefixes);
 });
-test('31. Catalysing Exaltation consumes ALL quality on the next Exalted Orb; the result is ESTIMATED with an unknown multiplier', () => {
+test('31. Catalysing Exaltation consumes ALL quality on the next Exalted Orb; the result is ESTIMATED (7.1.0: community multiplier)', () => {
   if (!imported) return 'skip';
   const r = ring([LIFE, FIRE], { quality: 'Quality (Fire Modifiers): +40% (augmented)', implicit: '+20% to Maximum Quality' });
   const res = Emulator.apply(r, 'exalt', { omens: ['omen-catalysing-exaltation'] }, Emulator.rng(7));
   assert.ok(res.ok, res.reason); assert.equal(res.item.quality, 0); assert.equal(res.item.qualityType, null);
-  assert.equal(res.catalysing.consumed, 40); assert.equal(res.catalysing.multiplier, 'unknown'); assert.equal(res.estimated, true);
+  assert.equal(res.catalysing.consumed, 40); assert.equal(res.catalysing.multiplier, C.multiplier(40)); assert.equal(res.estimated, true);
 });
 test('32. Catalysing + Greater Exaltation: accepted only as ESTIMATED (boost on the second mod undocumented)', () => {
   const r = ring([LIFE], { quality: 'Quality (Fire Modifiers): +20% (augmented)' });
   const v = C.validateExaltOmens(r, ['omen-catalysing-exaltation', 'omen-greater-exaltation']);
-  assert.equal(v.status, 'ESTIMATED'); assert.ok(v.notes.some(n => /Greater/.test(n))); assert.equal(K.rule('omen.catalysing.with_greater').status, 'UNKNOWN');
+  assert.equal(v.status, 'ESTIMATED'); assert.ok(v.notes.some(n => /Greater/.test(n))); assert.equal(K.rule('omen.catalysing.with_greater').status, 'ESTIMATED');
 });
 test('33. Catalysing + Dextral: side restriction kept; Dextral + Sinistral together rejected', () => {
   const r = ring([LIFE], { quality: 'Quality (Fire Modifiers): +20% (augmented)' });
@@ -184,10 +184,9 @@ test('36. Breach Ring +20% / Refined Breach Ring +25% to Maximum Quality from th
   assert.equal(C.maxQuality(ring([LIFE], { implicit: '+25% to Maximum Quality' })).value, 45);
   assert.equal(K.rule('catalyst.breach_ring_max_quality').status, 'VERIFIED_DATA');
 });
-test('37. No invented numbers: Catalysing multiplier and quality per use stay UNKNOWN; no probability is produced', () => {
-  assert.equal(K.rule('omen.catalysing.multiplier').status, 'UNKNOWN'); assert.equal(K.rule('catalyst.quality_per_use').status, 'UNKNOWN');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'catalyst.js'), 'utf8');
-  assert.ok(!/multiplier\s*[:=]\s*\d/.test(src), 'no hard-coded multiplier');
+// 7.1.0: both numbers now have sources (guides, Craft of Exile formula). They are still not GGG data, so they stay ESTIMATED.
+test('37. Catalysing multiplier and quality per use are ESTIMATED and name their sources — never shown as verified data', () => {
+  for (const id of ['omen.catalysing.multiplier', 'catalyst.quality_per_use']) { const r = K.rule(id); assert.equal(r.status, 'ESTIMATED'); assert.ok(r.sources.length > 0, id); assert.ok(!K.isFact(id)); }
 });
 test('Catalyst preview accounts for quality already in pasted values (switching type shows the loss)', () => {
   if (!imported) return 'skip';
@@ -354,7 +353,10 @@ test('V33-REF-1 (6.1.1) armour: the Essence is a resistance and Prefixes stay fo
   const ess = an => { const st = an.strategies.optimal.steps.find(s => s.kind === 'essence'); return st && st.essence.category; };
   assert.match(ess(Engine.evaluate(magicOf('Boots', ['35% increased Movement Speed', '+41% to Cold Resistance']))), /^res_/, 'boots MS + res');
   assert.equal(ess(Engine.evaluate(magicOf('Boots', ['35% increased Movement Speed', '+41% to Cold Resistance']), { purpose: 'life' })), 'life', 'Life purpose');
-  assert.equal(ess(Engine.evaluate(magicOf('Belts', ['+41% to Cold Resistance']))), 'life', 'belt');
+  // The app always runs with the community weights (Odds): a Life roll is common on a belt, so the guaranteed slot is worth more on a
+  // resistance. Without the weights (the old state of this test) the rule is Life first.
+  { const O = globalThis.PCL.Odds; globalThis.PCL.Odds = undefined; try { assert.equal(ess(Engine.evaluate(magicOf('Belts', ['+41% to Cold Resistance']))), 'life', 'belt without weights'); } finally { globalThis.PCL.Odds = O || require('../src/odds.js'); } }
+  assert.match(ess(Engine.evaluate(magicOf('Belts', ['+41% to Cold Resistance']))), /^res_/, 'belt in the app');
   assert.match(ess(Engine.evaluate(magicOf('Body Armours', ['101% increased Armour', '+41% to Fire Resistance']))), /^res_/, 'body armour');
   assert.match(ess(Engine.evaluate(magicOf('Belts', ['+160 to maximum Life', '+41% to Cold Resistance']))), /^res_/, 'belt with life → resistance');
   assert.match(ess(Engine.evaluate(magicOf('Rings', ['+120 to maximum Life', '+41% to Fire Resistance']))), /^res_/, 'ring → missing resistance');

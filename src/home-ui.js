@@ -27,20 +27,26 @@
   const input = () => { const o = CV.load(localStorage), b = S.priceClient.book(); return { sets: S.priceClient.state.sets, league: league(), manual: UI.manualPrices(), own: o, ready: b.sets.length > 0 && !!b.chaosPerDivine }; };
   /** The answer depends on these: another league, a new trade check or a typed price asks for a new run. */
   const stamp = i => [PCL.BUILD && PCL.BUILD.buildId, i.league, Object.values(i.own.classes || {}).reduce((a, x) => a + (x.at || 0) % 1e9 + Object.keys(x.claims || {}).length + 31 * Object.keys(x.combos || {}).length, 0)].join('|');
-  function finish(rows, st) { R.rows = Radar.order(rows); R.at = Date.now(); R.busy = false; settleAll(); write(KEY, { at: R.at, stamp: st, rows: R.rows }); paint(); if (TU.state.active === 'today') liveCheck(); }
+  function finish(rows, st) { R.rows = Radar.order(rows); R.at = Date.now(); R.busy = false; R.stale = false; settleAll(); write(KEY, { at: R.at, stamp: st, rows: R.rows }); paint(); if (TU.state.active === 'today') liveCheck(); }
   function run(force) {
     if (UI.compact || R.busy || !S.priceClient) return;
     const i = input(), st = stamp(i), old = read(KEY, null);
     if (!force && old && old.stamp === st && Date.now() - old.at < FRESH) { if (!R.rows) { R.rows = old.rows; R.at = old.at; } settleAll(); paint(); if (TU.state.active === 'today') liveCheck(); return; }
+    // 7.1.0: the last ranking of this league is on screen at once; the new one replaces it when it is ready
+    if (!R.rows && old && Array.isArray(old.rows) && String(old.stamp || '').split('|')[1] === String(i.league)) { R.rows = old.rows; R.at = old.at; settleAll(); paint(); }
     if (!i.ready) return;
-    R.busy = true; R.done = 0; const job = ++R.job, rows = []; paint();
-    const msg = { type: 'radar', job, sets: i.sets, league: i.league, manual: i.manual, own: i.own };
-    const w = TU.makeWorker && TU.makeWorker(); let alive = false;
+    R.stale = !!(R.rows && R.rows.length); R.busy = true; R.done = 0; const job = ++R.job, rows = []; paint();
+    // two Workers share the list: ~12 s of one core become ~6 (a third would only slow the page)
+    const msg = { type: 'radar', job, sets: i.sets, league: i.league, manual: i.manual, own: i.own }, parts = (navigator.hardwareConcurrency || 1) > 2 ? 2 : 1;
+    const pool = Array.from({ length: parts }, () => TU.makeWorker && TU.makeWorker()).filter(Boolean), w = pool[0]; let alive = false, ended = 0;
+    const stopAll = () => pool.forEach(x => x.terminate());
     const slow = () => { const o = { book: Prices.createBook(i.league, i.sets), manual: i.manual, own: i.own, league: i.league }; let n = 0; const next = () => { if (job !== R.job) return; if (n >= CV.CLASSES.length) return finish(rows, st); rows.push(Radar.evaluate(CV.CLASSES[n++], o)); R.done = n; progress(); setTimeout(next, 10); }; next(); };
     if (!w) return slow();
-    w.onmessage = e => { const d = e.data; if (d.job !== job) return; alive = true; if (d.row) { rows.push(d.row); R.done = rows.length;  progress(); } if (d.done) { w.terminate(); finish(rows, st); } if (d.error) { console.error(d.error); w.terminate(); R.busy = false; paint(); } };
-    w.onerror = () => { w.terminate(); if (!alive) slow(); else { R.busy = false; paint(); } };
-    w.postMessage(msg);
+    pool.forEach((x, k) => {
+      x.onmessage = e => { const d = e.data; if (d.job !== job) return; alive = true; if (d.row) { rows.push(d.row); R.done = rows.length; progress(); } if (d.done) { x.terminate(); ended += 1; if (ended === pool.length) finish(rows, st); } if (d.error) { console.error(d.error); stopAll(); R.busy = false; paint(); } };
+      x.onerror = () => { stopAll(); if (R.job !== job) return; if (!alive) { R.job = job; slow(); } else { R.busy = false; paint(); } };
+      x.postMessage(Object.assign({ part: k, parts: pool.length }, msg));
+    });
   }
   const progress = () => document.querySelectorAll('.rdprog').forEach(p => { p.style.setProperty('--p', Math.round(R.done / CV.CLASSES.length * 100) + '%'); p.textContent = _T('Считаю маршруты: ') + R.done + ' / ' + CV.CLASSES.length; });
   const paint = () => { if (TU.state.active === 'today') renderToday(); if (TU.state.active === 'home') renderHome($('#tool-home')); const w = $('#welcome'); if (w && !S.rev) renderHome(w); };
@@ -144,7 +150,7 @@
     const el = $('#tool-today'); if (!el) return;
     const rows = usable(), by = s => rows.filter(r => r.status === s), win = by('pays'), open = by('check'), lose = by('loss'), rest = (R.rows || []).filter(r => !(r.options && r.options.length)), sec = (t, p, l, dim, act) => (l.length ? '<h3 class="rdh">' + esc(t) + '</h3>' + (act || '') + (p ? '<p class="muted rdp">' + esc(p) + '</p>' : '') + '<div class="rdlist' + (dim ? ' dim' : '') + '">' + l.map(r => row(r)).join('') + '</div>' : '');
     el.innerHTML = '<div class="rdhead"><p>' + esc(_T('Что выгодно крафтить прямо сейчас. Прибыль — это цена готового предмета минус валюта и настоящая цена базы на трейде. Сверху только крафты, которые окупаются.')) + '</p><button class="btn" data-again="1"' + (R.busy || R.live !== null ? ' disabled' : '') + '>' + esc(_T('Пересчитать')) + '</button></div>' +
-      (R.busy ? '<div class="rdprog">' + esc(_T('Считаю маршруты: ')) + R.done + ' / ' + CV.CLASSES.length + '</div>' : '') +
+      (R.busy ? '<div class="rdprog">' + esc(_T('Считаю маршруты: ')) + R.done + ' / ' + CV.CLASSES.length + '</div>' : '') + (R.stale && R.rows ? '<p class="muted small rdp">' + esc(_T('Показан прошлый рейтинг, новый считается.')) + '</p>' : '') +
       (R.live !== null ? '<div class="rdlive"><span id="rdLive">' + esc(R.live) + '</span><button class="btn mini" data-stop="1">' + esc(_T('Остановить')) + '</button></div>' : '') +
       (win.length ? '<div class="rdlist">' + win.map((r, i) => row(r, i + 1)).join('') + '</div>' : R.busy && !rows.length ? '' : '<div class="empty rdempty">' + esc(!rows.length ? emptyText() : open.length ? _T('Пока нет крафта с подтверждённой прибылью: цены баз ниже ещё не проверены.') : nothing()) + '</div>') +
       sec(_T('Цена базы ещё не проверена'), canTrade() ? '' : _T('Поиск на трейде работает в приложении для Windows (EXE).'), open, false, canTrade() && R.live === null && !R.busy ? '<div class="pcbtns rdask"><button class="btn primary" data-live="1">' + esc(_T('Проверить цены баз на трейде')) + '</button></div>' : '') + sec(_T('Сейчас невыгодно'), _T('База или валюта стоят дороже, чем приносит результат. Здесь видно, до какой цены базы крафт окупился бы.'), lose, true) +

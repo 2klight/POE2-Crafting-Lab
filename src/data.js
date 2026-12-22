@@ -128,7 +128,7 @@
     { id: 'omen-sinistral-exaltation', name: 'Omen of Sinistral Exaltation', icon: OM + 'VoodooOmens2Yellow.webp', for: 'add_rare', side: 'Prefix', effect: _T('Следующий Exalted Orb добавляет только Prefix.'), source: 'poe2db_omen' },
     { id: 'omen-dextral-exaltation', name: 'Omen of Dextral Exaltation', icon: OM + 'VoodooOmens3Yellow.webp', for: 'add_rare', side: 'Suffix', effect: _T('Следующий Exalted Orb добавляет только Suffix.'), source: 'poe2db_omen' },
     { id: 'omen-greater-exaltation', name: 'Omen of Greater Exaltation', icon: OM + 'VoodooOmens1Yellow.webp', for: 'add_rare', extraAdds: 1, effect: _T('Следующий Exalted Orb добавляет 2 модификатора.'), source: 'poe2db_omen' },
-    { id: 'omen-catalysing-exaltation', name: 'Omen of Catalysing Exaltation', icon: OM + 'OmenOnExaltConsumeQuality.webp', for: 'add_rare', catalysing: true, effect: _T('Следующий Exalted Orb расходует всё качество Catalyst и повышает шанс мода этого типа (множитель неизвестен).'), source: 'poe2db_omen' },
+    { id: 'omen-catalysing-exaltation', name: 'Omen of Catalysing Exaltation', icon: OM + 'OmenOnExaltConsumeQuality.webp', for: 'add_rare', catalysing: true, effect: _T('Следующий Exalted Orb расходует всё качество Catalyst и повышает шанс мода этого типа (×5 при 20% — оценка Craft of Exile).'), source: 'poe2db_omen' },
     { id: 'omen-sinistral-coronation', name: 'Omen of Sinistral Coronation', icon: OM + 'VoodooOmens1Red.webp', for: 'upgrade_rare_keep', side: 'Prefix', effect: _T('Следующий Regal Orb добавляет только Prefix.'), source: 'poe2db_omen' },
     { id: 'omen-dextral-coronation', name: 'Omen of Dextral Coronation', icon: OM + 'VoodooOmens2Red.webp', for: 'upgrade_rare_keep', side: 'Suffix', effect: _T('Следующий Regal Orb добавляет только Suffix.'), source: 'poe2db_omen' },
     { id: 'omen-sinistral-erasure', name: 'Omen of Sinistral Erasure', icon: OM + 'VoodooOmens2Dark.webp', for: 'replace_rare', removeSide: 'Prefix', effect: _T('Следующий Chaos Orb удаляет только Prefix.'), source: 'poe2db_omen' },
@@ -509,7 +509,7 @@
   // ---------------------------------------------------------------- WEIGHTS
   // No verified PoE2 spawn weights exist (Craftman 1.0). The emulator/simulator may run an explicit
   // equal-weight-per-tier MODEL; every number produced from it is labelled as a model, never as game odds.
-  const WEIGHT_MODEL = { status: 'unknown', model: 'equal-per-tier', note: _T('Веса спавна PoE 2 не опубликованы. Симуляция использует модель равных весов на тир — это допущение, а не игровая вероятность.') };
+  const WEIGHT_MODEL = { status: 'unknown', model: 'community-weights', note: _T('Веса спавна PoE 2 не опубликованы. Симуляция берёт веса модов, которые измерило сообщество, а без замеров — середину их диапазона. Это оценка, а не игровая вероятность.') };
 
   // ---------------------------------------------------------------- DATASETS / PATCH MANAGEMENT
   // Each dataset is a complete or partial snapshot. Analysis only runs on complete datasets; partial ones are compare-only.

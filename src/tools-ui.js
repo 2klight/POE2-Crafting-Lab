@@ -16,7 +16,8 @@
   const num = v => v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined));
   const comp = id => ({ id, name: Tools.nameOf(id), icon: Tools.iconOf(id), type: Tools.typeOf(id), qty: 1 });
   const icons = ids => ids.map(id => UI.iconHTML(typeof id === 'string' ? comp(id) : id)).join('');
-  const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.rev ? S.itemValue[S.rev.item.fingerprint] : undefined, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? UI.prices() : null });
+  const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.rev ? S.itemValue[S.rev.item.fingerprint] : undefined, itemValueChaos: S.rev ? S.itemChaos[S.rev.item.fingerprint] : undefined, optimizerMode: S.optMode,
+    prices: S.optMode === 'resource' ? null : (p => (Object.keys(p).length ? p : null))(UI.prices()) }); // the same input as the plan on the main screen
 
   const TOOLS = {
     home: { get title() { return U('nav.t.home'); }, render: () => root.PCL.Home && root.PCL.Home.renderHome(panel('home')) },
@@ -71,7 +72,11 @@
     if (toItem) { const c = $('#itemCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
   function head() {
-    $('#wsRev').innerHTML = S.rev ? _T('Текущий предмет: <b>') + esc(S.rev.item.name || S.rev.item.baseType || '—') + _T('</b> · ревизия #') + esc(S.rev.seq) + _T(' · отпечаток <code>') + esc(S.rev.fingerprint.slice(0, 10)) + '</code>' : _T('Предмет не вставлен');
+const el = $('#wsRev'), bk = $('#wsBack');
+    // 7.1.0: the revision and the fingerprint are for support, not for reading — they live in the tooltip
+    el.innerHTML = S.rev ? _T('Текущий предмет: <b>') + esc(S.rev.item.name || S.rev.item.baseType || '—') + '</b>' : _T('Предмет не вставлен');
+    el.title = S.rev ? _T('ревизия #') + S.rev.seq + ' · ' + S.rev.fingerprint.slice(0, 10) : '';
+    if (bk) bk.textContent = S.rev ? U('ws.back') : U('ws.close');
   }
   function panel(tool) { return $('#tool-' + tool); }
   function wireCommon(el) {
@@ -108,7 +113,7 @@
       'if(d.type==="whatif"){var item=PCL.Emulator.revive(d.item);var an=PCL.Engine.evaluate(item,d.evalOpts);var out=[];for(var i=0;i<d.routes.length;i++){out.push(PCL.Tools.runWhatIf(item,an,d.routes[i],{trials:d.trials,seed:d.seed}));postMessage({job:d.job,progress:{done:i+1,total:d.routes.length}});}postMessage({job:d.job,done:true,result:out});}' +
       'else if(d.type==="batch-init"){W.item=PCL.Emulator.revive(d.item);var an2=PCL.Engine.evaluate(W.item,d.evalOpts);var st=d.state||PCL.Tools.batchState(PCL.Tools.batchConfig(W.item,an2,d.strategy,d.opts));postMessage({job:d.job,init:true,state:st});}' +
       'else if(d.type==="batch-chunk"){var s2=PCL.Tools.batchRun(W.item,d.state,d.count,function(p){postMessage({job:d.job,progress:p});});postMessage({job:d.job,chunk:true,state:s2});}' +
-      'else if(d.type==="radar"){var o={book:PCL.Prices.createBook(d.league,d.sets),manual:d.manual,own:d.own,league:d.league};PCL.ClassValue.CLASSES.forEach(function(c){postMessage({job:d.job,row:PCL.Radar.evaluate(c,o)});});postMessage({job:d.job,done:true});}' +
+      'else if(d.type==="radar"){var o={book:PCL.Prices.createBook(d.league,d.sets),manual:d.manual,own:d.own,league:d.league};PCL.ClassValue.CLASSES.forEach(function(c,k){if(d.parts>1&&k%d.parts!==d.part)return;postMessage({job:d.job,row:PCL.Radar.evaluate(c,o)});});postMessage({job:d.job,done:true});}' +
       '}catch(err){postMessage({job:d.job,error:String(err&&err.message||err)});}};';
   }
   let srcUrl = null;
@@ -128,7 +133,7 @@
       const parts = [];
       if (C.routeDropped) { parts.push(_T('<div class="notice err inline">Маршрут What-If «') + esc(C.routeDropped) + _T('» остановлен: результат отклонился (потеряны ценные моды). Старый рецепт не продолжается — Coach пересчитал шаг по реальному предмету.</div>')); C.routeDropped = null; }
       if (C.routeDone) { parts.push(_T('<div class="notice ok inline">Маршрут What-If «') + esc(C.routeDone) + _T('» выполнен. Дальше — план движка.</div>')); C.routeDone = null; }
-      if (C.waiting && C.waiting.rev === S.rev.id) parts.push(_T('<div class="notice inline"><b>Ожидаю реальный предмет.</b> Вы отметили «') + esc(C.waiting.title) + _T('» как выполненный. Coach не переходит к следующему шагу по одному нажатию DONE: вставьте предмет из игры (Ctrl+Alt+C) ниже — результат будет проверен.</div>'));
+      if (C.waiting && C.waiting.rev === S.rev.id) parts.push(_T('<div class="notice inline"><b>Ожидаю реальный предмет.</b> Вы отметили «') + esc(C.waiting.title) + _T('» как выполненный. Coach не переходит к следующему шагу по одному нажатию кнопки: вставьте предмет из игры (Ctrl+Alt+C) ниже — результат будет проверен.</div>'));
       if (chk && chk.toSeq === S.rev.seq) {
         const m = { as_planned: ['ok', _T('Шаг подтверждён по реальному предмету (ревизия #') + chk.fromSeq + ' → #' + chk.toSeq + ').'], off_target: ['', _T('Действие выполнено, но выпал нецелевой мод — старый рецепт не продолжается, шаг пересчитан.')], unexpected: ['err', _T('Результат не совпал с ожидаемым — Coach пересчитал инструкцию.')], no_change: ['', _T('Предмет не изменился — действие, похоже, не выполнено.')], new_item: ['', _T('Вставлен другой предмет — Coach начал заново.')] }[chk.status] || ['', chk.status];
         parts.push('<div class="notice ' + m[0] + ' inline">' + esc(m[1]) + (chk.status !== 'as_planned' && chk.status !== 'new_item' && chk.status !== 'no_change' ? _T(' <button class="btn mini" data-c="wrong">Разбор: что пошло не так</button>') : '') + '</div>');
@@ -150,14 +155,15 @@
         '<div class="cs-icons">' + mm.components.map(c => UI.iconHTML(c, 'big')).join('') + '</div>' +
         '<h3>' + esc(mm.title) + '</h3><div class="cs-orb">' + mm.components.map(c => (c.type === 'place' ? '' : '<b>' + (c.qty || 1) + '×</b> ') + esc(c.name)).join(' + ') + '</div>' +
         _T('<dl class="cs-grid"><dt>Что сделать</dt><dd>') + esc(mm.action) + _T('</dd><dt>Почему</dt><dd>') + esc(mm.reason) + _T('</dd><dt>Ожидаемый результат</dt><dd>') + esc(mm.expected) + _T('</dd><dt>Риск</dt><dd><span class="riskpill ') + esc(mm.riskLevel || 'low') + '">' + esc({ low: _T('низкий'), medium: _T('случайный исход'), high: _T('высокий') }[mm.riskLevel] || mm.riskLevel) + '</span> ' + esc(mm.risk) + '</dd>' +
-        (v.alternatives.length ? _T('<dt>Альтернативы</dt><dd>') + v.alternatives.length + _T(' вариант(а) — кнопка SHOW ALTERNATIVE</dd>') : '') + '</dl>' +
+        coachFacts(v.source.startsWith('route:') ? null : confirmKey) +
+        (v.alternatives.length ? _T('<dt>Альтернативы</dt><dd>') + v.alternatives.length + _T(' — кнопка «Другой вариант»') + '</dd>' : '') + '</dl>' +
         (mm.confirm ? '<div class="lockwarn"><b>LOCKED.</b> ' + esc(mm.risk) + (S.confirmed[ck] ? _T(' <span class="ok">Подтверждено.</span>') : ' <button class="btn mini" data-c="confirm" data-key="' + esc(ck) + _T('">Подтверждаю риск</button>')) + '</div>' : '') +
-        '<div class="cs-buttons"><button class="btn primary" data-c="done"' + (mm.confirm && !S.confirmed[ck] ? _T(' disabled title="Сначала подтвердите риск для LOCKED-мода"') : '') + '>DONE</button><button class="btn" data-c="update">UPDATE ITEM</button><button class="btn ghost" data-c="wrong">SOMETHING WENT WRONG</button><button class="btn ghost" data-c="why">WHY THIS ACTION?</button><button class="btn ghost" data-c="alt"' + (v.alternatives.length ? '' : ' disabled') + '>SHOW ALTERNATIVE</button></div>' +
+        '<div class="cs-buttons"><button class="btn primary" data-c="done"' + (mm.confirm && !S.confirmed[ck] ? _T(' disabled title="Сначала подтвердите риск для LOCKED-мода"') : '') + '>' + esc(_T('Готово, сделал')) + '</button><button class="btn" data-c="update">' + esc(_T('Вставить новый предмет')) + '</button><button class="btn ghost" data-c="wrong">' + esc(_T('Что-то пошло не так')) + '</button><button class="btn ghost" data-c="why">' + esc(_T('Почему это действие?')) + '</button><button class="btn ghost" data-c="alt"' + (v.alternatives.length ? '' : ' disabled') + '>' + esc(_T('Другой вариант')) + '</button></div>' +
         (C.why ? _T('<div class="cs-why"><div class="sectionlabel">Почему это действие</div>') + v.why.map(t => '<p>' + esc(t) + '</p>').join('') + '</div>' : '') +
         (C.altShown && v.alternatives.length ? _T('<div class="cs-alt"><div class="sectionlabel">Альтернатива ') + (v.altIndex + 1) + _T(' из ') + v.alternatives.length + '</div><p>' + esc(v.alternatives[v.altIndex].text) + _T('</p><p class="muted">Основной шаг не меняется, пока вы не выберете другую стратегию на основном экране или маршрут в What-If.</p></div>') : '') +
         '<details class="stepmore"' + (C.showSeq ? ' open' : '') + _T(' data-c="seq"><summary>Полная последовательность (') + v.sequence.length + ')</summary><ol class="cs-seq">' + v.sequence.map(s => '<li><b>' + esc(s.title) + '</b> — ' + esc(s.components) + '</li>').join('') + '</ol></details></div>';
     }
-    const paste = _T('<div class="coach-paste"><label class="label" for="coachPaste">Вставьте обновлённый предмет из игры (Ctrl+Alt+C → Ctrl+V) — Coach определит результат</label><textarea id="coachPaste" class="item-input small" spellcheck="false" placeholder="Item Class: …"></textarea><div class="actions"><button class="btn primary" data-c="ingest">UPDATE ITEM &amp; CHECK RESULT</button></div></div>');
+    const paste = _T('<div class="coach-paste"><label class="label" for="coachPaste">Вставьте обновлённый предмет из игры (Ctrl+Alt+C → Ctrl+V) — Coach определит результат</label><textarea id="coachPaste" class="item-input small" spellcheck="false" placeholder="Item Class: …"></textarea><div class="actions"><button class="btn primary" data-c="ingest">') + esc(_T('Проверить результат')) + '</button></div></div>';
     const wrong = C.showWrong ? wrongHTML(chk) : '';
     el.innerHTML = statusBox + '<div class="coach-grid">' + left + '<div>' + main + wrong + paste + '</div></div>';
     wireCommon(el);
@@ -177,6 +183,14 @@
     const ta = $('#coachPaste');
     if (ta) ta.addEventListener('paste', e => { const text = e.clipboardData && e.clipboardData.getData('text'); if (text && /Item Class\s*:/i.test(text)) { e.preventDefault(); ta.value = text; $('#raw').value = text; UI.ingest(text, 'coach'); } });
   }
+  /** What counts as a hit, how likely it is and what the step costs — the same numbers as on the plan card. */
+  function coachFacts(st) {
+    if (!st) return ''; const P = root.PCL.Prices, chk = root.PCL.Profit.checkpoint(st, S.an), book = S.priceClient ? S.priceClient.book() : null;
+    const c = book ? P.stepCost(st, book, UI.manualPrices()) : null, hits = chk && chk.hits ? chk.hits : [];
+    return (hits.length ? '<dt>' + esc(_T('Удача')) + '</dt><dd>' + hits.slice(0, 4).map(h => esc(h.line) + ' <small>T1–T' + h.tier + '</small>').join('<br>') + (hits.length > 4 ? '<br><small>+' + (hits.length - 4) + '</small>' : '') + '</dd>' : '') +
+      (chk && chk.chance && chk.chance.hi > 0 ? '<dt>' + esc(_T('Шанс удачи (оценка)')) + '</dt><dd><b>' + esc(root.PCL.Odds.text(chk.chance)) + '</b></dd>' : '') +
+      (c && c.lines && c.lines.length ? '<dt>' + esc(_T('Цена шага')) + '</dt><dd>' + esc(c.cost !== null ? UI.fmtC(c.cost) + ' Chaos' : (c.known > 0 ? '≥ ' + UI.fmtC(c.known) + ' Chaos · ' : '') + _T('цена неизвестна: ') + c.unknown.join(', ')) + '</dd>' : '');
+  }
   function wrongHTML(chk) {
     if (!chk || chk.toSeq !== S.rev.seq || chk.status === 'as_planned' || chk.status === 'no_change' || chk.status === 'new_item') {
       return _T('<div class="cs-wrong"><div class="sectionlabel">Что пошло не так</div><p>Чтобы разобрать неудачу, Coach нужен реальный предмет после действия: вставьте его ниже. По одному нажатию кнопки состояние предмета не меняется.</p></div>');
@@ -190,7 +204,7 @@
   }
 
   // ===================================================================== 2. WHAT-IF SIMULATOR
-  const OPS = [['exalt', 'Exalted Orb'], ['chaos', 'Chaos Orb'], ['annul', 'Orb of Annulment'], ['desecrate', 'Abyssal Bone (Desecrate)'], ['reveal', 'Reveal — Well of Souls'], ['forgemark', 'Forgemark (Hide / Iron / Gold)'], ['reforge', "Reforging — Varric's Reforging Bench"], ['regal', 'Regal Orb'], ['augment', 'Orb of Augmentation'], ['transmute', 'Orb of Transmutation']];
+  const OPS = [['exalt', 'Exalted Orb'], ['chaos', 'Chaos Orb'], ['annul', 'Orb of Annulment'], ['desecrate', 'Abyssal Bone (Desecrate)'], ['reveal', 'Reveal — Well of Souls'], ['forgemark', 'Forgemark (Hide / Iron / Gold)'], ['reforge', "Reforging — Varric's Reforging Bench"], ['catalyst', 'Catalyst'], ['regal', 'Regal Orb'], ['augment', 'Orb of Augmentation'], ['transmute', 'Orb of Transmutation']];
   const OMENS_FOR = {
     exalt: ['omen-greater-exaltation', 'omen-sinistral-exaltation', 'omen-dextral-exaltation', 'omen-catalysing-exaltation'], chaos: ['omen-whittling', 'omen-sinistral-erasure', 'omen-dextral-erasure'],
     annul: ['omen-sinistral-annulment', 'omen-dextral-annulment', 'omen-light'], desecrate: ['omen-sinistral-necromancy', 'omen-dextral-necromancy'], reveal: ['omen-abyssal-echoes'], regal: ['omen-sinistral-coronation', 'omen-dextral-coronation']
@@ -243,6 +257,7 @@
     const om = (OMENS_FOR[op] || []).map(id => '<label class="omenchk"><input type="checkbox" class="wiOmen" value="' + id + '">' + esc(Tools.nameOf(id)) + '</label>').join('');
     let extra = '';
     if (op === 'exalt') extra = '<select id="wiGrade" class="select mini"><option value="">Exalted Orb</option><option value="greater">Greater Exalted Orb</option><option value="perfect">Perfect Exalted Orb</option></select>';
+    if (op === 'catalyst') extra = '<select id="wiCat" class="select mini">' + root.PCL.Knowledge.CATALYSTS.filter(c => root.PCL.Catalyst.compat(item, c.id).ok).map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') + '</select>';
     if (op === 'desecrate') extra = '<select id="wiBone" class="select mini">' + (Data.bonesFor ? Data.bonesFor(item.itemClass) : Data.BONES).map(b => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('') + '</select>';
     if (op === 'forgemark') extra = '<select id="wiMat" class="select mini">' + (Data.FORGE_MATERIALS || []).filter(f => Emulator.forgeCheck(item, { material: f.id }).ok).map(f => '<option value="' + f.id + '">' + esc(f.name) + '</option>').join('') + _T('</select> мод: <select id="wiTarget" class="select mini">') + item.mods.map((m, k) => '<option value="' + k + '">' + esc(m.lines.join(' / ')) + '</option>').join('') + '</select>';
     return '<div class="wi-editor"><select id="wiOp" class="select mini">' + OPS.map(([v, n]) => '<option value="' + v + '"' + (v === op ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' + extra + '<div>' + om + '</div><button class="btn mini primary" data-w="savestep" data-i="' + i + _T('">Добавить шаг</button><button class="btn mini ghost" data-w="cancelstep">Отмена</button></div>');
@@ -251,6 +266,7 @@
     const op = $('#wiOp').value; const params = { omens: [...document.querySelectorAll('.wiOmen:checked')].map(x => x.value) };
     if (op === 'exalt') params.grade = $('#wiGrade').value || null;
     if (op === 'desecrate') { params.bone = $('#wiBone') && $('#wiBone').value; if (!params.bone) { UI.toast(_T('Нет подходящей кости для этого класса')); return null; } }
+    if (op === 'catalyst') { params.catalyst = $('#wiCat') && $('#wiCat').value; if (!params.catalyst) { UI.toast(_T('Catalyst не подходит к этому предмету')); return null; } delete params.omens; }
     if (op === 'reveal') params.autoReroll = params.omens.includes('omen-abyssal-echoes');
     if (op === 'forgemark') { params.material = $('#wiMat') && $('#wiMat').value; if (!params.material) { UI.toast(_T('Нет подходящего материала Forgemark')); return null; } params.target = Number($('#wiTarget').value); params.targetText = S.rev.item.mods[params.target].lines.join(' / '); delete params.omens; }
     return { op, params, label: Tools.stepLabel(op, params) };
@@ -271,10 +287,14 @@
   }
   function whatIfResults() {
     const W = T.whatif; const R = W.results;
-    const cmp = Tools.compareWhatIf(R);
     const col = f => R.map(r => '<td>' + f(r) + '</td>').join('');
     const list = (arr, keepFlag) => arr.slice(0, 6).map(x => '<div class="' + (keepFlag && x.keep ? 'errt' : '') + '">' + esc(x.mod) + ' <small>' + pct(x.p) + '</small></div>').join('') || '<span class="muted">—</span>';
+    const pr = UI.prices(), costOf = r => Object.entries(r.used || {}).reduce((t, [id, n]) => (t === null || typeof pr[id] !== 'number' ? (/^(well-of-souls|conquerors_reforging_bench)$/.test(id) ? t : null) : t + pr[id] * n), 0), money = v => v === null ? '<span class="muted">Price unavailable</span>' : UI.fmtC(v) + ' c';
+    const stake = S.rev ? S.itemChaos[S.rev.item.fingerprint] || 0 : 0, cmp = Tools.compareWhatIf(R, { cost: costOf, stake });
     const rows = [
+      [_T('Цена попытки'), r => '<b>' + money(costOf(r)) + '</b>'],
+      [_T('Сильных нужных модов*'), r => '<b>' + num(r.eGood) + '</b><small>' + esc(_T('в среднем за попытку, верхняя половина тиров')) + '</small>'],
+      [_T('Цена одного такого мода*'), r => { const c = costOf(r); return c === null || !(r.eGood > 0.005) ? '—' : '<b>' + money((c + stake) / r.eGood) + '</b><small>' + esc(stake ? _T('попытка + цена предмета') : _T('без цены предмета: впишите её над планом')) + '</small>'; }],
       [_T('Тип стратегии'), r => esc(r.family.label)],
       [_T('Могут появиться'), r => r.noHandler ? '<span class="errt">' + esc(r.noHandler) + '</span>' : list(r.appear)],
       [_T('Могут быть потеряны'), r => list(r.lost, true)],
@@ -286,12 +306,12 @@
       [_T('Дальнейшие возможности'), r => r.future.freeSlots === null ? '—' : _T('свободно слотов ≈ ') + num(r.future.freeSlots) + _T('<small>Desecration доступна ') + pct(r.future.desecration) + ' · Forgemark ' + pct(r.future.forgemark) + ' · Essence ' + pct(r.future.essence) + '</small>'],
       [_T('Ошибки шагов'), r => r.invalid.length ? r.invalid.map(x => '<small class="errt">' + esc(x.reason) + ' (' + pct(x.p) + ')</small>').join('') : '—']
     ];
-    const maxP = Math.max(0.0001, ...R.map(r => r.pRoute || 0));
-    const chart = _T('<div class="hbars" role="img" aria-label="Вероятность нужного результата по маршрутам (модель)">') + R.map(r => '<div class="hb" title="ROUTE ' + esc(r.id) + ': ' + pct(r.pRoute) + _T(' (модель, ') + r.trials + _T(' попыток)"><span class="hbl">') + esc(r.id) + '</span><span class="hbt"><i style="width:' + ((r.pRoute || 0) / maxP * 100) + '%"></i></span><span class="hbv">' + pct(r.pRoute) + '</span></div>').join('') + '</div>';
-    return _T('<div class="sectionlabel">Сравнение маршрутов · ревизия #') + S.rev.seq + _T(' · Monte Carlo по модели (seed ') + R[0].seed + ')</div>' + chart +
+    const maxP = Math.max(0.0001, ...R.map(r => r.eGood || 0));
+    const chart = _T('<div class="hbars" role="img" aria-label="Сильных нужных модов в среднем за попытку (модель)">') + R.map(r => '<div class="hb" title="ROUTE ' + esc(r.id) + ': ' + num(r.eGood) + _T(' (модель, ') + r.trials + _T(' попыток)"><span class="hbl">') + esc(r.id) + '</span><span class="hbt"><i style="width:' + ((r.eGood || 0) / maxP * 100) + '%"></i></span><span class="hbv">' + num(r.eGood) + '</span></div>').join('') + '</div>';
+    return _T('<div class="sectionlabel">Сравнение маршрутов · ревизия #') + S.rev.seq + _T(' · Monte Carlo по модели (seed ') + R[0].seed + ')</div><p class="muted small">' + esc(_T('Сильных нужных модов в среднем за попытку')) + '</p>' + chart +
       '<div class="tblwrap"><table class="tbl wi-table"><tr><th></th>' + R.map(r => '<th>ROUTE ' + esc(r.id) + '<small>' + esc(r.route) + '</small><button class="btn mini ' + (W.selected === r.id ? 'primary' : 'ghost') + '" data-w="select" data-id="' + esc(r.id) + '">' + (W.selected === r.id ? _T('выбран') : _T('выбрать')) + '</button></th>').join('') + '</tr>' +
       rows.map(([n, f]) => '<tr><th>' + esc(n) + '</th>' + col(f) + '</tr>').join('') + '</table></div>' +
-      _T('<p class="muted">* Monte Carlo на модели равных весов тиров — не игровая вероятность (веса спавна PoE2 не опубликованы). ') + (cmp ? esc(cmp.text) : '') + '</p>' +
+      _T('<p class="muted">* Monte Carlo по весам модов, которые измерило сообщество, — оценка, не игровая вероятность. ') + (cmp ? esc(cmp.text) : '') + '</p>' +
       (W.selected ? (W.confirm ? _T('<div class="lockwarn"><b>Перенести ROUTE ') + esc(W.selected) + _T(' в основной Crafting Plan?</b> Coach будет вести шаги этого маршрута, пока предмет не отклонится от него. <button class="btn mini primary" data-w="applyyes">Да, перенести</button> <button class="btn mini ghost" data-w="applyno">Отмена</button></div>') : '<div class="actions"><button class="btn primary" data-w="apply">APPLY SELECTED ROUTE</button></div>') : '');
   }
 
@@ -313,12 +333,12 @@
     const st = B.state, sum = st ? Tools.batchSummary(st) : null;
     const strategies = batchStrategies();
     const used = {}; S.an.strategies.optimal.steps.concat(S.an.strategies.high.steps).forEach(s => s.components.forEach(c => { if (c.type !== 'place') used[c.id] = c.name; }));
-    const pr = UI.prices();
+    const pr = UI.prices(), noPrice = Object.keys(used).filter(id => typeof pr[id] !== 'number');
     el.innerHTML = _T('<div class="notice inline">Массовая симуляция на <b>копиях</b> предмета ревизии #') + S.rev.seq + _T(' тем же движком, что строит Crafting Plan (Engine + Emulator, Calc.runOnce). Seed фиксируется: одинаковый seed → одинаковый результат, в том числе после остановки и продолжения.</div>') +
       _T('<div class="ctrl"><label class="omenchk">Стратегия <select id="bStrat" class="select">') + strategies.map(([v, n]) => '<option value="' + esc(v) + '"' + (v === B.strategy ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
       _T('<label class="omenchk">Симуляций <select id="bRuns" class="select mini">') + [1000, 10000, 100000, 1000000].map(n => '<option value="' + n + '"' + (n === B.runs ? ' selected' : '') + '>' + n.toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined)) + '</option>').join('') + '</select></label>' +
       '<label class="omenchk">Random Seed <input id="bSeed" class="num" type="number" value="' + B.seed + _T('"></label><button class="btn mini ghost" id="bNewSeed">новый seed</button></div>') +
-      _T('<details class="stepmore"><summary>Цены ресурсов (необязательно — для средней стоимости)</summary><div class="prices">') + Object.entries(used).map(([id, n]) => '<label>' + esc(n) + '<input class="num bprice" data-id="' + esc(id) + '" type="number" step="0.01" min="0" value="' + (pr[id] ?? '') + _T('" placeholder="цена"></label>')).join('') + _T('</div><p class="muted">Цены не выдумываются: без них показывается только количество ресурсов.</p></details>') +
+      '<details class="stepmore"' + (noPrice.length ? ' open' : '') + '><summary>' + esc(_T('Цены ресурсов: с рынка ') + (Object.keys(used).length - noPrice.length) + _T(' из ') + Object.keys(used).length + (noPrice.length ? _T(' — впишите недостающие') : '')) + '</summary><div class="prices">' + Object.entries(used).map(([id, n]) => '<label>' + esc(n) + '<input class="num bprice" data-id="' + esc(id) + '" type="number" step="0.01" min="0" value="' + (pr[id] ?? '') + _T('" placeholder="цена"></label>')).join('') + _T('</div><p class="muted">Цены не выдумываются: без них показывается только количество ресурсов.</p></details>') +
       '<div class="actions"><button class="btn primary" id="bStart"' + (B.running ? ' disabled' : '') + _T('>Запустить</button><button class="btn ghost" id="bStop"') + (B.running ? '' : ' disabled') + _T('>Стоп</button><button class="btn ghost" id="bCont"') + (!B.running && st && !stale && st.done < st.cfg.runs && !st.noHandler ? '' : ' disabled') + _T('>Продолжить</button><button class="btn ghost" id="bReset"') + (st && !B.running ? '' : ' disabled') + _T('>Сбросить</button></div>') +
       '<div id="bProg" class="prog">' + (st ? progHTML(st) : '') + '</div>' +
       (stale ? _T('<div class="notice err inline">Основной предмет изменился (сейчас ревизия #') + S.rev.seq + _T('). Результаты ниже относятся к ревизии #') + esc(B.revSeq) + _T(' — запустите заново.</div>') : '') +
@@ -416,6 +436,7 @@
     const bases = Object.values(Data.ITEM_BASES).filter(b => b.item_class === q.itemClass);
     const pool = bases.length ? Data.pool(bases[0].pool) : null;
     const famOpts = pool ? pool.families.filter(f => !q.side || f.side === q.side) : [];
+    const boneRow = b => '<tr class="' + (r.recommendedBone && b.id === r.recommendedBone.id ? 'best' : b.ok ? '' : 'off') + '"><td>' + UI.iconHTML(comp(b.id)) + '</td><td><b>' + esc(b.name) + '</b>' + (b.minModLevel ? _T('<small>мод ≥ ') + b.minModLevel + '</small>' : '') + (b.maxItemLevel ? '<small>iLvl ≤ ' + b.maxItemLevel + '</small>' : '') + '</td><td>' + (b.ok ? (r.recommendedBone && b.id === r.recommendedBone.id ? _T('<b class="ok">рекомендована</b>') : _T('подходит')) : '<small class="muted">' + esc(b.reason) + '</small>') + '</td></tr>';
     el.innerHTML = '<div class="ctrl wrap">' +
       '<label class="omenchk">Item Class <select class="select mini" data-a="itemClass">' + CLASSES.map(c => '<option' + (c === q.itemClass ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label>' +
       _T('<label class="omenchk">Base Type <select class="select mini" data-a="baseType"><option value="">— любая —</option>') + bases.map(b => '<option' + (b.name === q.baseType ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></label>' +
@@ -426,7 +447,8 @@
       _T('<label class="omenchk">Bone Grade <select class="select mini" data-a="grade"><option value="">авто</option>') + ['gnawed', 'preserved', 'ancient'].map(g => '<option value="' + g + '"' + (g === q.grade ? ' selected' : '') + '>' + g[0].toUpperCase() + g.slice(1) + '</option>').join('') + '</select></label>' +
       '<label class="omenchk"><input type="checkbox" id="abLinked"' + (A.linked ? ' checked' : '') + _T('> учитывать текущий предмет') + (S.rev ? ' (#' + S.rev.seq + ')' : '') + '</label></div>' +
       (r.stateIssues.length ? r.stateIssues.map(t => '<div class="notice err inline">' + esc(t) + '</div>').join('') : '') +
-      '<div class="twocol"><div><div class="sectionlabel">Bone Selection</div><table class="tbl">' + r.bones.map(b => '<tr class="' + (r.recommendedBone && b.id === r.recommendedBone.id ? 'best' : b.ok ? '' : 'off') + '"><td>' + UI.iconHTML(comp(b.id)) + '</td><td><b>' + esc(b.name) + '</b>' + (b.minModLevel ? _T('<small>мод ≥ ') + b.minModLevel + '</small>' : '') + (b.maxItemLevel ? '<small>iLvl ≤ ' + b.maxItemLevel + '</small>' : '') + '</td><td>' + (b.ok ? (r.recommendedBone && b.id === r.recommendedBone.id ? _T('<b class="ok">рекомендована</b>') : _T('подходит')) : '<small class="muted">' + esc(b.reason) + '</small>') + '</td></tr>').join('') + '</table></div>' +
+      '<div class="twocol"><div><div class="sectionlabel">' + esc(_T('Какую кость брать')) + '</div>' + (() => { const rec = b => (r.recommendedBone && b.id === r.recommendedBone.id ? 0 : 1), fit = r.bones.filter(b => b.ok).sort((a, b) => rec(a) - rec(b)), no = r.bones.filter(b => !b.ok); const tb = l => '<table class="tbl">' + l.map(boneRow).join('') + '</table>';
+        return (fit.length ? tb(fit) : '<p class="muted">' + esc(_T('Ни одна кость не подходит — причины ниже.')) + '</p>') + (no.length ? '<details class="stepmore"' + (fit.length ? '' : ' open') + '><summary>' + esc(_T('Не подходят: ') + no.length) + '</summary>' + tb(no) + '</details>' : ''); })() + '</div>' +
       '<div><div class="sectionlabel">Abyss Omens</div>' + r.omens.map(o => '<div class="omrow ' + (o.use === true ? 'use' : o.unavailable ? 'off' : '') + '">' + UI.iconHTML(comp(o.id)) + '<div><b>' + esc(o.name) + '</b> — ' + (o.use === true ? _T('использовать') : o.use === 'conditional' ? _T('по ситуации') : o.unavailable ? _T('недоступен') : _T('не нужен')) + '<small>' + esc(o.reason) + '</small></div></div>').join('') +
       (r.odds ? _T('<div class="sectionlabel">Шанс увидеть нужный мод среди вариантов Reveal (модель)</div><div class="kpis">') + _T('<div class="kpi"><small>Без Echoes (3 варианта)</small><b>') + pct(r.odds.pIn3) + _T('</b></div><div class="kpi"><small>С Abyssal Echoes (2 набора)</small><b>') + pct(r.odds.pEchoes) + '</b></div></div><p class="muted">' + (r.odds.note ? esc(r.odds.note) + ' ' : '') + _T('Модель равных весов тиров; игровая вероятность — Unknown.</p>') : '') + '</div></div>' +
       '<div class="sectionlabel">Desecrated Modifiers — ' + (r.poolLoaded ? esc(r.pool) + ' · iLvl ' + esc(r.itemLevel || '—') + (r.recommendedBone ? ' · ' + esc(r.recommendedBone.name) : '') : _T('пул класса не загружен')) + '</div>' +
@@ -441,8 +463,11 @@
   const TAGS = [['defence', 'Defence'], ['resistance', 'Resistance'], ['life', 'Life'], ['mana', 'Mana'], ['movement', 'Movement Speed'], ['attack_speed', 'Attack Speed'], ['crit', 'Critical Strike'], ['elemental', 'Elemental Damage'], ['physical', 'Physical Damage']];
   function renderExplorer() {
     const el = panel('explorer'); const X = T.explorer; const f = X.f;
+    // 7.1.0: opens on the class and level of the item in work; the rest of the database is one click away
+    if (!X.touched && S.rev && X.auto !== S.rev.id) { X.auto = S.rev.id; const it = S.rev.item; f.itemClass = CLASSES.includes(it.itemClass) ? it.itemClass : ''; f.baseType = Data.ITEM_BASES[it.baseType] ? it.baseType : ''; f.itemLevel = it.itemLevel || ''; X.more = 0; }
     const res = Tools.explore(Object.assign({}, f, { itemLevel: Number(f.itemLevel) || null, tier: Number(f.tier) || null }));
-    const groups = [...new Set(Object.values(Data.POOLS).flatMap(p => p.families.map(x => x.group)))].sort();
+    X.groups = X.groups || [...new Set(Object.values(Data.POOLS).flatMap(p => p.families.map(x => x.group)))].sort();
+    const groups = X.groups, PAGE = 60, limit = PAGE * (1 + (X.more || 0)), shown = res.rows.slice(0, limit), left = res.rows.length - shown.length;
     const bases = Object.values(Data.ITEM_BASES).filter(b => !f.itemClass || b.item_class === f.itemClass);
     const card = X.open ? Tools.modCard(X.open, { itemLevel: Number(f.itemLevel) || null }) : null;
     el.innerHTML = _T('<div class="ctrl wrap"><input class="select" id="exQ" placeholder="Поиск: movement, resistance, Cheetah…" value="') + esc(f.q) + '">' +
@@ -454,15 +479,16 @@
       (S.rev ? _T('<button class="btn mini ghost" id="exCtx">Контекст текущей базы</button>') : '') + '</div>' +
       '<div class="chips">' + TAGS.map(([k, n]) => '<button class="chip' + (f.tags.includes(k) ? ' on' : '') + '" data-tag="' + k + '">' + esc(n) + '</button>').join('') + ['desecrated', 'fractured', 'crafted', 'bloodforged'].map(k => '<button class="chip flag' + (f[k] ? ' on' : '') + '" data-flag="' + k + '">' + k[0].toUpperCase() + k.slice(1) + '</button>').join('') + _T('<button class="chip ghost" id="exClear">сбросить</button></div>') +
       '<p class="muted">' + esc(res.coverage) + (res.note ? ' ' + esc(res.note) : '') + '</p>' +
-      _T('<div class="ex-grid"><div class="tblwrap"><table class="tbl ex-table"><tr><th>Модификатор</th><th>Сторона</th><th>Категория</th><th>Тиры</th><th>iLvl</th></tr>') + (res.rows.length ? res.rows.map(r => '<tr class="clickable' + (X.open === r.key ? ' best' : '') + (r.loaded ? '' : ' off') + '" data-key="' + esc(r.key) + '" tabindex="0"><td>' + esc(r.text) + (r.loaded ? '' : _T('<small>шаблон, тиры не загружены</small>')) + '</td><td>' + esc(r.side || '—') + '</td><td>' + esc(r.categoryLabel) + '</td><td>' + (r.loaded ? (f.itemLevel ? r.tiersAtIlvl + '/' : '') + r.tiers : '—') + '</td><td>' + (r.loaded ? r.minIlvl + '–' + r.maxIlvl : '—') + '</td></tr>').join('') : _T('<tr><td colspan="5" class="muted">Ничего не найдено.</td></tr>')) + '</table></div>' +
+      _T('<div class="ex-grid"><div class="tblwrap"><table class="tbl ex-table"><tr><th>Модификатор</th><th>Сторона</th><th>Категория</th><th>Тиры</th><th>iLvl</th></tr>') + (res.rows.length ? shown.map(r => '<tr class="clickable' + (X.open === r.key ? ' best' : '') + (r.loaded ? '' : ' off') + '" data-key="' + esc(r.key) + '" tabindex="0"><td>' + esc(r.text) + (r.loaded ? '' : _T('<small>шаблон, тиры не загружены</small>')) + '</td><td>' + esc(r.side || '—') + '</td><td>' + esc(r.categoryLabel) + '</td><td>' + (r.loaded ? (f.itemLevel ? r.tiersAtIlvl + '/' : '') + r.tiers : '—') + '</td><td class="nw">' + (r.loaded ? r.minIlvl + '–' + r.maxIlvl : '—') + '</td></tr>').join('') : _T('<tr><td colspan="5" class="muted">Ничего не найдено.</td></tr>')) + '</table>' + (left > 0 ? '<div class="pcbtns"><button class="btn mini" id="exMore">' + esc(_T('Показать ещё') + ' (' + left + ')') + '</button></div>' : '') + '</div>' +
       '<div class="ex-card">' + (card ? modCardHTML(card) : _T('<div class="empty">Выберите модификатор — здесь будет карточка и HOW TO GET THIS MODIFIER?</div>')) + '</div></div>';
     wireCommon(el);
-    const q = $('#exQ'); q.addEventListener('input', () => { f.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { renderExplorer(); const n = $('#exQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
-    el.querySelectorAll('[data-x]').forEach(i => i.addEventListener('change', () => { f[i.dataset.x] = i.value; if (i.dataset.x === 'itemClass') f.baseType = ''; renderExplorer(); }));
+    if ($('#exMore')) $('#exMore').addEventListener('click', () => { X.more = (X.more || 0) + 1; renderExplorer(); });
+    const q = $('#exQ'); q.addEventListener('input', () => { f.q = q.value; X.more = 0; clearTimeout(q._t); q._t = setTimeout(() => { renderExplorer(); const n = $('#exQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
+    el.querySelectorAll('[data-x]').forEach(i => i.addEventListener('change', () => { f[i.dataset.x] = i.value; X.touched = true; X.more = 0; if (i.dataset.x === 'itemClass') f.baseType = ''; renderExplorer(); }));
     el.querySelectorAll('[data-tag]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tag; f.tags = f.tags.includes(k) ? f.tags.filter(x => x !== k) : f.tags.concat(k); renderExplorer(); }));
     el.querySelectorAll('[data-flag]').forEach(b => b.addEventListener('click', () => { f[b.dataset.flag] = !f[b.dataset.flag]; renderExplorer(); }));
-    $('#exClear').addEventListener('click', () => { X.f = { q: '', itemClass: '', baseType: '', side: '', tier: '', itemLevel: '', group: '', tags: [], desecrated: false, fractured: false, crafted: false, bloodforged: false }; renderExplorer(); });
-    if ($('#exCtx')) $('#exCtx').addEventListener('click', () => { const it = S.rev.item; f.itemClass = CLASSES.includes(it.itemClass) ? it.itemClass : ''; f.baseType = Data.ITEM_BASES[it.baseType] ? it.baseType : ''; f.itemLevel = it.itemLevel || ''; renderExplorer(); });
+    $('#exClear').addEventListener('click', () => { X.touched = true; X.more = 0; X.f = { q: '', itemClass: '', baseType: '', side: '', tier: '', itemLevel: '', group: '', tags: [], desecrated: false, fractured: false, crafted: false, bloodforged: false }; renderExplorer(); });
+    if ($('#exCtx')) $('#exCtx').addEventListener('click', () => { X.touched = false; X.more = 0; const it = S.rev.item; f.itemClass = CLASSES.includes(it.itemClass) ? it.itemClass : ''; f.baseType = Data.ITEM_BASES[it.baseType] ? it.baseType : ''; f.itemLevel = it.itemLevel || ''; renderExplorer(); });
     el.querySelectorAll('tr[data-key]').forEach(tr => { const go = () => { X.open = tr.dataset.key; renderExplorer(); }; tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
   }
   function modCardHTML(c) {
@@ -645,23 +671,25 @@
     const head = '<div class="mctl">' +
       (leagues.length ? '<label>' + esc(_T('Лига')) + ' <select id="pmLeague" class="select mini">' + leagues.map(l => '<option value="' + esc(l.id) + '"' + (l.id === st.league ? ' selected' : '') + '>' + esc(l.name + (l.current ? _T(' (текущая)') : '')) + '</option>').join('') + '</select></label>' : '') +
       '<button class="btn mini" id="pmRefresh"' + (pc.hasService() ? '' : ' disabled') + '>' + esc(_T('Обновить')) + '</button>' +
-      '<input class="select mini" id="pmQ" placeholder="' + esc(_T('Поиск')) + '" value="' + esc(X.q) + '">' +
+      '<input class="select mini" id="pmQ" placeholder="' + esc(_T('Поиск по всем категориям')) + '" value="' + esc(X.q) + '">' +
       '<span class="subtle">' + esc(b.chaosPerDivine ? '1 Divine = ' + UI.fmtC(b.chaosPerDivine) + ' Chaos' : 'Price unavailable') + (f === 'stale' ? ' · STALE' : '') + '</span></div>' +
       '<div class="mtabs">' + P.TYPES.map(t => '<button data-t="' + t + '" class="' + (t === X.type ? 'on' : '') + '">' + esc(P.TYPE_LABEL[t] || t) + '</button>').join('') + '</div>';
+    const exc = (() => { for (const x of b.sets) { const i = x.items.find(y => P.normName(y.name) === P.normName('Exalted Orb')); if (i && i.chaos) return i.chaos; } return null; })();
+    const everywhere = X.q.trim().length > 0; // a search looks through every category at once
     let body;
     if (!pc.hasService() && !set) body = '<div class="empty">' + esc(_T('Курсы загружаются через локальный сервис desktop-версии (PoE2-Crafting-Lab .exe). Здесь цен нет — показывается «Price unavailable», а не 0.')) + '</div>';
     else if (!set) body = '<div class="empty">' + esc(st.status === 'loading' ? _T('Загрузка…') : _T('Цен этой категории ещё нет. Нажмите «Обновить».')) + (st.error ? ' (' + esc(st.error) + ')' : '') + '</div>';
     else {
       const q = X.q.trim().toLowerCase();
-      const rows = set.items.filter(i => !q || i.name.toLowerCase().includes(q)).sort((a, c) => {
+      const rows = (everywhere ? b.sets.flatMap(x => x.items.map(i => Object.assign({ inSet: x }, i))) : set.items).filter(i => !q || i.name.toLowerCase().includes(q)).sort((a, c) => {
         const k = X.sort; const va = k === 'name' ? a.name : a[k] === null ? -Infinity : a[k], vc = k === 'name' ? c.name : c[k] === null ? -Infinity : c[k];
         return (va < vc ? -1 : va > vc ? 1 : 0) * X.dir;
       });
       const icon = it => { const local = Data.CURRENCIES.concat(Data.OMENS, Data.ABYSS_OMENS, Data.ESSENCES, Data.BONES, Data.FORGE_MATERIALS).find(r => P.normName(r.name) === P.normName(it.name));
         return local ? UI.iconHTML({ type: 'currency', id: local.id, name: local.name, icon: local.icon }) : it.image ? '<img class="ninjaimg" src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : ''; };
-      body = '<table><tr><th></th><th data-s="name">' + esc(_T('Название')) + '</th><th class="r" data-s="chaos">Chaos</th><th class="r" data-s="primaryValue">Divine</th><th class="r" data-s="volumeChaos">' + esc(_T('Объём, c')) + '</th><th class="r" data-s="trendv">' + esc(_T('Тренд (источник)')) + '</th></tr>' +
+      body = '<table><tr><th></th><th data-s="name">' + esc(_T('Название')) + '</th><th class="r" data-s="chaos">Chaos</th><th class="r">Exalted</th><th class="r" data-s="primaryValue">Divine</th><th class="r" data-s="volumeChaos">' + esc(_T('Объём, c')) + '</th><th class="r" data-s="trendv">' + esc(_T('Тренд (источник)')) + '</th></tr>' +
         rows.map(i => { const tr = i.trend; const cls = tr ? (tr.totalChange > 0 ? 'up' : tr.totalChange < 0 ? 'down' : '') : '';
-          return '<tr><td>' + icon(i) + '</td><td>' + esc(i.name) + '</td><td class="r">' + (i.chaos === null ? 'Price unavailable' : UI.fmtC(i.chaos)) + '</td><td class="r">' + (i.primaryValue === null || set.primary !== 'divine' ? '—' : UI.fmtC(i.primaryValue)) + '</td><td class="r">' + (i.volumeChaos === null ? '—' : UI.fmtC(i.volumeChaos)) + '</td><td class="r ' + cls + '">' + (tr ? spark(tr.data) + ' ' + (tr.totalChange > 0 ? '+' : '') + tr.totalChange.toFixed(1) + '%' + (tr.pair ? ' <small class="muted">/' + esc(tr.pair) + '</small>' : '') : '—') + '</td></tr>'; }).join('') + '</table>' +
+          return '<tr><td>' + icon(i) + '</td><td>' + esc(i.name) + (i.inSet ? ' <small class="muted">' + esc(P.TYPE_LABEL[i.inSet.type] || i.inSet.type) + '</small>' : '') + '</td><td class="r">' + (i.chaos === null ? 'Price unavailable' : UI.fmtC(i.chaos)) + '</td><td class="r">' + (i.chaos === null || !exc ? '—' : UI.fmtC(i.chaos / exc)) + '</td><td class="r">' + (i.primaryValue === null || (i.inSet || set).primary !== 'divine' ? '—' : UI.fmtC(i.primaryValue)) + '</td><td class="r">' + (i.volumeChaos === null ? '—' : UI.fmtC(i.volumeChaos)) + '</td><td class="r ' + cls + '">' + (tr ? spark(tr.data) + ' ' + (tr.totalChange > 0 ? '+' : '') + tr.totalChange.toFixed(1) + '%' + (tr.pair ? ' <small class="muted">/' + esc(tr.pair) + '</small>' : '') : '—') + '</td></tr>'; }).join('') + '</table>' +
         '<p class="muted">' + esc(_T('Источник: ') + set.source + ' · ' + _T('лига ') + set.league + ' · ' + UI.fmtTime(set.fetchedAt) + (set.stale || f === 'stale' ? ' · STALE' : '') + (set.fromCache ? _T(' · из сохранённой копии') : '')) + '. ' + esc(_T('Тренд — данные источника за последние дни для пары с наибольшим объёмом (указана после /). Цены — ориентир рынка, не гарантированная сумма.')) + '</p>';
     }
     el.innerHTML = '<div class="monitor">' + head + body + '<p class="muted">' + esc(_T('poe.ninja обновляет данные PoE 2 примерно раз в час; приложение спрашивает не чаще раза в 15 минут, локальный сервис кэширует ответы и использует ETag.')) + '</p></div>';
@@ -686,7 +714,7 @@
     const stale = d.league && valueLeague() && d.league !== valueLeague();
     const cur = S.an && S.an.item ? Data.normalizeClass(S.an.item.itemClass) : null;
     const left = C.CLASSES.filter(x => { const r = stale ? null : C.judge(x, d.classes[x.id]); return !r || !r.done; }).map(x => x.id);
-    if (V.open === null) { const m = C.CLASSES.find(x => x.cls === cur); V.open = m ? m.id : ''; }
+    if (V.open === null || (cur && V.forCls !== cur && !V.run)) { V.forCls = cur; const m = C.CLASSES.find(x => x.cls === cur); V.open = m ? m.id : ''; }
     const VT = { yes: _T('подтверждено'), weak: _T('слабо'), no: _T('не подтверждено'), few: _T('мало лотов'), cheap: _T('дёшево в обоих случаях') };
     const li = a => a.map(x => '<li>' + esc(x) + '</li>').join('');
     const card = c0 => {
@@ -706,7 +734,7 @@
     el.innerHTML = '<p class="muted">' + esc(_T('За что платят на каждом виде предмета: сначала гайды, потом проверка вашим трейдом. Проверка сравнивает цену предмета без мода и с ним. Моды сортируются от самого дорогого: любой мод сужает поиск и поднимает цену, поэтому важно место, а не сам множитель.')) + '</p>' +
       '<div class="pcbtns vtop">' + (V.run ? '<button class="btn" data-vstop="1">' + esc(_T('Остановить')) + '</button>' : !owner ? '' : '<button class="btn primary" data-vall="1"' + (avail ? '' : ' disabled') + '>' + esc(left.length && left.length < C.CLASSES.length ? _T('Продолжить: осталось видов ') + left.length : _T('Проверить все виды')) + '</button>') +
       (Object.keys(d.classes).length ? '<button class="btn ghost" data-vcopy="1">' + esc(_T('Скопировать отчёт')) + '</button>' : '') + '<span class="muted small" id="vNote">' + esc(V.note || (avail ? owner ? _T('Сайт ограничивает частоту запросов: полная проверка идёт долго, её можно остановить.') : _T('Откройте свой вид предмета и проверьте его на трейде.') : _T('Проверка на трейде работает в приложении для Windows (EXE).'))) + '</span></div>' +
-      (stale ? '<p class="muted small">' + esc(_T('Прошлая проверка была в другой лиге и не учитывается: ') + d.league) + '</p>' : '') + '<div class="vlist">' + C.CLASSES.map(card).join('') + '</div>';
+      (stale ? '<p class="muted small">' + esc(_T('Прошлая проверка была в другой лиге и не учитывается: ') + d.league) + '</p>' : '') + '<div class="vlist">' + C.CLASSES.slice().sort((a, b) => (b.cls === cur ? 1 : 0) - (a.cls === cur ? 1 : 0)).map(card).join('') + '</div>';
     el.querySelectorAll('details.vcls').forEach(x => x.addEventListener('toggle', () => { if (x.open) V.open = x.dataset.v; else if (V.open === x.dataset.v) V.open = ''; }));
     el.querySelectorAll('[data-vrun]').forEach(b => b.addEventListener('click', () => runValue([b.dataset.vrun])));
     const all = el.querySelector('[data-vall]'); if (all) all.addEventListener('click', () => runValue(left.length ? left : C.CLASSES.map(x => x.id)));
@@ -918,6 +946,7 @@
     return { v: Data.GAME_VERSION || '1.0', inferred: false };
   }
   const forgeCls = cls => Data.WEAPON_CLASSES.test(cls || '') && cls !== 'Quivers' ? 'Weapons' : cls;
+  const guideCat = cls => ({ Boots: 'boots', Helmets: 'helmets', Gloves: 'gloves', 'Body Armours': 'armour', Shields: 'armour', Bucklers: 'armour', Belts: 'belts', Rings: 'rings', Amulets: 'amulets', Jewels: 'jewels' }[cls] || (/^(Wands|Staves|Sceptres|Foci)$/.test(cls) ? 'weapon_caster' : /Quivers|Flasks|Charms|Waystones/.test(cls) ? null : 'weapon_melee'));
   function guideCard(g) {
     const X = T.guides; const dp = dataPatch().v; const fr = G().freshness(g, dp);
     const fav = X.favs.includes(g.id);
@@ -934,12 +963,13 @@
       '<button class="btn mini ' + (fav ? 'primary' : 'ghost') + '" data-g="fav" data-id="' + esc(g.id) + '">' + esc(U(fav ? 'g.unfav' : 'g.fav')) + '</button></div>' +
       '<div class="gfresh ' + fr + '">' + esc(frText) + '</div>' +
       '<p class="gsum">' + esc(LL(g.sum)) + '</p>' +
+      '<details class="gmore"' + (X.openCards && X.openCards.has(g.id) || sb ? ' open' : '') + ' data-gm="' + esc(g.id) + '"><summary>' + esc(_T('Подробно') + (g.steps ? ' · ' + U('g.steps') + ' ' + g.steps.length : '')) + '</summary>' +
       (g.learn ? '<div class="glearn"><b>' + esc(U('g.learn')) + ':</b> ' + esc(LL(g.learn).join(' · ')) + '</div>' : '') +
       (g.note ? '<div class="gnote"><b>' + esc(U('g.note')) + ':</b> ' + esc(LL(g.note)) + '</div>' : '') +
       (g.economy ? '<div class="gnote geco"><b>' + esc(U('g.economy')) + ':</b> ' + esc(LL(g.economy)) + '</div>' : '') +
       (g.engine ? '<div class="gnote gengine"><b>' + esc(U('g.engine')) + ':</b> ' + esc(LL(g.engine)) + '</div>' : '') + startHTML +
       (g.steps ? '<details class="gsteps"><summary>' + esc(U('g.steps')) + ' (' + g.steps.length + ')</summary><ol>' + g.steps.map(x => { const v = LL(x); return '<li><b>' + esc(v[0]) + '</b> — ' + esc(v[1]).replace(/https:\/\/[^\s<]+/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>') + '</li>'; }).join('') + '</ol></details>' : '') +
-      '<dl class="gmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>' +
+      '<dl class="gmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl></details>' +
       '<div class="gactions"><a class="btn primary mini" href="' + esc(g.url) + '" target="_blank" rel="noopener noreferrer">' + esc(U('g.open')) + '</a>' +
       (st && st.cls ? '<button class="btn mini ghost" data-g="explorer" data-id="' + esc(g.id) + '">' + esc(U('g.toExplorer')) + '</button>' : '') +
       (base ? '<button class="btn mini ghost" data-g="sandbox" data-id="' + esc(g.id) + '">' + esc(U('g.toPlan')) + '</button>' : st && st.base ? '<span class="subtle">' + esc(U('g.noBase')) + '</span>' : '') + '</div>' + sb + '</article>';
@@ -982,10 +1012,12 @@
     else {
       const recent = GU.GUIDES.filter(g => g.sourceDate).slice().sort((a, b) => b.sourceDate.localeCompare(a.sourceDate)).slice(0, 6);
       const saved = GU.GUIDES.filter(g => X.favs.includes(g.id));
-      body = section(U('g.saved'), saved) + section(U('g.featured'), GU.GUIDES.filter(g => g.featured)) + section(U('g.recent'), recent) +
+      // 7.1.0: guides for the item in work come first
+      const cc = S.rev ? guideCat(Data.normalizeClass(S.rev.item.itemClass)) : null, mine = cc ? GU.GUIDES.filter(g => g.cats.includes(cc)).sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || String(b.sourceDate || '').localeCompare(String(a.sourceDate || ''))).slice(0, 6) : [], seen = new Set(mine.map(g => g.id));
+      body = section(U('g.saved'), saved) + section(_T('Для вашего предмета') + ' · ' + U('g.cat.' + (cc || 'tools')), mine) + section(U('g.featured'), GU.GUIDES.filter(g => g.featured && !seen.has(g.id))) + section(U('g.recent'), recent) +
         '<div class="sectionlabel">' + esc(U('g.where')) + '</div><p class="muted small">' + esc(U('g.whereNote')) + '</p><label class="omenchk">' + esc(U('g.whereClass')) + ' <select class="select mini" id="gWhere"><option value="">—</option>' +
         classes.map(c => '<option' + (c === X.whereCls ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' + whereHTML(X.whereCls) +
-        section(U('g.allList'), GU.GUIDES.filter(g => !g.featured));
+        '<details class="gall"' + (X.allOpen ? ' open' : '') + '><summary>' + esc(U('g.allList')) + ' · ' + GU.GUIDES.filter(g => !g.featured).length + '</summary><div class="ggrid">' + GU.GUIDES.filter(g => !g.featured).map(guideCard).join('') + '</div></details>';
     }
     el.innerHTML = '<p class="muted">' + esc(U('g.intro')) + '</p><div class="ctrl wrap gfilters"><input class="select" id="gQ" placeholder="' + esc(U('g.search')) + '" value="' + esc(f.q) + '">' +
       opt('cat', GU.CATEGORIES.map(c => [c, U('g.cat.' + c)]), U('g.cat')) + opt('method', GU.METHODS.map(m => [m, U('g.m.' + m)]), U('g.method')) +
@@ -995,14 +1027,18 @@
     wireCommon(el);
     const q = $('#gQ'); q.addEventListener('input', () => { f.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { renderGuides(); const n = $('#gQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
     el.querySelectorAll('[data-gf]').forEach(sl => sl.addEventListener('change', () => { f[sl.dataset.gf] = sl.value; renderGuides(); }));
+    X.openCards = X.openCards || new Set();
+    const ga = el.querySelector('details.gall'); if (ga) ga.addEventListener('toggle', () => { X.allOpen = ga.open; });
+    el.querySelectorAll('details.gmore').forEach(d => d.addEventListener('toggle', () => { if (d.open) X.openCards.add(d.dataset.gm); else X.openCards.delete(d.dataset.gm); }));
     const w = $('#gWhere'); if (w) w.addEventListener('change', () => { X.whereCls = w.value; renderGuides(); });
     el.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', e => {
       const a = b.dataset.g; const g = GU.GUIDES.find(x => x.id === b.dataset.id);
+      if (a === 'jump') { const ga = el.querySelector('details.gall'); if (ga) ga.open = true; }
       if (a === 'jump') { e.preventDefault(); const c = el.querySelector('[data-gid="' + b.dataset.id + '"]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (a === 'fav') { X.favs = X.favs.includes(g.id) ? X.favs.filter(x => x !== g.id) : X.favs.concat(g.id); try { localStorage.setItem('pcl-guide-favs', JSON.stringify(X.favs)); } catch (err) { /* ignore */ } }
       if (a === 'favonly') f.fav = !f.fav;
       if (a === 'reset') X.f = { q: '', cat: '', method: '', level: '', lang: '', patch: '', fav: false };
-      if (a === 'explorer') { T.explorer.f = Object.assign(T.explorer.f, { itemClass: CLASSES.includes(g.start.cls) ? g.start.cls : '', baseType: '', q: g.start.explorer || '' }); open('explorer'); return; }
+      if (a === 'explorer') { T.explorer.touched = true; T.explorer.more = 0; T.explorer.f = Object.assign(T.explorer.f, { itemClass: CLASSES.includes(g.start.cls) ? g.start.cls : '', baseType: '', q: g.start.explorer || '' }); open('explorer'); return; }
       if (a === 'sandbox') {
         const st = g.start; const ilvl = st.ilvl || 82; const text = sandboxText(st.cls, st.base, ilvl);
         let an = null, error = null; try { an = Engine.evaluate(Parser.parse(text), { purpose: 'unknown' }); } catch (err) { error = err.message; }
@@ -1024,7 +1060,6 @@
       for (const r of T.whatif.routes || []) r.name = String(r.name).replace(/^(План|Plan) (optimal|safe|high)$/, (m, a, k) => _T('План ') + k);
       if (T.active) { $('#wsTitle').textContent = TOOLS[T.active].title; head(); TOOLS[T.active].render(); }
     });
-    $('#wsClose').addEventListener('click', () => close(false));
     $('#wsBack').addEventListener('click', () => close(true));
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && T.active) close(false); });
   }

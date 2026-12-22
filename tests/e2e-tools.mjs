@@ -75,21 +75,21 @@ await page.screenshot({ path: join(shots, 'v4-02-omens.png'), fullPage: false })
 
 // ---------------- workspace shell
 await tool('coach');
-check('Workspace opens as its own page: main screen hidden, title + close + back', await page.isVisible('#workspace') && !(await page.isVisible('main.appgrid')) && /Покроковий помічник/.test(await inner('#wsTitle')) && await page.isVisible('#wsClose') && await page.isVisible('#wsBack'));
-check('Workspace shows the revision it works on', /ревізія #\d+/.test(await inner('#wsRev')));
+check('Workspace opens as its own page: main screen hidden, title + one way back (7.1.0)', await page.isVisible('#workspace') && !(await page.isVisible('main.appgrid')) && /Покроковий помічник/.test(await inner('#wsTitle')) && !(await page.$('#wsClose')) && await page.isVisible('#wsBack'));
+check('Workspace shows the revision it works on', /ревізія #\d+/.test(await page.getAttribute('#wsRev', 'title')));
 
 // ---------------- Coach
 let coach = await inner('#tool-coach');
 check('TEST G: Coach shows ONE next step (ШАГ 1) with orb, quantity, reason, expected, risk', /КРОК 1 з/.test(coach) && /Omen of Greater Exaltation/.test(coach) && /Чому/i.test(coach) && /Очікуваний результат/i.test(coach) && /Ризик/i.test(coach));
-check('Coach buttons: DONE, UPDATE ITEM, SOMETHING WENT WRONG, WHY THIS ACTION?, SHOW ALTERNATIVE', ['DONE', 'UPDATE ITEM', 'SOMETHING WENT WRONG', 'WHY THIS ACTION?', 'SHOW ALTERNATIVE'].every(b => coach.includes(b)));
+check('Coach buttons are in the language of the app (7.1.0)', ['Готово, зробив', 'Вставити новий предмет', 'Щось пішло не так', 'Чому саме ця дія?', 'Інший варіант'].every(b => coach.includes(b)));
 await page.click('#tool-coach [data-c="why"]');
 check('WHY THIS ACTION? explains with the omen comparison', /Порівняння Omens/.test(await inner('#tool-coach')));
 await page.click('#tool-coach [data-c="alt"]');
 check('SHOW ALTERNATIVE shows an alternative', /Альтернатива 1 з/.test(await inner('#tool-coach')));
-const revBefore = await inner('#wsRev');
+const revBefore = await page.getAttribute('#wsRev', 'title');
 await page.click('#tool-coach [data-c="done"]');
 coach = await inner('#tool-coach');
-check('DONE alone does not advance: Coach waits for the real item', /Очікую реальний предмет/.test(coach) && /КРОК 1 з/.test(coach) && (await inner('#wsRev')) === revBefore);
+check('DONE alone does not advance: Coach waits for the real item', /Очікую реальний предмет/.test(coach) && /КРОК 1 з/.test(coach) && (await page.getAttribute('#wsRev', 'title')) === revBefore);
 await page.screenshot({ path: join(shots, 'v4-03-coach.png'), fullPage: false });
 await paste(AFTER_B, '#coachPaste');
 await page.waitForTimeout(200);
@@ -102,7 +102,7 @@ await paste(ITEM_C, '#coachPaste'); await page.waitForTimeout(150);
 await paste(H + [MS, LIFE, COLD, REGEN, STR].join('\n'), '#coachPaste'); await page.waitForTimeout(200);
 coach = await inner('#tool-coach');
 check('Coach failure handling: deviation detected, losses, recovery and continue-vs-restart', /не збігся|нецільовий|відхил/i.test(coach) && /Розбір результату/.test(coach) && /Втрачено/.test(coach) && /Продовжити або почати заново/.test(coach), coach.slice(0, 160).replace(/\n/g, ' '));
-check('Coach page uses the same current revision as the main screen', (await inner('#wsRev')).includes('#' + (await page.evaluate(() => PCL.UI.state.rev.seq))));
+check('Coach page uses the same current revision as the main screen', (await page.getAttribute('#wsRev', 'title')).includes('#' + (await page.evaluate(() => PCL.UI.state.rev.seq))));
 void BAD;
 
 // ---------------- What-If

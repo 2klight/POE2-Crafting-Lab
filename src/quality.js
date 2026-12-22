@@ -100,6 +100,11 @@
       if (style === 'attack') { p.prefix = { damage: 95, life: 55, mana: 10 }; p.suffix.speed_cast = 0; } else { p.prefix = { damage: 85, mana: 65, life: 60 }; Object.assign(p.suffix, { speed_cast: 90 }); }
       p.reject = f => { const t = (f.text || []).join(' / '); return style === 'attack' ? ELE_INC.test(t) : FLAT_ATTACK.test(t); };
     } else if (p.itemClass === 'Rings') p.reject = f => ELE_INC.test((f.text || []).join(' / ')); // no style yet: attack damage has the most buyers
+    // 7.1.0: a defence roll of another kind is not a hit on an amulet that already shows its defence (Energy Shield → no Armour %, no Evasion %)
+    if (p.itemClass === 'Amulets') {
+      const KINDS = [/Energy Shield/i, /Evasion/i, /Armour/i], seen = KINDS.filter(k => (mods || []).some(m => m.category === 'defence' && k.test((m.lines || m.text || []).join(' '))));
+      if (seen.length) p.reject = f => f.category === 'defence' && !seen.some(k => k.test((f.text || []).join(' ')));
+    }
     // the user's own trade check (classvalue.js) corrects the guides: a mod buyers do not pay for stops being a goal
     for (const e of (Data.marketProofFor ? Data.marketProofFor(p.itemClass, kind) : [])) {
       const w = e.category && p[e.side === 'Prefix' ? 'prefix' : 'suffix']; if (!w || w[e.category] === undefined && e.rel < 0.7) continue;

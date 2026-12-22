@@ -155,7 +155,7 @@
     const O = PCL.Odds; if (!O || !rows.length) return null;
     const cls = an.item.itemClass, limit = new Map(rows.map(r => [r.family, r.tier])), hit = (f, t) => limit.has(f.id) && t.tier <= limit.get(f.id);
     const left = an.item.mods.filter((m, i) => !m.unrevealed && !(step.marked && step.marked.has(i))), fam = new Set(left.map(m => m.family).filter(Boolean)), grp = new Set(left.map(m => m.group).filter(Boolean));
-    const free = f => !fam.has(f.id) && !(f.group && grp.has(f.group)), o = { itemClass: cls, minLevel: step.odds.minLevel || step.minLevel || 0, ilvl: an.item.itemLevel, hit };
+    const free = f => !fam.has(f.id) && !(f.group && grp.has(f.group)), o = { itemClass: cls, minLevel: step.odds.minLevel || step.minLevel || 0, ilvl: an.item.itemLevel, hit, boost: step.steer && step.steer.use ? { tags: step.steer.tags, mult: step.steer.mult } : null };
     if (step.kind === 'desecrate' || step.kind === 'reveal' || step.kind === 'abyss_replace') return O.reveal(an.pool.families.concat(special).filter(f => f.side === step.side && free(f)), o);
     if (!['transmute', 'augment', 'regal', 'exalt', 'reforge'].includes(step.kind)) return null;
     const b = step.before || {}, only = step.odds.side || step.forcedSide === 'Prefix' && 'Prefix' || step.forcedSide === 'Suffix' && 'Suffix' || (step.sides && step.sides.length === 1 && step.kind !== 'exalt' ? step.sides[0] : null);

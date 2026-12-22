@@ -4186,5 +4186,409 @@
  "слишком дорого": [
   "надто дорого",
   "too expensive"
+ ],
+ "Веса спавна PoE 2 не опубликованы. Симуляция берёт веса модов, которые измерило сообщество, а без замеров — середину их диапазона. Это оценка, а не игровая вероятность.": [
+  "Ваги спавну PoE 2 не опубліковано. Симуляція бере ваги модів, які виміряла спільнота, а без замірів — середину їхнього діапазону. Це оцінка, а не ігрова ймовірність.",
+  "PoE 2 spawn weights are not published. The simulation uses mod weights measured by the community and the middle of their range where nothing was measured. It is an estimate, not the in-game probability."
+ ],
+ "<p class=\"muted\">* Monte Carlo по весам модов, которые измерило сообщество, — оценка, не игровая вероятность. ": [
+  "<p class=\"muted\">* Monte Carlo за вагами модів, які виміряла спільнота, — оцінка, не ігрова ймовірність. ",
+  "<p class=\"muted\">* Monte Carlo on mod weights measured by the community — an estimate, not the in-game probability. "
+ ],
+ "). Это Monte Carlo по весам сообщества, а не игровая вероятность.": [
+  "). Це Monte Carlo за вагами спільноти, а не ігрова ймовірність.",
+  "). This is Monte Carlo on community weights, not the in-game probability."
+ ],
+ "Monte Carlo по весам сообщества (": [
+  "Monte Carlo за вагами спільноти (",
+  "Monte Carlo on community weights ("
+ ],
+ "</table><p class=\"muted\">* оценка по весам сообщества, не игровая вероятность. ": [
+  "</table><p class=\"muted\">* оцінка за вагами спільноти, не ігрова ймовірність. ",
+  "</table><p class=\"muted\">* an estimate on community weights, not the in-game probability. "
+ ],
+ "<p class=\"muted small\">Эмулятор использует ту же модель предмета, что и анализ вставки. Случайный мод выбирается по весам, которые измерило сообщество (GGG их не публикует). Операции без подтверждённого правила отклоняются с пометкой «No handler».</p>": [
+  "<p class=\"muted small\">Емулятор використовує ту саму модель предмета, що й аналіз вставки. Випадковий мод обирається за вагами, які виміряла спільнота (GGG їх не публікує). Операції без підтвердженого правила відхиляються з позначкою «No handler».</p>",
+  "<p class=\"muted small\">The emulator uses the same item model as the paste analysis. A random mod is drawn by weights measured by the community (GGG does not publish them). Operations without a confirmed rule are rejected with «No handler».</p>"
+ ],
+ "<div class=\"rk sim\"><small>SIMULATION ESTIMATE · веса сообщества</small><b>": [
+  "<div class=\"rk sim\"><small>SIMULATION ESTIMATE · ваги спільноти</small><b>",
+  "<div class=\"rk sim\"><small>SIMULATION ESTIMATE · community weights</small><b>"
+ ],
+ "<div class=\"calcres\"><div class=\"rk sim\"><small>SIMULATION ESTIMATE · веса сообщества</small><b>": [
+  "<div class=\"calcres\"><div class=\"rk sim\"><small>SIMULATION ESTIMATE · ваги спільноти</small><b>",
+  "<div class=\"calcres\"><div class=\"rk sim\"><small>SIMULATION ESTIMATE · community weights</small><b>"
+ ],
+ "). Результат — <b>Simulation Estimate</b> по весам сообщества, не игровая вероятность.</p>": [
+  "). Результат — <b>Simulation Estimate</b> за вагами спільноти, не ігрова ймовірність.</p>",
+  "). The result is a <b>Simulation Estimate</b> on community weights, not the in-game probability.</p>"
+ ],
+ "ревизия #": [
+  "ревізія #",
+  "revision #"
+ ],
+ "» как выполненный. Coach не переходит к следующему шагу по одному нажатию кнопки: вставьте предмет из игры (Ctrl+Alt+C) ниже — результат будет проверен.</div>": [
+  "» як виконаний. Coach не переходить до наступного кроку за одним натисканням кнопки: вставте предмет із гри (Ctrl+Alt+C) нижче — результат буде перевірено.</div>",
+  "» as done. Coach does not move to the next step on a button press alone: paste the item from the game (Ctrl+Alt+C) below and the result will be checked.</div>"
+ ],
+ " — кнопка «Другой вариант»": [
+  " — кнопка «Інший варіант»",
+  " — the “Another option” button"
+ ],
+ "Готово, сделал": [
+  "Готово, зробив",
+  "Done"
+ ],
+ "Вставить новый предмет": [
+  "Вставити новий предмет",
+  "Paste the new item"
+ ],
+ "Что-то пошло не так": [
+  "Щось пішло не так",
+  "Something went wrong"
+ ],
+ "Почему это действие?": [
+  "Чому саме ця дія?",
+  "Why this action?"
+ ],
+ "Другой вариант": [
+  "Інший варіант",
+  "Another option"
+ ],
+ "<div class=\"coach-paste\"><label class=\"label\" for=\"coachPaste\">Вставьте обновлённый предмет из игры (Ctrl+Alt+C → Ctrl+V) — Coach определит результат</label><textarea id=\"coachPaste\" class=\"item-input small\" spellcheck=\"false\" placeholder=\"Item Class: …\"></textarea><div class=\"actions\"><button class=\"btn primary\" data-c=\"ingest\">": [
+  "<div class=\"coach-paste\"><label class=\"label\" for=\"coachPaste\">Вставте оновлений предмет із гри (Ctrl+Alt+C → Ctrl+V) — Coach визначить результат</label><textarea id=\"coachPaste\" class=\"item-input small\" spellcheck=\"false\" placeholder=\"Item Class: …\"></textarea><div class=\"actions\"><button class=\"btn primary\" data-c=\"ingest\">",
+  "<div class=\"coach-paste\"><label class=\"label\" for=\"coachPaste\">Paste the updated item from the game (Ctrl+Alt+C → Ctrl+V) — Coach will work out the result</label><textarea id=\"coachPaste\" class=\"item-input small\" spellcheck=\"false\" placeholder=\"Item Class: …\"></textarea><div class=\"actions\"><button class=\"btn primary\" data-c=\"ingest\">"
+ ],
+ "Проверить результат": [
+  "Перевірити результат",
+  "Check the result"
+ ],
+ "Шанс удачи (оценка)": [
+  "Шанс удачі (оцінка)",
+  "Chance of a hit (estimate)"
+ ],
+ "Цена шага": [
+  "Ціна кроку",
+  "Step cost"
+ ],
+ "Catalyst не подходит к этому предмету": [
+  "Catalyst не підходить до цього предмета",
+  "No Catalyst fits this item"
+ ],
+ "Цена попытки": [
+  "Ціна спроби",
+  "Cost of one attempt"
+ ],
+ "Цены ресурсов: с рынка ": [
+  "Ціни ресурсів: з ринку ",
+  "Resource prices: from the market "
+ ],
+ " — впишите недостающие": [
+  " — впишіть решту",
+  " — type the missing ones"
+ ],
+ "Какую кость брать": [
+  "Яку кістку брати",
+  "Which bone to use"
+ ],
+ "Ни одна кость не подходит — причины ниже.": [
+  "Жодна кістка не підходить — причини нижче.",
+  "No bone fits — the reasons are below."
+ ],
+ "Не подходят: ": [
+  "Не підходять: ",
+  "Do not fit: "
+ ],
+ "Показать ещё": [
+  "Показати ще",
+  "Show more"
+ ],
+ "Поиск по всем категориям": [
+  "Пошук у всіх категоріях",
+  "Search all categories"
+ ],
+ "Для вашего предмета": [
+  "Для вашого предмета",
+  "For your item"
+ ],
+ "Показан прошлый рейтинг, новый считается.": [
+  "Показано минулий рейтинг, новий рахується.",
+  "This is the last ranking; a new one is being calculated."
+ ],
+ "с прошлого шага — поправьте, если цена изменилась": [
+  "з минулого кроку — виправте, якщо ціна змінилася",
+  "carried over from the last step — correct it if the price changed"
+ ],
+ "по трейду": [
+  "за трейдом",
+  "from the trade site"
+ ],
+ "не указана: дорогие сферы и катализаторы план не навязывает": [
+  "не вказана: дорогі сфери й каталізатори план не нав'язує",
+  "not set: the plan will not push dear orbs or Catalysts"
+ ],
+ "Цена предмета сейчас": [
+  "Ціна предмета зараз",
+  "Item price now"
+ ],
+ "Ещё можно усилить": [
+  "Ще можна підсилити",
+  "Further upgrades"
+ ],
+ "Штук на Rare": [
+  "Штук на Rare",
+  "Needed on a Rare"
+ ],
+ "Всего, c": [
+  "Разом, c",
+  "Total, c"
+ ],
+ "Один Catalyst даёт 5% качества на Normal, 2% на Magic и 1% на Rare (по гайдам; для Magic не подтверждено). Проверьте прибавку на первом.": [
+  "Один Catalyst дає 5% якості на Normal, 2% на Magic і 1% на Rare (за гайдами; для Magic не підтверджено). Перевірте приріст на першому.",
+  "One Catalyst adds 5% quality on a Normal item, 2% on a Magic one and 1% on a Rare one (from guides; not confirmed for Magic). Check the gain on the first one."
+ ],
+ ": следующий Exalted Orb тратит всё качество, а моды этого типа выпадают примерно в ": [
+  ": наступний Exalted Orb витрачає всю якість, а моди цього типу випадають приблизно у ",
+  ": the next Exalted Orb spends all quality, and mods of this type come up about "
+ ],
+ " раза чаще (оценка Craft of Exile). План сравнивает это по ценам сам; для финального усиления качество наносят заново.": [
+  " раза частіше (оцінка Craft of Exile). План сам порівнює це за цінами; для фінального підсилення якість наносять заново.",
+  " times as often (Craft of Exile estimate). The plan compares it by price on its own; for the final boost the quality is applied again."
+ ],
+ "Следующий Exalted Orb расходует всё качество Catalyst и повышает шанс мода этого типа (×5 при 20% — оценка Craft of Exile).": [
+  "Наступний Exalted Orb витрачає всю якість Catalyst і підвищує шанс мода цього типу (×5 при 20% — оцінка Craft of Exile).",
+  "The next Exalted Orb spends all Catalyst quality and raises the chance of a mod of that type (×5 at 20% — Craft of Exile estimate)."
+ ],
+ "даёт Prefix «+20–30% к значениям сопротивлений». Сумма сопротивлений ": [
+  "дає Prefix «+20–30% до значень опорів». Сума опорів ",
+  "gives a Prefix “20–30% increased resistance values”. Total resistance "
+ ],
+ "Взамен уберёт один случайный ": [
+  "Натомість прибере один випадковий ",
+  "In exchange it removes one random "
+ ],
+ " на выбор, полезных среди них ": [
+  " на вибір, корисних серед них ",
+  " candidates, useful among them "
+ ],
+ " Цена ": [
+  " Ціна ",
+  " Price "
+ ],
+ " Нельзя, если на предмете уже есть crafted-мод.": [
+  " Не можна, якщо на предметі вже є crafted-мод.",
+  " Not possible if the item already has a crafted mod."
+ ],
+ "Уровень умений +": [
+  "Рівень умінь +",
+  "Skill level +"
+ ],
+ ": нужно ": [
+  ": потрібно ",
+  ": needs "
+ ],
+ "качества ": [
+  "якості ",
+  "quality from "
+ ],
+ " шт. на Rare).": [
+  " шт. на Rare).",
+  " on a Rare item)."
+ ],
+ ", а максимум здесь ": [
+  ", а максимум тут ",
+  ", but the cap here is "
+ ],
+ "Essence of the Breach (Prefix) поднимает максимум качества на 20%.": [
+  "Essence of the Breach (Prefix) піднімає максимум якості на 20%.",
+  "An Essence of the Breach (Prefix) raises the quality cap by 20%."
+ ],
+ "Направленный Exalted: +2 мода → цели ": [
+  "Спрямований Exalted: +2 моди → цілі ",
+  "Steered Exalted: +2 mods → targets "
+ ],
+ "Направленный Exalted: +1 мод → цель ": [
+  "Спрямований Exalted: +1 мод → ціль ",
+  "Steered Exalted: +1 mod → target "
+ ],
+ "Нанесите ": [
+  "Нанесіть ",
+  "Apply "
+ ],
+ " до качества ": [
+  " до якості ",
+  " up to quality "
+ ],
+ "Качество ": [
+  "Якість ",
+  "Quality from "
+ ],
+ "%) уже на предмете. ": [
+  "%) уже на предметі. ",
+  "%) is already on the item. "
+ ],
+ " тратит всё качество и усиливает моды с тегом ": [
+  " витрачає всю якість і підсилює моди з тегом ",
+  " spends all quality and boosts mods tagged "
+ ],
+ " в пуле примерно в ": [
+  " у пулі приблизно у ",
+  " in the pool about "
+ ],
+ " раза (оценка Craft of Exile).": [
+  " раза (оцінка Craft of Exile).",
+  " times (Craft of Exile estimate)."
+ ],
+ " Шанс нужного мода: ": [
+  " Шанс потрібного мода: ",
+  " Chance of a wanted mod: "
+ ],
+ " Весь план: ": [
+  " Увесь план: ",
+  " Whole plan: "
+ ],
+ ", нужных модов в среднем больше.": [
+  ", потрібних модів у середньому більше.",
+  ", with more wanted mods on average."
+ ],
+ " Окупается, если предмет стоит от ": [
+  " Окупається, якщо предмет коштує від ",
+  " Pays off if the item is worth at least "
+ ],
+ "Шанс нужного мода: ": [
+  "Шанс потрібного мода: ",
+  "Chance of a wanted mod: "
+ ],
+ "весь план ": [
+  "увесь план ",
+  "whole plan "
+ ],
+ "Нанесите один Catalyst и посмотрите прибавку: на Rare это 1% за штуку. Если прибавка другая — столько штук и нужно.": [
+  "Нанесіть один Catalyst і подивіться на приріст: на Rare це 1% за штуку. Якщо приріст інший — стільки штук і потрібно.",
+  "Apply one Catalyst and look at the gain: 1% each on a Rare item. If the gain differs, count the number from it."
+ ],
+ "Вариант с катализаторами: ": [
+  "Варіант з каталізаторами: ",
+  "Option with Catalysts: "
+ ],
+ " Весь план ": [
+  " Увесь план ",
+  " Whole plan "
+ ],
+ "Качество, пока предмет Magic: ": [
+  "Якість, поки предмет Magic: ",
+  "Quality while the item is Magic: "
+ ],
+ "Сейчас, до перехода в Rare, примените ": [
+  "Зараз, до переходу в Rare, застосуйте ",
+  "Now, before the item becomes Rare, apply "
+ ],
+ " (до ": [
+  " (до ",
+  " (up to "
+ ],
+ "% качества).": [
+  "% якості).",
+  "% quality)."
+ ],
+ "Это качество потратит направленный Exalted Orb ниже по плану. На Magic один Catalyst даёт больше процентов, чем на Rare: ": [
+  "Цю якість витратить спрямований Exalted Orb нижче за планом. На Magic один Catalyst дає більше відсотків, ніж на Rare: ",
+  "The steered Exalted Orb further down the plan spends this quality. One Catalyst adds more on a Magic item than on a Rare one: "
+ ],
+ " шт. вместо ": [
+  " шт. замість ",
+  " instead of "
+ ],
+ "%, моды не меняются.": [
+  "%, моди не змінюються.",
+  "%, the mods do not change."
+ ],
+ "Без случайности. 2% за штуку на Magic — правило первой PoE, для PoE 2 не подтверждено: проверьте прибавку на первом Catalyst.": [
+  "Без випадковості. 2% за штуку на Magic — правило першої PoE, для PoE 2 не підтверджено: перевірте приріст на першому Catalyst.",
+  "No randomness. 2% each on a Magic item is a rule of the first PoE, not confirmed for PoE 2: check the gain on the first Catalyst."
+ ],
+ "Проверьте прибавку на первом Catalyst": [
+  "Перевірте приріст на першому Catalyst",
+  "Check the gain on the first Catalyst"
+ ],
+ "Если на Magic прибавка 1% за штуку — понадобится ": [
+  "Якщо на Magic приріст 1% за штуку — знадобиться ",
+  "If a Magic item gains 1% each, you will need "
+ ],
+ " шт.": [
+  " шт.",
+  " of them."
+ ],
+ "Дальше — переход в Rare.": [
+  "Далі — перехід у Rare.",
+  "Next: the item becomes Rare."
+ ],
+ "Дешевле: ": [
+  "Дешевше: ",
+  "Cheaper: "
+ ],
+ " — усилит ": [
+  " — підсилить ",
+  " — boosts "
+ ],
+ "Без случайности. На Rare один Catalyst даёт 1% качества (по гайдам): проверьте прибавку на первом.": [
+  "Без випадковості. На Rare один Catalyst дає 1% якості (за гайдами): перевірте приріст на першому.",
+  "No randomness. On a Rare item one Catalyst adds 1% quality (from guides): check the gain on the first one."
+ ],
+ "План с главного экрана": [
+  "План з головного екрана",
+  "The plan from the main screen"
+ ],
+ "качество + Omen of Catalysing Exaltation": [
+  "якість + Omen of Catalysing Exaltation",
+  "quality + Omen of Catalysing Exaltation"
+ ],
+ " (по желанию)": [
+  " (за бажанням)",
+  " (optional)"
+ ],
+ "Дешевле всего за один сильный нужный мод: ": [
+  "Найдешевше за один сильний потрібний мод: ",
+  "Cheapest per strong wanted mod: "
+ ],
+ " вместе с ценой предмета": [
+  " разом із ціною предмета",
+  " including the item price"
+ ],
+ " без цены предмета": [
+  " без ціни предмета",
+  " without the item price"
+ ],
+ ". Это Monte Carlo по весам сообщества, а не игровая вероятность.": [
+  ". Це Monte Carlo за вагами спільноти, а не ігрова ймовірність.",
+  ". This is Monte Carlo on community weights, not the in-game probability."
+ ],
+ "Сильных нужных модов*": [
+  "Сильних потрібних модів*",
+  "Strong wanted mods*"
+ ],
+ "в среднем за попытку, верхняя половина тиров": [
+  "у середньому за спробу, верхня половина тирів",
+  "average per attempt, upper half of the tiers"
+ ],
+ "Цена одного такого мода*": [
+  "Ціна одного такого мода*",
+  "Cost per such mod*"
+ ],
+ "попытка + цена предмета": [
+  "спроба + ціна предмета",
+  "attempt + item price"
+ ],
+ "без цены предмета: впишите её над планом": [
+  "без ціни предмета: впишіть її над планом",
+  "without the item price: type it above the plan"
+ ],
+ "Сильных нужных модов в среднем за попытку": [
+  "Сильних потрібних модів у середньому за спробу",
+  "Strong wanted mods per attempt, average"
+ ],
+ "<div class=\"hbars\" role=\"img\" aria-label=\"Сильных нужных модов в среднем за попытку (модель)\">": [
+  "<div class=\"hbars\" role=\"img\" aria-label=\"Сильних потрібних модів у середньому за спробу (модель)\">",
+  "<div class=\"hbars\" role=\"img\" aria-label=\"Strong wanted mods per attempt, average (model)\">"
  ]
 }

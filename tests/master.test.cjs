@@ -71,7 +71,7 @@ test('4. Essence optimizer compares every applicable Essence, including Opulence
   assert.ok(def.essenceCompare.some(e => /Opulence/.test(e.name) && !e.ok), 'default purpose: Opulence listed with its reason');
 });
 
-test('5. Catalysts: 26 entries, classes, modifier tags, quality replacement, Catalysing Exaltation unknown coefficient', () => {
+test('5. Catalysts: 26 entries, classes, modifier tags, quality replacement, Catalysing Exaltation coefficient estimated (7.1.0)', () => {
   const cats = Optimizer.catalysts();
   assert.equal(cats.length, 26); assert.equal(cats.filter(c => c.refined).length, 13);
   assert.ok(cats.filter(c => !c.refined).every(c => c.classes.join() === 'Rings,Amulets'));
@@ -84,7 +84,7 @@ test('5. Catalysts: 26 entries, classes, modifier tags, quality replacement, Cat
   const ca = Optimizer.catalystAdvice(Engine.evaluate(ring));
   assert.ok(ca.supported && ca.best); assert.equal(ca.currentQuality.tag, 'life');
   assert.ok(ca.rows.find(r => r.tag === 'cold').matched.length >= 1 && ca.rows.find(r => r.tag === 'life').matched.length >= 1);
-  assert.equal(ca.catalysing.coefficient, 'unknown'); assert.equal(ca.catalysing.withGreater, 'unknown');
+  assert.equal(ca.catalysing.coefficient, 5); assert.equal(ca.catalysing.withGreater, 'estimated');
 });
 
 test('6. Forgemark / Abyss: the chosen unwanted mod gets the marker; the Fractured / revealed result stays random', () => {

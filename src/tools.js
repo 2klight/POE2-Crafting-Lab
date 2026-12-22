@@ -3,7 +3,7 @@
  * Every tool works on the same normalized item (Parser), the same versioned data (Data), the same calculation
  * engine (Engine / Emulator / Calc.runOnce) and the same interpreter (Advisor). There is no second mod database.
  * Probabilities: game probability is Unknown (PoE2 spawn weights are unpublished). Figures labelled "model" use
- * Data.WEIGHT_MODEL (equal weight per eligible tier); Monte Carlo figures are estimates of that model.
+ * Data.WEIGHT_MODEL (community mod weights, 7.1.0); Monte Carlo figures are estimates of that model.
  */
 (function (root) {
   'use strict';
@@ -21,8 +21,9 @@
 
   const SIDES = ['Prefix', 'Suffix'];
   const L = c => Data.CATEGORY_LABELS[c] || c || '—';
-  const nameOf = id => { const r = Data.currency(id) || Data.omen(id) || Data.essence(id) || Data.bone(id) || (Data.forgeMaterial && Data.forgeMaterial(id)) || (Data.ABYSS_OMENS || []).find(o => o.id === id); return r ? r.name : id === 'conquerors_reforging_bench' ? "Varric's Reforging Bench" : id === 'well-of-souls' ? 'Well of Souls' : id; };
-  const iconOf = id => { const r = Data.currency(id) || Data.omen(id) || Data.essence(id) || Data.bone(id) || (Data.forgeMaterial && Data.forgeMaterial(id)) || (Data.ABYSS_OMENS || []).find(o => o.id === id); return r ? r.icon || null : null; };
+  const catOf = id => (PCL.Knowledge ? PCL.Knowledge.catalyst(id) : null); // Catalysts live in knowledge.js
+  const nameOf = id => { const r = Data.currency(id) || Data.omen(id) || Data.essence(id) || Data.bone(id) || (Data.forgeMaterial && Data.forgeMaterial(id)) || (Data.ABYSS_OMENS || []).find(o => o.id === id); if (!r && catOf(id)) return catOf(id).name; return r ? r.name : id === 'conquerors_reforging_bench' ? "Varric's Reforging Bench" : id === 'well-of-souls' ? 'Well of Souls' : id; };
+  const iconOf = id => { const r = Data.currency(id) || Data.omen(id) || Data.essence(id) || Data.bone(id) || (Data.forgeMaterial && Data.forgeMaterial(id)) || (Data.ABYSS_OMENS || []).find(o => o.id === id); return r ? r.icon || null : (catOf(id) || {}).icon || null; };
   const typeOf = id => /^omen-/.test(id) ? 'omen' : Data.bone(id) ? 'bone' : Data.essence(id) ? 'essence' : Data.forgeMaterial && Data.forgeMaterial(id) ? 'forge' : id === 'conquerors_reforging_bench' || id === 'well-of-souls' ? 'place' : 'currency';
   const modKey = m => [m.side, m.family || m.lines.join('|'), m.tier, (m.values || []).join(',')].join('#');
   const mix = (seed, i) => (Math.imul((seed >>> 0) ^ 0x9E3779B9, 2654435761) + Math.imul(i + 1, 40503) + i) >>> 0;
@@ -50,6 +51,7 @@
     const c = [];
     switch (op) {
       case 'exalt': c.push(...omens, params.grade === 'perfect' ? 'perfect-exalted' : params.grade === 'greater' ? 'greater-exalted' : 'exalted'); break;
+      case 'catalyst': c.push(params.catalyst); break;
       case 'chaos': c.push(...omens, 'chaos'); break;
       case 'annul': c.push(...omens, 'annul'); break;
       case 'regal': c.push(...omens, 'regal'); break;
@@ -221,6 +223,14 @@
   function presetRoutes(item, an) {
     const routes = [];
     const add = (name, steps, why) => { if (routes.length < 4 && steps.length) routes.push({ id: String.fromCharCode(65 + routes.length), name, steps, why }); };
+    // 7.1.0: the plan on the main screen is a route of its own — the others are compared with it; on a ring or an amulet also the Catalyst variant it names
+    const plan = an.strategies && an.strategies[an.recommended], jewel = PCL.Catalyst && PCL.Catalyst.JEWELLERY.includes(Data.normalizeClass(item.itemClass));
+    if (jewel && item.rarity === 'Rare' && plan && an.canPlan) {
+      const g = Calc.routeFromPlan(plan, an).steps.filter(s => s.action).map(s => step(s.action.op, s.action.params));
+      add(_T('План с главного экрана'), g, _T('фиксированный маршрут стратегии'));
+      const i = plan.steps.findIndex(s => s.steer && !s.steer.use), h = i >= 0 ? plan.steps[i].steer : null;
+      if (h && g.length) { const at = g.findIndex(s => s.op === 'exalt'); add('Catalyst: ' + h.name, [step('catalyst', { catalyst: h.catalyst }), step('exalt', { omens: h.omens.slice(), grade: h.orb === 'exalted' ? null : h.orb.replace('-exalted', '') }), ...g.slice(at + 1)], _T('качество + Omen of Catalysing Exaltation')); }
+    }
     if (item.rarity === 'Rare') {
       const inp = Omens.inputFromItem(item, an, {});
       const sr = inp ? Omens.search(inp) : null;
@@ -268,8 +278,13 @@
     for (const q of an.quality || []) if (q.rec === 'KEEP' || q.locked) keepKeys.set(modKey(item.mods[q.index]), item.mods[q.index].lines.join(' / ') + (q.locked ? ' (LOCKED)' : ''));
     const origKeys = new Set(item.mods.map(modKey));
     const cfg = { mode: 'route', route: graphOf(route), goal: null, maxActions: route.steps.length + 2 };
-    const out = { trials, seed, appear: {}, lost: {}, used: {}, pRoute: 0, pAllUseful: 0, pLostKeep: 0, eUseful: 0, eAdded: 0, p66: 0, pJunk: 0, pFractJunk: 0, invalid: {}, noHandler: null, ops: 0,
+    const out = { trials, seed, appear: {}, lost: {}, used: {}, pRoute: 0, pAllUseful: 0, pLostKeep: 0, eUseful: 0, eGood: 0, eAdded: 0, p66: 0, pJunk: 0, pFractJunk: 0, invalid: {}, noHandler: null, ops: 0,
       future: { freeSlots: 0, desecration: 0, forgemark: 0, essence: 0 } };
+    // a wanted mod in the better half of the tiers this Item Level allows — the plan counts hits the same way (7.1.0)
+    const byFam = new Map(((an.pool || {}).families || []).map(x => [x.id, x.tiers.filter(t => !item.itemLevel || t.ilvl <= item.itemLevel)]));
+    // a mod the profile rejects ("increased Fire Damage" on an attack ring) shares the category but is not what the plan asks for
+    const rej = an.profile && an.profile.reject, famOf = new Map(((an.pool || {}).families || []).concat((((an.pool || {}).specialFamilies || {}).desecrated) || []).map(x => [x.id, x])), junk = m => !!(rej && famOf.has(m.family) && rej(famOf.get(m.family)));
+    const upper = m => { const l = byFam.get(m.family); if (!l || !l.length) return true; const k = l.findIndex(t => t.tier === m.tier); return k >= 0 && k < Math.max(1, Math.ceil(l.length / 2)); };
     for (let i = 0; i < trials; i++) {
       const r = Emulator.rng(mix(seed, i));
       const res = Calc.runOnce(item, cfg, r);
@@ -282,17 +297,17 @@
       const finKeys = new Set(fin.mods.map(modKey));
       const lost = item.mods.filter(m => !finKeys.has(modKey(m)));
       const nd = { Prefix: Object.assign({}, needs.Prefix), Suffix: Object.assign({}, needs.Suffix) };
-      let useful = 0, fractJunk = false;
+      let useful = 0, good = 0, fractJunk = false;
       for (const m of added) {
         const k = (m.family && Data.TEXT[m.family] ? Data.TEXT[m.family].join(' / ') : m.lines.join(' / ')) + ' (' + (m.side || '?') + (m.fractured ? ', Fractured' : '') + ')';
         out.appear[k] = (out.appear[k] || 0) + 1;
-        if (m.side && nd[m.side][m.category] > 0) { nd[m.side][m.category]--; useful++; } else if (m.fractured) fractJunk = true;
+        if (m.side && nd[m.side][m.category] > 0 && !junk(m)) { nd[m.side][m.category]--; useful++; if (upper(m)) good++; } else if (m.fractured) fractJunk = true;
       }
       // a mod "lost" only matters if the route removed it (forgemark replacements are intended)
       let lostKeep = false;
       for (const m of lost) { const t = m.lines.join(' / '); out.lost[t] = (out.lost[t] || 0) + 1; if (keepKeys.has(modKey(m))) lostKeep = true; }
       const allUseful = added.length > 0 && useful === added.length;
-      out.eUseful += useful; out.eAdded += added.length;
+      out.eGood += good; out.eUseful += useful; out.eAdded += added.length;
       if (allUseful) out.pAllUseful++;
       if (lostKeep) out.pLostKeep++;
       if (added.length > useful) out.pJunk++;
@@ -315,7 +330,7 @@
       resources: { planned, orbs: Object.entries(planned).filter(([id]) => typeOf(id) === 'currency').reduce((t, [, q]) => t + q, 0), omens: Object.entries(planned).filter(([id]) => typeOf(id) === 'omen').reduce((t, [, q]) => t + q, 0),
         bonesForgemarks: Object.entries(planned).filter(([id]) => ['bone', 'forge'].includes(typeOf(id))).reduce((t, [, q]) => t + q, 0), essences: Object.entries(planned).filter(([id]) => typeOf(id) === 'essence').reduce((t, [, q]) => t + q, 0) },
       pRoute: f(out.pRoute), pAllUseful: f(out.pAllUseful), pLostKeep: f(out.pLostKeep), pJunk: f(out.pJunk), pFractJunk: f(out.pFractJunk), p66: f(out.p66),
-      eUseful: f(out.eUseful), eAdded: f(out.eAdded), avgOps: f(out.ops),
+      used: Object.fromEntries(Object.entries(out.used).map(([id, v]) => [id, f(v)])), eUseful: f(out.eUseful), eGood: f(out.eGood), eAdded: f(out.eAdded), avgOps: f(out.ops),
       appear: Object.entries(out.appear).map(([k, v]) => ({ mod: k, p: v / Math.max(1, n) })).sort((a, b) => b.p - a.p),
       lost: Object.entries(out.lost).map(([k, v]) => ({ mod: k, p: v / Math.max(1, n), keep: [...keepKeys.values()].includes(k) || [...keepKeys.values()].some(x => x.startsWith(k)) })).sort((a, b) => b.p - a.p),
       invalid: Object.entries(out.invalid).map(([k, v]) => ({ reason: k, p: v / Math.max(1, n) })),
@@ -329,12 +344,18 @@
     if (lost > 0 || junk > 0.5 || fract > 0) return 'medium';
     return 'low';
   }
-  function compareWhatIf(results) {
+  /** o: { cost: r → Chaos of one attempt or null, stake: item price in Chaos }. With prices the best route is the cheapest per strong wanted mod: routes that add a different number of mods become comparable. */
+  function compareWhatIf(results, o) {
     const ok = results.filter(r => !r.noHandler && r.trials);
     if (!ok.length) return null;
+    const per = r => { const c = o && o.cost(r); return c === null || c === undefined || !(r.eGood > 0.005) ? null : (c + (o.stake || 0)) / r.eGood; };
+    if (o && ok.every(r => o.cost(r) !== null) && ok.some(r => per(r) !== null)) {
+      const b = ok.filter(r => per(r) !== null && (r.pLostKeep || 0) <= Math.min(...ok.map(x => x.pLostKeep || 0)) + 0.02).sort((x, y) => per(x) - per(y))[0];
+      if (b) return { best: b.id, text: _T('Дешевле всего за один сильный нужный мод: ') + b.id + ' «' + b.route + '» — ' + (Math.round(per(b) * 10) / 10) + ' Chaos' + (o.stake ? _T(' вместе с ценой предмета') : _T(' без цены предмета')) + _T('. Это Monte Carlo по весам сообщества, а не игровая вероятность.') };
+    }
     const score = r => (r.pRoute || 0) - 2 * (r.pLostKeep || 0) - 0.5 * (r.pFractJunk || 0);
     const best = ok.slice().sort((a, b) => score(b) - score(a) || (a.resources.orbs + a.resources.omens + a.resources.bonesForgemarks) - (b.resources.orbs + b.resources.omens + b.resources.bonesForgemarks))[0];
-    return { best: best.id, text: _T('Модельная оценка: лучший маршрут — ') + best.id + ' «' + best.route + _T('» (нужный результат ') + pctx(best.pRoute) + _T(', потеря ценного мода ') + pctx(best.pLostKeep) + _T('). Это Monte Carlo по модели равных весов, а не игровая вероятность.') };
+    return { best: best.id, text: _T('Модельная оценка: лучший маршрут — ') + best.id + ' «' + best.route + _T('» (нужный результат ') + pctx(best.pRoute) + _T(', потеря ценного мода ') + pctx(best.pLostKeep) + _T('). Это Monte Carlo по весам сообщества, а не игровая вероятность.') };
   }
 
   // ======================================================================= BATCH SIMULATOR
@@ -412,7 +433,7 @@
       avgCost: n && Object.keys(cfg.prices || {}).length ? state.cost / n : null,
       best: state.best, worst: state.worst, failures: state.failures, invalidRuns: state.invalidRuns,
       exact: cfg.deterministic ? { p: rate, note: _T('Все шаги детерминированы — результат точный.') } : { p: null, note: _T('Точная игровая вероятность недоступна: веса спавна PoE2 не опубликованы.') },
-      monteCarlo: { p: rate, note: _T('Monte Carlo по модели равных весов (') + n + _T(' попыток, seed ') + cfg.seed + ').' },
+      monteCarlo: { p: rate, note: _T('Monte Carlo по весам сообщества (') + n + _T(' попыток, seed ') + cfg.seed + ').' },
       unknown: { note: _T('Игровая вероятность: Unknown.') }
     };
   }

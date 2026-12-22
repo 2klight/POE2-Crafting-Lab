@@ -71,6 +71,27 @@
     const v = orb.rows.filter(r => r.why === 'value_unknown').pop();
     return v.name + _T(' стоит ') + Math.round(v.price) + _T(' Chaos, а цена предмета неизвестна. ') + (typeof v.paysFrom !== 'number' ? _T('Шанс на хороший мод он здесь не повышает.') : _T('Он окупается, если предмет уже стоит примерно от ') + Math.max(1, Math.round(v.paysFrom)) + ' Chaos.');
   }
+  const chaosText = v => { const D = PCL.Prices && PCL.Prices.fmtNum; const n = v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; return (D ? D(n) : n) + ' Chaos'; };
+  /** 7.1.0: jewellery steps worth knowing about that the plan does not do by itself (Sovereign Alloy, +3 → +4 to skills). Texts only. */
+  function jewelHints(an, prices) {
+    const C = PCL.Catalyst, item = an && an.item, out = []; if (!C || !item || item.rarity === 'Normal') return out;
+    const plan = an.strategies && an.strategies[an.recommended], essenceAhead = plan && plan.steps.some(s => s.kind === 'essence' || s.kind === 'peob');
+    const keep = (an.quality || []).filter(q => q.rec === 'KEEP' || q.locked).map(q => q.index);
+    const a = essenceAhead ? null : C.alloy(item, { keep, prices, priceId: 'essence-sovereign-alloy--ess-enchantmentheistarmour' });
+    if (a) out.push({ code: 'alloy', text: 'Sovereign Alloy: ' + _T('даёт Prefix «+20–30% к значениям сопротивлений». Сумма сопротивлений ') + a.now + '% → ' + a.lo + '–' + a.hi + '%. ' +
+      _T('Взамен уберёт один случайный ') + (a.onlyPrefix ? 'Prefix' : _T('мод')) + ' (' + a.lossOf + _T(' на выбор, полезных среди них ') + a.loss + ').' + (a.cost !== null ? _T(' Цена ') + chaosText(a.cost) + '.' : '') + _T(' Нельзя, если на предмете уже есть crafted-мод.') });
+    const k = C.skillBreakpoint(item);
+    if (k && !k.reached) out.push({ code: 'skill', text: _T('Уровень умений +') + k.from + ' → +' + k.to + _T(': нужно ') + k.need + '% ' + _T('качества ') + k.name + (k.ok ? ' (' + k.units + _T(' шт. на Rare).') : _T(', а максимум здесь ') + k.max + '%. ' + _T('Essence of the Breach (Prefix) поднимает максимум качества на 20%.')) });
+    return out;
+  }
+  /** 7.1.0: an Exalted Orb steered by Catalyst quality — what is applied, what it changes and from which item price it pays off. */
+  function steerText(st, step, an) {
+    const kit = (st.units ? st.units + ' × ' + st.name + ' + ' : '') + st.omens.map(id => (Data.omen(id) || { name: id }).name).join(' + ') + ' + ' + (Data.currency(st.orb) || { name: st.orb }).name;
+    const O = PCL.Odds, P = PCL.Profit, at = x => { const c = x && P && an ? P.checkpoint(x, an) : null; return c && c.chance && c.chance.hi > 0 ? c.chance : null; };
+    const a = at(st.use ? st.other : step), b = at(st.use ? step : st.other), chance = O && a && b && b.lo + b.hi > a.lo + a.hi ? O.text(a) + ' → ' + O.text(b).replace(/^≈\s*/, '') : '';
+    const extra = st.plan && st.planFrom ? st.plan.cost - st.planFrom.cost : null;
+    return { kit, chance, mult: Math.round(st.mult * 10) / 10, extra: extra === null ? '' : (extra >= 0 ? '+' : '−') + chaosText(Math.abs(extra)), pays: st.paysFrom && st.paysFrom > 1 ? chaosText(st.paysFrom) : '' };
+  }
   /** Why this Normal / Greater / Perfect version (a higher version narrows the pool; it never guarantees a tier or mod). */
   function orbWhy(orb, an) {
     if (!orb) return '';
@@ -195,6 +216,19 @@
         else if (greater) d.reason = step.forcedSide ? _T('Omen of Greater Exaltation добавляет два мода; свободные слоты есть только там, где нужны цели, поэтому Omen стороны не нужен.') : _T('Omen of Greater Exaltation добавляет два мода; цели есть на обеих сторонах, поэтому Omen стороны не нужен.');
         else if (sideOmen) d.reason = _T('Свободны обе стороны; Omen направляет мод в ') + step.side + _T(', где не хватает цели.');
         else d.reason = step.sideRandom ? _T('Свободны обе стороны и на обеих не хватает целей — Omen стороны не нужен, Exalted может попасть на любую.') : _T('Свободна только сторона ') + step.side + _T(' — Exalted может добавить мод только туда, Omen не нужен.');
+        if (step.steer && step.steer.use) {
+          const st = step.steer, t = steerText(st, step, an);
+          d.title = (step.adds > 1 ? _T('Направленный Exalted: +2 мода → цели ') : _T('Направленный Exalted: +1 мод → цель ')) + list(tgt);
+          d.action = (step.components.some(c => c.type === 'catalyst') ? _T('Нанесите ') + st.units + ' × ' + st.name + _T(' до качества ') + st.quality + '%. ' : _T('Качество ') + st.name + ' (' + st.quality + _T('%) уже на предмете. ')) + _T('Положите в инвентарь ') + list(omen) + _T(', затем примените один ') + orb + '.';
+          d.reason = 'Omen of Catalysing Exaltation' + _T(' тратит всё качество и усиливает моды с тегом ') + st.tags.join('/') + _T(' в пуле примерно в ') + t.mult + _T(' раза (оценка Craft of Exile).') + (t.chance ? _T(' Шанс нужного мода: ') + t.chance + '.' : '') +
+            (t.extra ? _T(' Весь план: ') + t.extra + _T(', нужных модов в среднем больше.') : '') + (t.pays ? _T(' Окупается, если предмет стоит от ') + t.pays + '.' : '');
+          d.steer = { use: true, text: (t.chance ? _T('Шанс нужного мода: ') + t.chance : '') + (t.extra ? ' · ' + _T('весь план ') + t.extra : '') };
+          if (step.components.some(c => c.type === 'catalyst')) d.failures0 = _T('Нанесите один Catalyst и посмотрите прибавку: на Rare это 1% за штуку. Если прибавка другая — столько штук и нужно.');
+        } else if (step.steer) {
+          const t = steerText(step.steer, step, an);
+          d.steer = { use: false, text: _T('Вариант с катализаторами: ') + t.kit + '.' + (t.chance ? _T(' Шанс нужного мода: ') + t.chance + '.' : '') + (t.extra ? _T(' Весь план ') + t.extra + '.' : '') + (t.pays ? _T(' Окупается, если предмет стоит от ') + t.pays + '.' : '') };
+          d.alternatives.push(d.steer.text);
+        }
         if (step.minLevel) d.reason += ' ' + orb + _T(' исключает моды ниже уровня ') + step.minLevel + _T(' — меньше слабых тиров.');
         if (step.filler) d.reason += _T(' Целевых модов для этой стороны не осталось — слот заполняется лучшим доступным (включена настройка «Заполнять все слоты»).');
         if (step.omenSearch) {
@@ -213,6 +247,7 @@
         d.patterns = (step.patterns || []).map(p => 'P+' + p.Prefix + ' / S+' + p.Suffix + (p.wasted ? _T(' — лишний мод на стороне без цели') : _T(' — все моды на стороны с целями')));
         d.branches = (step.branches || []).map(b => ({ type: b.type, text: branchText(b, step) }));
         d.failures = [_T('Выпал нецелевой мод: слот занят. Вставьте предмет — план пересчитает варианты замены (они не выполняются автоматически).')];
+        if (d.failures0) { d.failures.unshift(d.failures0); delete d.failures0; }
         if ((step.alternatives || []).includes('abyss_fill')) d.alternatives.push(_T('Abyss: Abyssal Bone (+ Necromancy-Omen стороны) → Reveal в Well of Souls — выбор 1 из 3 вместо одного случайного мода. Только один раз на предмет.'));
         break;
       }
@@ -376,12 +411,22 @@
       }
       case 'catalyst': {
         const c = PCL.Knowledge && PCL.Knowledge.catalyst(step.catalyst);
+        if (step.early) {
+          d.title = _T('Качество, пока предмет Magic: ') + step.units + ' × ' + c.name;
+          d.action = _T('Сейчас, до перехода в Rare, примените ') + step.units + ' × ' + c.name + _T(' (до ') + step.maxQuality + _T('% качества).');
+          d.reason = _T('Это качество потратит направленный Exalted Orb ниже по плану. На Magic один Catalyst даёт больше процентов, чем на Rare: ') + step.units + _T(' шт. вместо ') + step.rareUnits + '.';
+          d.expected = _T('Качество ') + step.maxQuality + _T('%, моды не меняются.');
+          d.risk = _T('Без случайности. 2% за штуку на Magic — правило первой PoE, для PoE 2 не подтверждено: проверьте прибавку на первом Catalyst.'); d.riskLevel = 'low'; d.short = _T('Проверьте прибавку на первом Catalyst');
+          d.failures = [_T('Если на Magic прибавка 1% за штуку — понадобится ') + step.rareUnits + _T(' шт.')]; d.next = _T('Дальше — переход в Rare.');
+          break;
+        }
         const names = list((step.matched || []).map(i => '«' + modText(an, i) + '»'));
-        d.title = 'Catalyst: ' + (c ? c.name : step.catalyst);
-        d.action = _T('В конце: примените ') + (c ? c.name : step.catalyst) + _T(' до максимального качества (') + step.maxQuality + '%).';
+        d.title = 'Catalyst: ' + (c ? c.name : step.catalyst) + _T(' (по желанию)');
+        d.action = _T('В конце: примените ') + (step.units ? step.units + ' × ' : '') + (c ? c.name : step.catalyst) + _T(' до максимального качества (') + step.maxQuality + '%).';
+        if (step.cheaper) d.alternatives.push(_T('Дешевле: ') + step.cheaper.units + ' × ' + step.cheaper.name + ' ≈ ' + chaosText(step.cheaper.cost) + _T(' — усилит ') + list(step.cheaper.matched.map(i => '«' + modText(an, i) + '»')) + '.');
         d.reason = _T('Усиливает моды с тегом ') + step.tags.join('/') + ': ' + names + _T('. +1% к значению за 1% качества.') + (step.replaces ? _T(' Заменит текущее качество: ') + step.replaces + '.' : '');
-        d.expected = (step.preview || []).filter(r => r.gains).map(r => r.before.join('/') + ' → ' + r.after.join('/')).join('; ') + _T(' (округление вниз — оценка).');
-        d.risk = _T('Без случайности. Сколько качества даёт один Catalyst — в данных нет; применяйте, пока качество не перестанет расти.'); d.riskLevel = 'low';
+        d.expected = (step.preview || []).filter(r => r.gains && (step.matched || []).includes(r.index)).map(r => r.before.join('/') + ' → ' + r.after.join('/')).join('; ') + _T(' (округление вниз — оценка).');
+        d.risk = _T('Без случайности. На Rare один Catalyst даёт 1% качества (по гайдам): проверьте прибавку на первом.'); d.riskLevel = 'low'; d.short = d.expected;
         d.failures = [_T('Нет. Не используйте после этого Exalted Orb с Omen of Catalysing Exaltation — он израсходует всё качество.')];
         d.next = _T('Необязательно: финальное усиление.');
         break;
@@ -550,7 +595,7 @@
     return { sameItem, added, removed, resolved, preserved, changed, tierChanged, stateChanged, changedAll, rarityChange: prevItem.rarity !== item.rarity ? prevItem.rarity + ' → ' + item.rarity : null, expectation };
   }
 
-  const Advisor = { label: L, orbWhy, routeSummary, ABYSS_WHY, describeStep, describeStrategy, targetView, ilvlText, verdictText, completionText, stateText, diff, STRATEGY_META, oddsText };
+  const Advisor = { label: L, jewelHints, orbWhy, routeSummary, ABYSS_WHY, describeStep, describeStrategy, targetView, ilvlText, verdictText, completionText, stateText, diff, STRATEGY_META, oddsText };
   PCL.Advisor = Advisor;
   if (typeof module !== 'undefined' && module.exports) module.exports = Advisor;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
