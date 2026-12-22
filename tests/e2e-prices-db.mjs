@@ -156,6 +156,14 @@ try {
   await page.click('#tourBtn'); await page.waitForSelector('.tour', { timeout: 4000 }).catch(() => {}); await page.keyboard.press('Escape'); await sleep(150);
   check('TUTORIAL 4: Esc closes it', !(await page.$('.tour')));
   check('COMPACT 3: main window offers the overlay button in the desktop app', !(await page.$eval('#overlayBtn', e => e.classList.contains('hidden'))));
+  // 6.2.0: what sells — the guide claims are checked on the trade by the user's click
+  await page.click('[data-tool="value"]'); await sleep(300);
+  check('VALUE-CLASS 1: 27 item types with a core and a Magic → Rare step', (await page.$$('.vcls')).length === 27 && (await page.$$eval('.vcls .vrare', l => l.every(x => x.textContent.length > 25))));
+  await page.evaluate(() => { document.querySelector('details[data-v="belt"]').open = true; }); await page.click('[data-vrun="belt"]');
+  await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'); return d.classes && d.classes.belt; }, null, { timeout: 30000 }).catch(() => {});
+  const cv = await page.evaluate(() => JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'));
+  check('VALUE-CLASS 2: the result is stored with prices, ratios and verdicts; the page shows it', !!cv.classes && cv.classes.belt.base.chaos === 60 && Object.keys(cv.classes.belt.claims).length === 3 && (await page.$$('details[data-v="belt"] .vtable tr')).length === 5, JSON.stringify(cv).slice(0, 200));
+  await page.evaluate(() => { localStorage.removeItem('pcl-classvalue-v1'); PCL.ClassValue.apply(localStorage, null); }); await page.click('#navHome'); await sleep(200);
   // what's new: a stored older version shows the notes once
   const wn = await browser.newPage();
   await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });

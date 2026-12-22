@@ -43,12 +43,14 @@
     for (const [cat, w] of prefs) {
       if (w < TARGET_MIN || out.length >= slots) continue;
       let n = 1;
-      if (pool) n = familiesFor(pool, side, { ilvl }).filter(f => f.category === cat).length;
+      if (pool) n = familiesFor(pool, side, { ilvl }).filter(f => f.category === cat && !(profile.reject && profile.reject(f))).length;
       // essence-only categories (Perfect Essence of Battle → skill_level) are a target only where the class has that Essence
       if (!n && cat === 'skill_level' && peobFor(itemClassOf(profile))) n = 1;
       // one "+# to Level of …" mod is the goal; a second, different +level family is rarely useful (reference 1.0, ch. 7)
       if (cat === 'skill_level') n = Math.min(n, 1);
-      else if (cat === 'defence') n = profile.defenceSlots ? Math.min(n, profile.defenceSlots) : 2;
+      else if (cat === 'damage' && profile.itemClass === 'Rings') n = Math.min(n, profile.style === 'attack' ? 3 : profile.style === 'caster' ? 1 : 2);
+      else if (cat === 'defence') n = Math.min(n, profile.defenceSlots || 2);
+      else if (cat === 'life' && profile.itemClass === 'Amulets') n = 1; // flat and % Life: one is enough next to Spirit and defence
       for (let k = 0; k < n && out.length < slots; k++) add(cat, w, w >= 70 ? 'core' : 'target');
     }
     if (out.length < slots) for (const [cat, w] of prefs) {
@@ -95,7 +97,7 @@
   // ------------------------------------------------------------------ assessment
   function assess(item, opts) {
     const labels = opts.labels || {};
-    const profile = Quality.profileFor(item.itemClass, opts.purpose, opts.build, item.pool);
+    const profile = Quality.profileFor(item.itemClass, opts.purpose, opts.build, item.pool, item.mods);
     const pool = item.pool;
     const ilvl = item.itemLevel;
     const c = item.counts;
@@ -175,7 +177,7 @@
     const exclude = new Set([...state.P, ...state.S].map(m => m.family).filter(Boolean));
     const fams = familiesFor(ctx.pool, side, { ilvl: ctx.ilvl, minLevel, exclude });
     const missing = new Set((side ? [side] : SIDES).flatMap(sd => missingSlots(ctx, state, sd)).map(s => s.category));
-    const targets = fams.filter(f => missing.has(f.category));
+    const rej = ctx.profile && ctx.profile.reject, targets = fams.filter(f => missing.has(f.category) && !(rej && rej(f)));
     return { status: 'unknown', reason: 'weights', total: fams.length, targets: targets.length, targetFamilies: targets.map(f => f.id), families: fams.map(f => f.id), side, minLevel: minLevel || 0 };
   }
 
@@ -224,8 +226,27 @@
   function peobFor(cls) { return cls ? Data.ESSENCES.find(e => e.grade === 'perfect' && e.category === 'skill_level' && /^Perfect Essence of (Battle|Sorcery)$/.test(e.name) && e.byClass && e.byClass[cls]) || null : null; }
   function itemClassOf(profile) { return profile && profile.itemClass || null; }
 
+  /**
+   * What a guaranteed mod is worth to THIS item (6.2.0): its weight × how good the Essence's roll is among the tiers of that mod,
+   * minus what random adds would bring anyway — the chance that the remaining slots roll the same mod, and one lost random add.
+   * So a T1 Rarity on a helmet beats a T3 resistance, and a mod that comes easily later does not take the guaranteed slot.
+   */
+  function essenceGain(ctx, state, e, w) {
+    const pool = ctx.pool, O = PCL.Odds, cls = Data.normalizeClass(ctx.itemClass), fam = pool && (pool.families.find(f => f.id === e.family) || pool.families.find(f => f.side === e.side && f.category === e.category && (f.text || []).length === 1)), r = e.byClass[ctx.itemClass] || e.byClass[cls];
+    if (!pool || !O || !r) return null;
+    const side = e.side === 'Prefix' ? state.P : state.S, cap = Data.capacityFor(cls, 'Rare'), n = (e.side === 'Prefix' ? cap.maxPrefixes : cap.maxSuffixes) - side.length;
+    const il = ctx.ilvl || 100, mid = (r[0] + r[1]) / 2; let q = 0.6;
+    if (fam) { const ts = fam.tiers.filter(t => t.ilvl <= il), k = ts.findIndex(t => mid >= t.ranges[0][0]); q = k < 0 ? 0.2 : ts.length < 2 ? 1 : 1 - k / (ts.length - 1); }
+    const gone = new Set(side.map(m => m.family).filter(Boolean)), free = pool.families.filter(f => f.side === e.side && !gone.has(f.id));
+    const p = hit => { const x = O.single(free, { itemClass: cls, minLevel: 35, ilvl: il, hit }); return x ? (x.lo + x.hi) / 2 : 0; };
+    const good = (f, t, i) => i < Math.ceil(f.tiers.length / 2), need = missingSlots(ctx, state, e.side);
+    const same = 1 - Math.pow(1 - p((f, t, i) => f.category === e.category && good(f, t, i)), Math.max(0, n - 1));
+    const lost = need.filter(c => c.category !== e.category).reduce((a, c) => a + c.weight * p((f, t, i) => f.category === c.category && good(f, t, i)), 0);
+    return w * (0.4 + 0.6 * q) - w * same - lost;
+  }
+
   function chooseEssence(ctx, state) {
-    const cls = ctx.itemClass;
+    const cls = ctx.itemClass, essGroup = ({ Boots: 'armour', Gloves: 'armour', Helmets: 'armour', 'Body Armours': 'armour', Shields: 'armour', Belts: 'belt', Rings: 'jewellery', Amulets: 'jewellery' })[Data.normalizeClass(cls)] || 'other';
     const crafted = [...state.P, ...state.S].some(m => m.crafted);
     const present = new Set([...state.P, ...state.S].map(m => m.category));
     const presentFam = new Set([...state.P, ...state.S].map(m => m.family).filter(Boolean));
@@ -255,15 +276,17 @@
       else if (presentFam.has(e.family) || (present.has(e.category) && !missing)) { ok = false; why = 'group_present'; }
       else if (free <= 0) { ok = false; why = 'side_full'; }
       else if (w < TARGET_MIN) { ok = false; why = 'low_value'; }
-      else if (!missing) { ok = false; why = 'not_needed'; }
+      // a paid mod outside the target (T1 Rarity on a helmet) may take a free slot of its side (6.2.0)
+      else if (!missing && !(w >= 60 && !present.has(e.category) && free > 0)) { ok = false; why = 'not_needed'; }
       // damage-type affinity: a physical weapon (has "% increased Physical Damage") takes flat PHYSICAL (Abrasion), not
       // flat Fire / Cold / Lightning — every damage Essence shares the 'damage' category, so the weight alone ties them
       const etype = (/(Physical|Fire|Cold|Lightning|Chaos)/.exec(e.template || '') || [])[1];
       const affinity = e.category === 'damage' && etype && ctx.damageTypes.size ? (ctx.damageTypes.has(etype) ? 20 : -20) : 0;
       // classes with Perfect Essence of Battle: the crafted slot / Suffix room is kept for it (user rule; Diztoh, Chiba)
       const peK = peobFor(Data.normalizeClass(cls)), keepForBattle = peK && e.side === peK.side && e.id !== peK.id ? -40 : 0;
-      const score = w + (lifeFirst && e.category === 'life' ? 50 : 0) + affinity + keepForBattle - (keepPrefixes && e.side === 'Prefix' && (e.category === 'life' || e.category === 'defence') ? 60 : 0);
-      return { id: e.id, name: e.name, side: e.side, category: e.category, grade: e.grade, range: e.byClass[cls], weight: w, score, lifeFirst: lifeFirst && e.category === 'life', ok, why, price: prices && typeof prices[e.id] === 'number' ? prices[e.id] : null, icon: e.icon };
+      const gain = ctx.pool && essGroup !== 'other' ? essenceGain(ctx, state, e, w) : null;
+      const score = (gain === null ? w : gain) + (lifeFirst && e.category === 'life' && (gain === null ? 50 : (ctx.profile.purpose || 'unknown') !== 'unknown' ? 90 : 0) || 0) + affinity + keepForBattle - (keepPrefixes && e.side === 'Prefix' && (e.category === 'life' || e.category === 'defence') ? 60 : 0);
+      return { id: e.id, name: e.name, side: e.side, category: e.category, grade: e.grade, range: e.byClass[cls], weight: w, score: Math.round(score * 10) / 10, gain, lifeFirst: lifeFirst && e.category === 'life', ok, why, price: prices && typeof prices[e.id] === 'number' ? prices[e.id] : null, icon: e.icon };
     });
     const usable = all.filter(x => x.ok).sort((a, b) => b.score - a.score || b.weight - a.weight || gradeRank(b.grade) - gradeRank(a.grade) || (a.price !== null && b.price !== null ? a.price - b.price : 0));
     const best = usable[0] || null;
@@ -1249,23 +1272,26 @@
   /**
    * FINAL socket step (5.3.0, user rule): armour, martial weapons, wands and staves end with Artificer's Orb (only when the
    * item has no socket) + a rune (chooseRune). A socket that Astrid's Creativity takes in this plan is not free; when the
-   * plan itself had to add that socket, the rune needs one more Artificer's Orb (the base must allow a second socket — the
-   * imported data has no per-base socket limit, so the step says so). Filled sockets / corrupted items → no step.
+   * plan itself had to add that socket, only the remaining ones get a rune. 6.2.0: the step fills EVERY socket the class allows
+   * (RUNE_FINISH.limit: two on body armours and two-handed weapons, one elsewhere). Filled sockets / corrupted items → no step.
    */
   function runeStep(item, strat, ax) {
     const R = Data.RUNE_FINISH; if (!R || !strat || strat.steps.some(x => x.kind === 'rune')) return;
     if (item.flags && item.flags.corrupted) return;
     const g = R.groupFor(Data.normalizeClass(item.itemClass)); if (!g) return;
-    const sk = R.sockets(item);
-    const astrid = strat.steps.filter(x => x.kind === 'astrid');
-    const total = sk.total + astrid.filter(x => x.needsSocket).length, filled = sk.filled + astrid.length;
-    if (sk.total > 0 && total - filled <= 0) return; // the item already has sockets and none is free: nothing to add
-    const needsSocket = total - filled <= 0;
+    const cls = Data.normalizeClass(item.itemClass), sk = R.sockets(item);
+    const astrid = strat.steps.filter(x => x.kind === 'astrid').length;
+    const added = strat.steps.filter(x => x.kind === 'astrid' && x.needsSocket).length;
+    // every socket the item can have: its own ones, or the class limit when it has fewer (6.2.0: was always one)
+    const cap = Math.max(sk.total, R.limit(cls)), runes = cap - sk.filled - astrid, orbs = Math.max(0, cap - sk.total - added);
+    if (runes <= 0) return; // all sockets are taken: nothing to add
+    const needsSocket = orbs > 0;
     const pick = chooseRune(item, ax && ax.build, ax && ax.purpose);
     const rune = pick ? { id: pick.chosen.id, name: pick.chosen.name, requiredLevel: pick.chosen.requiredLevel } : R.rune;
     const effect = pick ? pick.chosen.text.join(' · ') : g.effect;
-    const comps = []; if (needsSocket) comps.push(comp('currency', R.artificer)); comps.push(comp('currency', rune.id));
-    strat.steps.push({ kind: 'rune', optional: true, finishing: true, final: true, n: strat.steps.length + 1, components: comps, needsSocket, extraSocket: needsSocket && sk.total === 0 && astrid.length > 0,
+    const many = (c, n) => Object.assign(c, { qty: n });
+    const comps = []; if (needsSocket) comps.push(many(comp('currency', R.artificer), orbs)); comps.push(many(comp('currency', rune.id), runes));
+    strat.steps.push({ kind: 'rune', optional: true, finishing: true, final: true, n: strat.steps.length + 1, components: comps, needsSocket, orbs, runes, sockets: cap, extraSocket: false, astridSocket: astrid > 0,
       group: g.key, effect, rune, alternatives: pick ? pick.alternatives.map(a => ({ id: a.id, name: a.name, text: a.text.join(' · '), icon: a.icon })) : [], fromData: !!pick,
       deterministic: true, before: strat.final, after: strat.final });
   }

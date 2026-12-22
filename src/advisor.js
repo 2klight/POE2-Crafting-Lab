@@ -379,10 +379,11 @@
       }
       case 'rune': {
         const rn = (step.rune && step.rune.name) || 'Greater Iron Rune';
-        d.title = step.needsSocket ? _T("Финал: Artificer's Orb + ") + rn : _T('Финал: ') + rn + _T(' в свободное гнездо');
-        d.action = (step.needsSocket ? _T("Добавьте гнездо Artificer's Orb, затем вставьте ") + rn + '.' : _T('Вставьте ') + rn + _T(' в свободное гнездо.')) +
-          (step.extraSocket ? _T(' Это второе гнездо: первое займёт Astrid\'s Creativity. Если основа не допускает второе гнездо, шаг пропускается.') : '');
-        d.reason = _T('Последним действием — когда моды уже окончательные. Руна даёт ') + step.effect + _T(' (данные игры) и заметно поднимает цену брони и оружия.') +
+        const nR = step.runes || 1, nO = step.needsSocket ? step.orbs || 1 : 0, x = n => (n > 1 ? n + ' × ' : '');
+        d.title = nO ? _T('Финал: ') + x(nO) + "Artificer's Orb + " + x(nR) + rn : _T('Финал: ') + x(nR) + rn + (nR > 1 ? _T(' в свободные гнёзда') : _T(' в свободное гнездо'));
+        d.action = (nO ? _T('Добавьте гнёзда: ') + nO + " × Artificer's Orb" + _T(', затем вставьте ') : _T('Вставьте ')) + (nR > 1 ? nR + ' × ' : '') + rn + '.' +
+          (step.sockets === 2 ? _T(' У этого класса два гнезда — заполните все.') : '') + (step.astridSocket ? _T(' Одно гнездо занимает Astrid\'s Creativity.') : '');
+        d.reason = _T('Последним действием — когда моды уже окончательные. Руна даёт ') + step.effect + (nR > 1 ? _T(' каждая') : '') + _T(' (данные игры) и заметно поднимает цену брони и оружия.') +
           (an.build && an.build !== 'auto' ? _T(' Выбрана под билд: ') + ((Quality.BUILDS[an.build] || {}).label || an.build) + '.' : '');
         d.expected = step.effect + _T(' (rune). Модификаторы не меняются.'); d.risk = _T('Без случайности.'); d.riskLevel = 'low';
         d.failures = [_T('Руну нельзя достать обратно — только заменить другой. Поэтому — в самом конце.')];

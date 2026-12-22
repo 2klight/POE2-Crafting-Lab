@@ -146,3 +146,11 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. Paste the same robe as Rare with "+130 to maximum Life": Life is marked REPLACE and goes to Varric's bench.
 3. Market Valuation of that robe: "Как считается" lists the finished Energy Shield, the trade link has an Energy Shield minimum.
 4. A belt still gets Essence of the Body.
+
+## 6.2.0 — what sells, sockets (manual)
+
+1. Paste a body armour without sockets: the last step is "2 × Artificer's Orb + 2 × Greater Iron Rune". With "Sockets: S S" and one line "36% increased … (rune)" there is no rune step.
+2. Open "Що цінується" → "Нагрудник · Energy Shield" → "Перевірити на трейді". The table shows prices with and without each mod. If the site limits requests, the note counts the seconds and the run goes on.
+3. "Перевірити всі види" can be stopped; finished types stay. "Скопіювати звіт" puts plain text on the clipboard.
+4. After the check paste a helmet: if Rarity is "не підтверджено", the Essence is a resistance, not Opulence.
+5. Paste a Magic talisman and a Magic trap: both get a plan.

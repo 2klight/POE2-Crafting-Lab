@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), path = require('path');
 globalThis.PCL = {};
 const snap = process.env.PCL_SNAPSHOT; let passed = 0, failed = 0, total = 0;
 if (snap) require(path.resolve(snap));
-for (const m of ['i18n-dict', 'i18n', 'data', 'knowledge', 'parser', 'state', 'catalyst', 'emulator', 'calc', 'omens', 'odds', 'quality', 'validator', 'engine', 'advisor', 'prices', 'pricecheck', 'valuation', 'profit', 'guides']) require('../src/' + m + '.js');
+for (const m of ['i18n-dict', 'i18n', 'data', 'knowledge', 'parser', 'state', 'catalyst', 'emulator', 'calc', 'omens', 'odds', 'quality', 'validator', 'engine', 'advisor', 'prices', 'pricecheck', 'valuation', 'profit', 'classvalue', 'guides']) require('../src/' + m + '.js');
 const { Parser, Engine, Profit, Quality } = PCL, LG = Profit.Ledger;
 const test = (n, fn, real) => { if (real && !snap) return; total++; try { fn(); passed++; console.log('PASS ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     ')); } };
 const I = (c, r, b, m) => Parser.parse('Item Class: ' + c + '\nRarity: ' + r + '\nT\n' + b + '\n--------\nItem Level: 82\n--------\n' + m.join('\n'));
@@ -19,8 +19,8 @@ const cats = (an, sd) => an.target[sd].map(t => t.category).join(',');
 test('V611-E-1 no Essence of the Body on any armour base type; Prefixes stay open; belts and the Life purpose are unchanged', () => {
   const cases = [['Body Armours', 'Vile Robe', '105% increased Energy Shield'], ['Body Armours', 'Slipstrike Vest', '105% increased Evasion Rating'], ['Body Armours', 'Warlord Cuirass', '105% increased Armour'], ['Body Armours', 'Sleek Jacket', '105% increased Evasion and Energy Shield'],
     ['Gloves', 'Massive Mitts', '95% increased Armour'], ['Boots', 'Drakeskin Boots', '35% increased Movement Speed'], ['Boots', 'Sekhema Sandals', '35% increased Movement Speed'], ['Helmets', 'Freebooter Cap', '95% increased Evasion Rating']];
-  for (const [c, b, m] of cases) { const e = essence(ev(M(c, b, [m, '+42% to Fire Resistance']))); assert.ok(e.length, b); for (const x of e) { assert.equal(x.side, 'Suffix', b + ' ' + x.name); assert.match(x.category, /^res_/, b); } }
-  assert.ok(essence(ev(M('Belts', 'Heavy Belt', ['+42% to Fire Resistance']))).every(x => x.category === 'life'));
+  for (const [c, b, m] of cases) { const e = essence(ev(M(c, b, [m, '+42% to Fire Resistance']))); assert.ok(e.length, b); for (const x of e) { assert.equal(x.side, 'Suffix', b + ' ' + x.name); assert.match(x.category, /^(res_|rarity)/, b); /* 6.2.0: T1 Rarity on helmets */ } }
+  assert.ok(essence(ev(M('Belts', 'Heavy Belt', ['+42% to Fire Resistance']))).every(x => /^res_/.test(x.category))); // 6.2.0: belts too — see V62-E-1
   assert.ok(essence(ev(M('Body Armours', 'Slipstrike Vest', ['105% increased Evasion Rating', '+42% to Fire Resistance']), { purpose: 'life' })).every(x => x.category === 'life'));
 }, true);
 test('V611-T-1 targets: three defence Prefixes on a body armour and on an Energy Shield base; Life keeps one random slot elsewhere', () => {

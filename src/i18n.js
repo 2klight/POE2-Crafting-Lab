@@ -19,6 +19,7 @@
     'nav.g.money': ['Прибуток', 'Profit'], 'nav.g.craft': ['Перевірка крафту', 'Test a craft'], 'nav.g.ref': ['Довідник', 'Reference'],
     'nav.t.ledger': ['Журнал крафтів', 'Craft journal'], 'nav.t.prices': ['Курси валют', 'Currency prices'], 'nav.t.coach': ['Покроковий помічник', 'Step-by-step coach'],
     'nav.t.whatif': ['Порівняння маршрутів', 'Compare routes'], 'nav.t.batch': ['Масова симуляція', 'Batch simulation'], 'nav.t.export': ['Експорт плану', 'Export plan'],
+    'nav.t.value': ['Що цінується', 'What sells'],
     'nav.t.abyss': ['Моди Abyss', 'Abyss mods'], 'nav.t.explorer': ['База модів', 'Mod database'],
     'nav.tools': ['ІНСТРУМЕНТИ', 'TOOLS'],
     'nav.guides': ['Найкращі гайди', 'Best Guides'],

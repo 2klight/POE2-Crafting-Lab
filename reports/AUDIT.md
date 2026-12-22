@@ -222,3 +222,10 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 93 | The loss from a Life Prefix was invisible | `Profit.defencePotential` from base values and tiers. V611-P-1 |
 | 94 | A weak flat Life on Rare armour stayed while defence was missing | Quality `blocksTarget` for Life below the top quarter. V611-L-1 |
 | 95 | Three planned defence slots could not be searched one by one | Market target uses the finished Armour / Evasion / Energy Shield. V611-M-1 |
+| 96 | Final step: one rune, although body armours and two-handed weapons take two (user report); two equal runes were read as one | `RUNE_FINISH.limit`, `sockets()` splits merged rune lines. V62-S-1, V62-S-2, V53-RUNE-1/2 |
+| 97 | Talismans and traps had no profile, so no plan | `WEAPON_CLASSES`; own profiles for foci and sceptres. V62-P-1 |
+| 98 | Rings and gloves mixed mods of different buyers | `Quality.styleOf`, `profile.reject`. V62-B-1 |
+| 99 | Essence chosen by weight only: a T3 resistance over a T1 Rarity, Life on belts | `essenceGain`: weight × tier of the roll − what random adds bring anyway. V62-E-1 |
+| 100 | "+% to Maximum Resistance" counted as the resistance itself | Category `max_res`. V62-M-1 |
+| 101 | "+1 Charm Slot" was valued at 90; a 1.0 trade table lists such belts at 1 Chaos | Removed from `TRADE_VALUE` |
+| 102 | Guide claims were never checked against prices | `classvalue.js`: profile item vs the same item + mod, on the user's click; the result corrects the weights. V62-V-1…4, VALUE-CLASS 1–2 |

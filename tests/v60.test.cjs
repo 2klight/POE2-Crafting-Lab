@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), path = require('path');
 globalThis.PCL = {};
 const snap = process.env.PCL_SNAPSHOT; let passed = 0, failed = 0, total = 0;
 if (snap) require(path.resolve(snap));
-for (const m of ['i18n-dict', 'i18n', 'data', 'knowledge', 'parser', 'state', 'catalyst', 'emulator', 'calc', 'omens', 'odds', 'quality', 'validator', 'engine', 'advisor', 'prices', 'pricecheck', 'profit']) require('../src/' + m + '.js');
+for (const m of ['i18n-dict', 'i18n', 'data', 'knowledge', 'parser', 'state', 'catalyst', 'emulator', 'calc', 'omens', 'odds', 'quality', 'validator', 'engine', 'advisor', 'prices', 'pricecheck', 'profit', 'classvalue']) require('../src/' + m + '.js');
 const { Parser, Engine, Profit, Quality } = PCL, LG = Profit.Ledger;
 const test = (n, fn, real) => { if (real && !snap) return; total++; try { fn(); passed++; console.log('PASS ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     ')); } };
 const I = (c, r, b, m) => Parser.parse('Item Class: ' + c + '\nRarity: ' + r + '\nT\n' + b + '\n--------\nItem Level: 82\n--------\n' + m.join('\n'));

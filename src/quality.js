@@ -53,7 +53,22 @@
   };
 
   /** Purpose-adjusted profile weights (used for the 6/6 target composition too). */
-  function profileFor(itemClass, purpose, build, pool) {
+  // 6.2.0: a ring or a pair of gloves is sold to ONE buyer. The strong mods already on it decide which: an attack, a caster or a
+  // defence item — then the plan stops asking for the other buyer's mods. Sources: Guides Factory (rings, gloves), unstoppablepoe.com (rings).
+  const FLAT_ATTACK = /^Adds .* to Attacks$/, ELE_INC = /increased (Fire|Cold|Lightning|Chaos) Damage$/;
+  function styleOf(cls, mods, pool) {
+    if (!mods || !/^(Rings|Gloves)$/.test(cls || '')) return null;
+    const good = mods.filter(m => { if (!m.tier) return false; const f = pool && pool.families.find(x => x.id === m.family); return m.tier <= Math.max(1, Math.ceil((f ? f.tiers.length : 6) / 2)); }), line = m => (m.lines || []).join(' / ');
+    if (cls === 'Rings') {
+      if (good.some(m => FLAT_ATTACK.test(line(m)))) return 'attack';
+      if (good.some(m => ELE_INC.test(line(m)) || /Cast Speed/.test(line(m)))) return 'caster';
+      return null;
+    }
+    const off = good.filter(m => FLAT_ATTACK.test(line(m)) || /Attack Speed|Critical|to Level of all/.test(line(m))).length;
+    return off >= 2 || (off === 1 && good.length === 1) || good.some(m => FLAT_ATTACK.test(line(m))) ? 'attack' : null;
+  }
+
+  function profileFor(itemClass, purpose, build, pool, mods) {
     const base = Data.profileFor(itemClass);
     if (!base) return null;
     const p = { label: base.label, prefix: Object.assign({}, base.prefix), suffix: Object.assign({}, base.suffix), purpose: purpose || 'unknown', build: BUILDS[build] ? build : 'auto', itemClass: Data.normalizeClass(itemClass) };
@@ -74,6 +89,20 @@
       // how many Prefixes the defence takes: all of them on a body armour or an Energy Shield base; on the rest one stays for
       // a Life roll (a random one — never the Essence), on boots next to Movement Speed
       p.defenceSlots = p.itemClass === 'Body Armours' || kind.esOnly ? 3 : p.itemClass === 'Boots' ? 1 : 2;
+    }
+    const style = p.purpose === 'unknown' ? styleOf(p.itemClass, mods, pool) : null;
+    if (style === 'attack' && p.itemClass === 'Gloves') { // offence sells: resistances and Rarity add little to such gloves
+      p.style = style; p.defenceKind = null; p.prefix = { damage: 95, defence: 50, life: 45, mana: 10 }; Object.assign(p.suffix, { skill_level: 95, speed_attack: 85, crit: 85, res_fire: 55, res_cold: 55, res_lightning: 55, rarity: 30 });
+    }
+    if (style && p.itemClass === 'Rings') {
+      p.style = style;
+      if (style === 'attack') { p.prefix = { damage: 95, life: 55, mana: 10 }; p.suffix.speed_cast = 0; } else { p.prefix = { damage: 85, mana: 65, life: 60 }; Object.assign(p.suffix, { speed_cast: 90 }); }
+      p.reject = f => { const t = (f.text || []).join(' / '); return style === 'attack' ? ELE_INC.test(t) : FLAT_ATTACK.test(t); };
+    } else if (p.itemClass === 'Rings') p.reject = f => ELE_INC.test((f.text || []).join(' / ')); // no style yet: attack damage has the most buyers
+    // the user's own trade check (classvalue.js) corrects the guides: a mod buyers do not pay for stops being a goal
+    for (const e of (Data.marketProofFor ? Data.marketProofFor(p.itemClass) : [])) {
+      const w = e.category && p[e.side === 'Prefix' ? 'prefix' : 'suffix']; if (!w || /^res_/.test(e.category)) continue;
+      const cur = w[e.category] || 0; w[e.category] = e.ratio < 1.15 ? Math.min(cur, 30) : e.ratio >= 2 ? Math.max(cur, 85) : e.ratio >= 1.5 ? Math.max(cur, 70) : cur;
     }
     // Magic Find: Rarity of Items found becomes a main Suffix where the class can roll it (Essence of Opulence classes)
     if (purpose === 'mf' && /^(Boots|Gloves|Helmets|Rings|Amulets)$/.test(itemClass || '')) p.suffix.rarity = 95;
@@ -190,6 +219,8 @@
       // Data first: a mod that rolled on this base (in its pool, or tiered by the game's own Advanced text) is never
       // "wrong for the class" — e.g. "Adds # Fire damage to Attacks" on gloves. The hand-made table only lowers priority.
       const legal = !!fam || !!a.tier;
+      // 6.2.0: what the profile of this very item wants (weight ≥ 70) is a keeper, whatever the general table says; Life has its own rules
+      if (u >= 70 && a.category !== 'life' && (role === 'neutral' || role === 'conditional')) role = 'keep';
       if (role === 'replace' && legal) { role = 'conditional'; factors.roleFromTable = 'replace'; }
       factors.role = role;
       const score = Math.round(u * (0.6 + 0.25 * tq + 0.15 * roll));

@@ -118,6 +118,8 @@
     // 6.1.1: a buyer of armour counts the finished defence; the Life line of the hybrid comes on top
     { id: 'hybrid-defence-life', match: /^#% increased (Armour|Evasion|Energy Shield)[A-Za-z ]* \/ \+# to maximum Life$/i, to: 'defence', status: 'VERIFIED_DATA', note: 'local defence with a Life line' },
     { id: 'hybrid-defence-mana', match: /^#% increased (Armour|Evasion|Energy Shield)[A-Za-z ]* \/ \+# to maximum Mana$/i, to: 'defence', status: 'VERIFIED_DATA', note: 'local defence with a Mana line' },
+    // 6.2.0: "+#% to Maximum Fire Resistance" is another stat than "+#% to Fire Resistance"
+    { id: 'max-resistance', match: /^\+#% to (Maximum (Fire|Cold|Lightning|Chaos) Resistance|all Maximum (Elemental )?Resistances)$/i, to: 'max_res', status: 'VERIFIED_DATA', note: 'maximum resistance is not the resistance itself' },
     { id: 'hybrid-spirit', match: /^#% increased Spirit \/ \+# to maximum Mana$/i, to: 'spirit', status: 'VERIFIED_DATA', note: '% Spirit with a Mana line' }
   ];
   // ---------------------------------------------------------------- OMENS
@@ -290,20 +292,28 @@
     status: 'VERIFIED_DATA', source: 'repoe augments.json (RuneEnhanceGreater) + currencies (Artificer\'s Orb)',
     groups: {
       armour: { re: /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Foci)$/, effect: '18% increased Armour, Evasion and Energy Shield' },
-      martial: { re: /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans)/, effect: '18% increased Physical Damage' },
+      martial: { re: /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans|Traps)/, effect: '18% increased Physical Damage' },
       caster: { re: /^(Wands|Staves)$/, effect: '50% increased Spell Damage' }
     },
     groupFor(cls) { for (const [k, g] of Object.entries(this.groups)) if (g.re.test(cls || '')) return Object.assign({ key: k }, g); return null; },
+    // 6.2.0 (user report): body armours and two-handed weapons take two Augment Sockets, everything else one. Corrupted and
+    // Exceptional bases may show more — then the pasted item's own count wins. Source: maxroll.gg runes-and-soul-cores + 1.0 guides.
+    TWO: /^(Body Armours|Two Hand (Swords|Axes|Maces)|Quarterstaves|Warstaves|Staves|Bows|Crossbows|Talismans|Traps)$/, // talismans and traps carry the tags weapon + two_hand_weapon in the game data
+    limit(cls) { return this.TWO.test(cls || '') ? 2 : 1; },
     /** Sockets on the pasted item: total = "S" tokens of the Sockets line; filled ≈ rune lines (one line per rune). */
     sockets(item) {
       const total = ((item && item.sockets) || '').split(/\s+/).filter(x => /^S$/i.test(x)).length;
-      const filled = Math.min(total, ((item && item.runeMods) || []).length);
+      // two equal runes are one line in the item text ("36% increased …"): split the number into runes of the data (6.2.0)
+      const cls = item && Data.normalizeClass(item.itemClass), g = cls && RUNE_FINISH.groupFor(cls), own = cls && typeof Data.socketablesFor === 'function' ? Data.socketablesFor(cls) : [], list = own.length || !g ? own : [{ text: [g.effect] }];
+      const tpl = t => String(t).replace(/\((rune|augmented)\)/g, '').replace(/[\d.]+/g, '#').trim().toLowerCase(), first = t => parseFloat((String(t).match(/[\d.]+/) || [])[0]);
+      const runesIn = line => { const v = first(line), one = [...new Set(list.filter(x => (x.text || []).length === 1 && tpl(x.text[0]) === tpl(line)).map(x => first(x.text[0])))]; let sums = new Set([0]); for (let k = 1; k <= Math.max(1, total); k++) { sums = new Set([...sums].flatMap(a => one.map(b => Math.round((a + b) * 10) / 10))); if (sums.has(v)) return k; } return 1; };
+      const filled = Math.min(total, ((item && item.runeMods) || []).reduce((a, m) => a + runesIn(typeof m === 'string' ? m : (m.text || '')), 0));
       return { total, filled, free: total - filled };
     }
   };
   // ---- augment category → item classes (augments.json categories; explicit "target" lists win)
   const AUG_ARMOUR = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Targes|Crest Shields|Bucklers|Foci)$/;
-  const AUG_MARTIAL = /^(One Hand (Swords|Axes|Maces)|Two Hand (Swords|Axes|Maces)|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans)$/;
+  const AUG_MARTIAL = /^(One Hand (Swords|Axes|Maces)|Two Hand (Swords|Axes|Maces)|Bows|Crossbows|Quarterstaves|Warstaves|Spears|Flails|Daggers|Claws|Talismans|Traps)$/;
   const AUG_CASTER = /^(Wands|Staves)$/;
   const AUG_WORD = { mace: /Maces$/, maces: /Maces$/, sword: /Swords$/, axe: /Axes$/, bow: /^Bows$/, crossbow: /^Crossbows$/, spear: /^Spears$/, quarterstaff: /^(Quarterstaves|Warstaves)$/,
     talisman: /^Talismans$/, dagger: /^Daggers$/, claw: /^Claws$/, flail: /^Flails$/, staff: /^Staves$/, wand: /^Wands$/, sceptre: /^Sceptres$/, focus: /^Foci$/, buckler: /^Bucklers$/, targe: /^Targes$/, trap: /^Traps$/ };
@@ -408,16 +418,21 @@
   const PROFILES = {
     Boots:          { label: 'Boots', prefix: { speed: 100, life: 75, defence: 60, mana: 10 }, suffix: ARMOUR_SUFFIX },
     'Body Armours': { label: 'Body Armour', prefix: { life: 85, defence: 80, spirit: 70, mana: 10 }, suffix: ARMOUR_SUFFIX },
-    Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX) },
+    // 6.2.0: a helmet sells by defence, then Critical Hit Chance, Rarity, resistances and minion levels (Guides Factory, ES helmets 1.0)
+    Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { rarity: 80, crit: 60 }) },
     Gloves:         { label: 'Gloves', prefix: { life: 80, defence: 70, damage: 40, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { speed_attack: 40 }) },
-    Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX) },
-    Rings:          { label: 'Ring', prefix: { life: 75, damage: 50, mana: 35 }, suffix: { res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, res_chaos: 50, speed_attack: 40, speed_cast: 40, rarity: 20 } },
-    Amulets:        { label: 'Amulet', prefix: { life: 75, spirit: 70, defence: 50, damage: 45, mana: 35 }, suffix: { skill_level: 100, res_fire: 80, res_cold: 80, res_lightning: 80, attribute: 35, crit: 55, res_chaos: 45, speed_cast: 40, rarity: 20 } },
+    Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, block: 55, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { max_res: 85 }) },
+    // 6.2.0: flat attack damage is what a ring sells for (unstoppablepoe.com 1.0: three T1 damage mods 49 Divine, Life + three resistances about 1)
+    Rings:          { label: 'Ring', prefix: { damage: 85, life: 70, mana: 35 }, suffix: { res_fire: 80, res_cold: 80, res_lightning: 80, res_all: 80, attribute: 35, res_chaos: 50, speed_attack: 40, speed_cast: 50, rarity: 60 } },
+    Amulets:        { label: 'Amulet', prefix: { spirit: 90, life: 65, defence: 55, damage: 45, mana: 35 }, suffix: { skill_level: 100, crit: 85, res_all: 80, res_fire: 75, res_cold: 75, res_lightning: 75, attribute: 35, res_chaos: 45, speed_cast: 40, rarity: 45 } },
     Belts:          { label: 'Belt', prefix: { life: 85, defence: 45, mana: 20 }, suffix: { res_fire: 85, res_cold: 85, res_lightning: 85, attribute: 30, res_chaos: 45, stun: 25 } },
     // skill_level (+# to Level of all Attack Skills — Perfect Essence of Battle) is the top attack-weapon suffix; it only becomes a target where the class has that Essence.
     Weapons:        { label: 'Weapon', prefix: { damage: 100, mana: 10 }, suffix: { skill_level: 100, speed_attack: 90, crit: 80, speed_cast: 60, attribute: 25 } },
     // 1.0: "+# to Level of all Spell Skills" on wands / staves / foci / sceptres is a PREFIX (reference 1.0 + imported pool).
     Casters:        { label: 'Caster weapon', prefix: { skill_level: 100, damage: 90, spirit: 70, defence: 60, mana: 30 }, suffix: { speed_cast: 85, crit: 70, attribute: 25, mana: 20 } },
+    // 6.2.0: a focus and a sceptre are not wands — their own pools (Energy Shield, resistances; minion levels, Spirit, allies)
+    Foci:           { label: 'Focus', prefix: { skill_level: 100, defence: 80, damage: 70, mana: 35 }, suffix: { speed_cast: 85, crit: 75, res_fire: 50, res_cold: 50, res_lightning: 50, res_chaos: 30, mana_regen: 20, attribute: 25 } },
+    Sceptres:       { label: 'Sceptre', prefix: { skill_level: 100, spirit: 95, skill_mech: 60, mana: 30 }, suffix: { life: 60, res_all: 55, speed_attack: 50, speed_cast: 50, crit: 50, skill_mech: 40, attribute: 25, mana_regen: 20 } },
     Jewels:         { label: 'Jewel', prefix: {}, suffix: {}, note: _T('Профиль Jewel требует ручной настройки: пул Jewel не загружен.') }
   };
   /**
@@ -432,9 +447,17 @@
     Boots: [[/increased Rarity of Items found/, 55]],
     Rings: [[/^Adds # to # .*to Attacks/, 70], [/increased (Fire|Cold|Lightning|Chaos) Damage$/, 65], [/increased Cast Speed/, 65], [/increased Rarity of Items found/, 70]],
     Amulets: [[/to Level of all .*Skills/, 100], [/increased Critical Hit Chance|Critical Damage Bonus/, 75], [/increased Spell Damage/, 65], [/increased Rarity of Items found/, 70]],
-    Belts: [[/Charm Slot/, 90]]
+    // Belts: "+1 Charm Slot" was here until 6.2.0 — a 1.0 trade table (junhots.com, 19 Dec) lists thousands of such belts at 1 Chaos
+    Bows: [[/Surpassing chance to fire an additional Projectile/, 80]], Quivers: [[/Surpassing chance to fire an additional Projectile/, 75], [/increased Damage with Bow Skills/, 80]],
+    Sceptres: [[/increased Spirit$/, 95], [/to Level of all Minion Skills/, 100]]
   };
-  const tradeValue = (cls, lines) => { const t = (lines || []).map(x => String(x).replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+#/, '+#')); const r = (TRADE_VALUE[cls] || []).find(([re]) => t.length === 1 && re.test(t[0])); return r ? r[1] : 0; };
+  const tradeValue = (cls, lines) => { const t = (lines || []).map(x => String(x).replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+#/, '+#')); const r = (TRADE_VALUE[cls] || []).find(([re]) => t.length === 1 && re.test(t[0])), m = t.length === 1 ? marketRatio(cls, t[0]) : null;
+    if (m !== null) return m < 1.15 ? 0 : m >= 1.5 ? Math.max(r ? r[1] : 0, 80) : r ? r[1] : 0; // the user's own trade check beats the guides
+    return r ? r[1] : 0; };
+  /** Measured on the trade by the user's own check (classvalue.js): class → [{ re, category, side, ratio }]. */
+  let marketProof = {};
+  const setMarketProof = p => { marketProof = p || {}; };
+  const marketRatio = (cls, tpl) => { const e = (marketProof[cls] || []).find(x => x.re.test(tpl)); return e ? e.ratio : null; };
   // Approximate maximum defences of a slot at 20% quality on ordinary bases (Mobalytics pricing guide): the closer, the dearer.
   const DEFENCE_MAX = { 'Body Armours': { es: 1100, ev: 2700, ar: 3400 }, Helmets: { es: 620, ev: 1700, ar: 1900 }, Boots: { es: 480, ev: 1400, ar: 1450 }, Gloves: { es: 380, ev: 1100, ar: 1100 } };
   /** What the base defends with, read from its own Prefix pool: { es, ev, ar, esOnly } or null (jewellery, no pool). */
@@ -452,7 +475,7 @@
     for (const [k, , id] of keys) out[id] = ((stats[k].min + stats[k].max) / 2 + (flat[k] || 0)) * inc / 100 * 1.2;
     return out;
   };
-  const WEAPON_CLASSES = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|Quivers|Foci)/i;
+  const WEAPON_CLASSES = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|Quivers|Foci|Talismans|Traps)/i;
   const CLASS_ALIASES = { 'Body Armour': 'Body Armours', Helmet: 'Helmets', Shield: 'Shields', Ring: 'Rings', Amulet: 'Amulets', Belt: 'Belts', Jewel: 'Jewels', Glove: 'Gloves' };
   const UNSUPPORTED_CLASSES = /^(Stackable Currency|Currency|Skill Gems|Support Gems|Uncut|Waystones|Tablets|Relics|Charms|Flasks|Life Flasks|Mana Flasks|Map Fragments|Omen|Socketable|Runes)/i;
 
@@ -460,7 +483,7 @@
     speed: 'Movement Speed', life: 'Life', mana: 'Mana', defence: 'Defence', damage: 'Damage', res_fire: 'Fire Resistance', res_cold: 'Cold Resistance', res_lightning: 'Lightning Resistance',
     res_chaos: 'Chaos Resistance', attribute: 'Attributes', regen: 'Life Regeneration', stun: 'Stun Threshold', rarity: 'Item Rarity', ailment: 'Ailment Duration',
     utility: 'Utility', abyssal_mark: 'Mark of the Abyssal Lord', defence_utility: 'Armour vs Elemental', speed_attack: 'Attack Speed', speed_cast: 'Cast Speed', crit: 'Critical',
-    res_all: 'All Elemental Resistances', mana_regen: 'Mana Regeneration', skill_level: 'Skill Levels', accuracy: 'Accuracy', leech: 'Leech', spirit: 'Spirit', minion: 'Minions'
+    res_all: 'All Elemental Resistances', mana_regen: 'Mana Regeneration', skill_level: 'Skill Levels', accuracy: 'Accuracy', leech: 'Leech', spirit: 'Spirit', minion: 'Minions', max_res: 'Maximum Resistances', block: 'Block', skill_mech: 'Skill mechanics'
   };
 
   // ---------------------------------------------------------------- CRAFTING_RULES (versioned)
@@ -513,7 +536,7 @@
     ORB_TIERS,
     orbTiers(base) { return (ORB_TIERS[base] || [base]).map(id => CURRENCIES.find(c => c.id === id)).filter(Boolean); },
     GAME_VERSION, DATA_SNAPSHOT, SOURCES, CAPACITY, CURRENCIES, OMENS, ESSENCES, ITEM_BASES, POOLS, GENERIC, PROFILES, CATEGORY_LABELS, CRAFTING_RULES,
-    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
+    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, setMarketProof, marketProofFor: cls => marketProof[cls] || [], DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
     forgeMaterial(id) { return FORGE_MATERIALS.find(f => f.id === id) || null; },
     forgeFor(itemClass) { const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') && c !== 'Quivers' ? 'Weapons' : c; return FORGE_MATERIALS.filter(f => f.classes.includes(cls)); },
     bone(id) { return BONES.find(b => b.id === id) || null; },

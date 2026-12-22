@@ -1202,6 +1202,10 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
   }
   function budgetState() { try { return JSON.parse(localStorage.getItem('pcl-budget-v1') || '{}'); } catch (e) { return {}; } }
   function saveBudget(b) { try { localStorage.setItem('pcl-budget-v1', JSON.stringify(b)); } catch (e) { /* ignore */ } }
+  // the user's own trade check of the guides (6.2.0) corrects the weights; it belongs to one league
+  let proofLeague = null; const applyProof = () => { const l = S.priceClient.state.league || null; if (l === proofLeague && proofLeague !== null) return false; proofLeague = l; try { PCL.ClassValue.apply(localStorage, l); } catch (e) { /* storage is optional */ } return true; };
+  applyProof();
+  S.priceClient.onChange(() => { if (applyProof() && S.rev) recompute(); });
   S.priceClient.onChange(() => { renderPriceChip(); if (S.an && S.an.canPlan) { renderPlan(S.an); wireIcons($('#planCard')); } });
   // ------------------------------------------------------------------ CLIPBOARD (after the game's own Ctrl+C; no game memory access)
   // Read only after a clear manual action (button / Ctrl+Shift+V); the clipboard is never monitored.

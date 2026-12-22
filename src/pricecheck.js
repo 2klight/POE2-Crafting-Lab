@@ -282,7 +282,9 @@
     const summary = buckets.map(b => ({ label: b.label, min: b.min, total: b.total, note: b.note }))
       .concat(Object.keys(equipment).map(k => ({ label: EQ_LABEL[k], min: equipment[k].min, total: eq[k], q20: k !== 'edps' && q.factor !== 1 ? { now: raw[k], quality: q.now } : null })))
       .concat(singles.map(u => ({ label: u.line.replace(LINE_TAG, '').replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, ''), min: u.min })));
-    const query = { query: { status: { option: o.status || 'securable' }, type: item.baseType, stats, filters: filtersObj }, sort: { price: 'asc' } };
+    // a class-wide search (classvalue.js) uses the site's category filter; if the site refuses it, the named base is searched instead
+    const byCat = item.tradeCategory && !o.noCategory; if (byCat) filtersObj.type_filters.filters.category = { option: item.tradeCategory };
+    const query = { query: Object.assign({ status: { option: o.status || 'securable' } }, byCat ? {} : { type: item.baseType }, { stats, filters: filtersObj }), sort: { price: 'asc' } };
     return { query, used, skipped, junkLeft, addons, extraLines, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped, q20: q };
   }
 
@@ -396,7 +398,8 @@
           try { r = await post(q); }
           catch (e) {
             if (e.code !== 'http' || tries >= 2 || !(e.upstream === 400 || /invalid|unknown|option|filter|query|complex/i.test(e.message || ''))) throw e; // only a refused query is retried
-            if (/status/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';
+            if (item.tradeCategory && !qo.noCategory) qo.noCategory = true;
+            else if (/status/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';
             else if (Object.keys(q.equipment || {}).length) { equipOK = false; qo.equipment = false; }
             else if ((q.buckets || []).length && !qo.legacy) { sumsOK = false; qo.legacy = true; }
             else if (/option|invalid query/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';

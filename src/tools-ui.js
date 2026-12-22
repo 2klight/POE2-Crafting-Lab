@@ -20,6 +20,7 @@
 
   const TOOLS = {
     ledger: { get title() { return U('nav.t.ledger'); }, render: renderLedger },
+    value: { get title() { return U('nav.t.value'); }, render: renderValue },
     prices: { get title() { return U('nav.t.prices'); }, render: renderPrices },
     coach: { get title() { return U('nav.t.coach'); }, render: renderCoach },
     whatif: { get title() { return U('nav.t.whatif'); }, render: renderWhatIf },
@@ -671,6 +672,61 @@
   if (S.priceClient) S.priceClient.onChange(() => { if (T.active === 'prices') renderPrices(); });
 
   // ===================================================================== CRAFT JOURNAL (6.0.0): real money, real hit rate
+  // ------------------------------------------------------------------ What sells (6.2.0): guides per item type + the user's own trade check
+  const V = { open: null, run: null, stop: false, note: '' };
+  const CV = () => root.PCL.ClassValue;
+  const valueLeague = () => (S.priceClient && S.priceClient.state.league) || null;
+  function renderValue() {
+    const el = panel('value'), C = CV(), d = C.load(localStorage), avail = S.tradeClient && S.tradeClient.available, en = I18N && I18N.lang === 'en';
+    const book = S.priceClient ? S.priceClient.book() : null, cpd = book && book.chaosPerDivine;
+    const mon = v => v === null || v === undefined ? '—' : (cpd && v >= cpd ? num(v / cpd) + ' Divine' : num(v) + ' Chaos');
+    const stale = d.league && valueLeague() && d.league !== valueLeague();
+    const cur = S.an && S.an.item ? Data.normalizeClass(S.an.item.itemClass) : null;
+    if (V.open === null) { const m = C.CLASSES.find(x => x.cls === cur); V.open = m ? m.id : ''; }
+    const VT = { yes: _T('подтверждено'), weak: _T('слабо'), no: _T('не подтверждено'), few: _T('мало лотов') };
+    const li = a => a.map(x => '<li>' + esc(x) + '</li>').join('');
+    const card = c0 => {
+      const r = stale ? null : d.classes[c0.id], done = r ? c0.claims.filter(x => r.claims[x.id]) : [], ok = done.filter(x => r.claims[x.id].verdict === 'yes').length, bad = done.filter(x => r.claims[x.id].verdict === 'no').length;
+      const state = V.run === c0.id ? _T('идёт проверка…') : r ? _T('подтверждено ') + ok + _T(' из ') + done.length + (bad ? _T(', нет: ') + bad : '') : c0.unproven ? _T('без цен в гайдах') : _T('трейд не проверен');
+      const rows = r ? c0.claims.map(x => { const y = r.claims[x.id]; return y ? '<tr><td>' + (/^[+]/.test(LL(x.label)) ? '' : '+ ') + esc(LL(x.label)) + '</td><td class="r">' + esc(mon(y.chaos)) + '</td><td class="r">' + (y.ratio === null ? '—' : '×' + num(y.ratio)) + '</td><td class="r">' + y.total + '</td><td class="vv ' + y.verdict + '">' + esc(VT[y.verdict]) + '</td></tr>' : ''; }).join('') : '';
+      return '<details class="vcls" data-v="' + esc(c0.id) + '"' + (V.open === c0.id ? ' open' : '') + '><summary><b>' + esc(LL(c0.name)) + '</b><span>' + esc(LL(c0.core)[0]) + '</span><em class="' + (r ? (bad > ok ? 'no' : ok ? 'yes' : '') : '') + '">' + esc(state) + '</em></summary>' +
+        '<div class="vbody"><div class="vcols"><section><h4>' + esc(_T('Основа цены')) + '</h4><ul>' + li(LL(c0.core)) + '</ul></section><section><h4>' + esc(_T('Поднимает цену')) + '</h4><ul>' + li(LL(c0.plus)) + '</ul></section><section><h4>' + esc(_T('Не платят')) + '</h4><ul>' + li(LL(c0.minus)) + '</ul></section></div>' +
+        '<p class="vrare"><b>Magic → Rare.</b> ' + esc(LL(c0.rare)) + '</p>' +
+        (c0.evidence.length ? '<ul class="vev">' + c0.evidence.map(e => '<li>' + esc(LL(e)) + ' <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.src) + '</a> <small>' + esc([e.date || _T('без даты'), e.patch !== '—' ? e.patch : ''].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>' : '<p class="muted small">' + esc(_T('Гайда с ценами для этого вида мы не нашли: опирайтесь на проверку трейда.')) + '</p>') +
+        (r ? '<table class="lgtable vtable"><tr><th>' + esc(_T('База сравнения: ')) + esc(LL(c0.profileLabel)) + '</th><th class="r">' + esc(_T('Цена')) + '</th><th class="r">' + esc(_T('К базе')) + '</th><th class="r">' + esc(_T('Лотов')) + '</th><th class="r"></th></tr><tr><td>' + esc(_T('без добавки')) + '</td><td class="r">' + esc(mon(r.base.chaos)) + '</td><td class="r">×1</td><td class="r">' + r.base.total + '</td><td></td></tr>' + rows + '</table><p class="muted small">' + esc(_T('Проверено: ') + new Date(r.at).toLocaleString(I18N ? I18N.locale() : undefined)) + '</p>' : '') +
+        '<div class="pcbtns"><button class="btn mini primary" data-vrun="' + esc(c0.id) + '"' + (!avail || V.run ? ' disabled' : '') + '>' + esc(r ? _T('Проверить снова') : _T('Проверить на трейде')) + '</button>' +
+        c0.guides.map(g => { const x = root.PCL.Guides.GUIDES.find(y => y.id === g); return x ? '<a class="btn mini ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + '</a>' : ''; }).join('') +
+        (c0.page ? '<a class="btn mini ghost" href="' + esc(c0.page) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Шаги по орбам (RankedBoost)')) + '</a>' : '') + '</div></div></details>';
+    };
+    el.innerHTML = '<p class="muted">' + esc(_T('За что платят на каждом виде предмета: сначала гайды, потом проверка вашим трейдом. Проверка сравнивает цену предмета без мода и с ним. Подтверждённые и опровергнутые моды сразу меняют оценку и план.')) + '</p>' +
+      '<div class="pcbtns vtop">' + (V.run ? '<button class="btn" data-vstop="1">' + esc(_T('Остановить')) + '</button>' : '<button class="btn primary" data-vall="1"' + (avail ? '' : ' disabled') + '>' + esc(_T('Проверить все виды')) + '</button>') +
+      (Object.keys(d.classes).length ? '<button class="btn ghost" data-vcopy="1">' + esc(_T('Скопировать отчёт')) + '</button>' : '') + '<span class="muted small" id="vNote">' + esc(V.note || (avail ? _T('Сайт ограничивает частоту запросов: полная проверка идёт долго, её можно остановить.') : _T('Проверка на трейде работает в приложении для Windows (EXE).'))) + '</span></div>' +
+      (stale ? '<p class="muted small">' + esc(_T('Прошлая проверка была в другой лиге и не учитывается: ') + d.league) + '</p>' : '') + '<div class="vlist">' + C.CLASSES.map(card).join('') + '</div>';
+    el.querySelectorAll('details.vcls').forEach(x => x.addEventListener('toggle', () => { if (x.open) V.open = x.dataset.v; else if (V.open === x.dataset.v) V.open = ''; }));
+    el.querySelectorAll('[data-vrun]').forEach(b => b.addEventListener('click', () => runValue([b.dataset.vrun])));
+    const all = el.querySelector('[data-vall]'); if (all) all.addEventListener('click', () => runValue(C.CLASSES.map(x => x.id)));
+    const stop = el.querySelector('[data-vstop]'); if (stop) stop.addEventListener('click', () => { V.stop = true; stop.disabled = true; });
+    const cp = el.querySelector('[data-vcopy]'); if (cp) cp.addEventListener('click', () => { const t = C.report(C.load(localStorage), en ? 'en' : 'uk'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => UI.toast(_T('Отчёт скопирован.'))).catch(() => UI.toast(_T('Не удалось скопировать.'))); });
+  }
+  async function runValue(ids) {
+    const C = CV(), PC = root.PCL.PriceCheck; if (V.run || !S.tradeClient.available) return;
+    V.stop = false; const league = valueLeague(), again = () => { if (T.active === 'value') renderValue(); };
+    const check = async (spec, key) => { const r = await S.tradeClient.check(spec, { fingerprint: key + '|' + Date.now(), ninjaLeague: league || '', noRelax: true }); const sm = PC.summarize(r.listings, S.priceClient.book(), r.names); return { chaos: sm.estimateChaos, total: r.total || 0, sample: sm.sample, url: r.searchUrl, skipped: r.skipped || [], noEquip: !Object.keys(r.equipment || {}).length }; };
+    const note = t => { V.note = t; const n = $('#vNote'); if (n) n.textContent = t; };
+    try {
+      for (let i = 0; i < ids.length && !V.stop; i++) {
+        const c0 = C.CLASSES.find(x => x.id === ids[i]); V.run = c0.id; if (ids.length === 1) V.open = c0.id; again();
+        const head = (ids.length > 1 ? (i + 1) + '/' + ids.length + ' · ' : '') + LL(c0.name);
+        let res;
+        try { res = await C.run(c0, { check, cancelled: () => V.stop, onStep: (d0, cl, wait) => note(head + (cl ? ': ' + LL(cl.label) : '') + (wait ? _T(' · трейд просит подождать, с: ') + wait : '')) }); }
+        catch (e) { if (e.code === 'cancelled') break; if (e.code === 'rate_limited' || e.code === 'no-service') throw e; continue; } // one class failed: go on with the next
+        const d = C.load(localStorage); if (league && d.league !== league) { d.league = league; d.classes = {}; } d.classes[c0.id] = res; C.save(localStorage, d);
+        C.apply(localStorage, league); V.changed = true;
+      }
+      note(V.stop ? _T('Остановлено. Готовые результаты сохранены.') : _T('Проверка закончена.'));
+    } catch (e) { note(e.code === 'rate_limited' ? _T('Трейд временно ограничил запросы. Продолжите позже.') : _T('Трейд не ответил. Попробуйте позже.')); }
+    V.run = null; V.stop = false; if (V.changed && S.rev) UI.recompute(); V.changed = false; again(); // once, so that the plan does not add its own searches in between
+  }
   function renderLedger() {
     const el = panel('ledger'), LG = root.PCL.Profit.Ledger, d = LG.load(localStorage), sm = LG.summary(d);
     const book = S.priceClient ? S.priceClient.book() : null, cpd = book && book.chaosPerDivine;

@@ -190,7 +190,7 @@
     const left = an.item.mods.filter((m, i) => !m.unrevealed && !m.marker && !(step.marked && step.marked.has(i))), onFam = new Set(left.map(m => m.family).filter(Boolean)), onGroup = new Set(left.map(m => m.group).filter(Boolean));
     for (const id of ids) {
       const f = an.pool.families.find(x => x.id === id) || special.find(x => x.id === id);
-      if (!f || !f.text || !f.text.length) continue;
+      if (!f || !f.text || !f.text.length || (an.profile && an.profile.reject && an.profile.reject(f))) continue;
       if (onFam.has(f.id) || (f.group && onGroup.has(f.group))) continue; // already on the item: this group cannot roll twice
       if (phys && /Fire|Cold|Lightning|Elemental/.test(f.text.join(' ')) && !/Physical/.test(f.text.join(' '))) continue;
       const usable = f.tiers.filter(t => (!ilvl || t.ilvl <= ilvl) && t.ilvl >= min);

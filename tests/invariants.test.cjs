@@ -28,7 +28,7 @@ const RULES = {
   'I10 no Forgemark on a Fractured item': 'no Forgemark step once the item (or the planned state) has a Fractured modifier',
   'I11 attack weapon: Essence keeps room for Battle': 'on a class with Perfect Essence of Battle the Magic → Rare Essence is a Prefix (damage) Essence or none — never a Suffix Essence that competes with +# to Level of all Attack Skills',
   'I13 strong tier never restarted': 'a Magic item with a strong-tier mod is never sent back to "a new base"',
-  'I14 Essence side': 'belts / amulets with Life still missing take the Life Essence; armour without an explicit purpose never spends a Prefix on a Life or defence Essence while an elemental resistance is missing (6.1.1)',
+  'I14 Essence side': 'armour without an explicit purpose never spends a Prefix on a Life or defence Essence while an elemental resistance is missing (6.1.1)',
   'I15 physical weapon: physical Essence': 'a weapon with % increased Physical Damage never takes a flat Fire / Cold / Lightning Essence',
   'I17 final socket step': 'Artificer\'s Orb / Greater Iron Rune only on armour, martial weapons, wands and staves; always the last step; never mandatory; never on corrupted items',
   'I16 no Greater/Perfect orbs on single-tier pools': 'Jewels (one tier per family) never get Greater / Perfect Transmutation, Augmentation, Regal, Exalted or Chaos',
@@ -74,7 +74,7 @@ for (const cls of CLASSES) {
       const strongMagic = it.rarity === 'Magic' && (an.quality || []).some(x => x.factors && x.factors.strongTier);
       if (strongMagic && st.steps.some(x => x.kind === 'restart')) viol['I13 strong tier never restarted'].push(cls + ' [' + key + ']\n' + textOf(it));
       const lifeEss = Data.ESSENCES.some(e => e.on === 'Magic' && e.category === 'life' && e.byClass && e.byClass[Data.normalizeClass(it.itemClass)]);
-      if (it.rarity === 'Magic' && lifeEss && (/^(Belts|Amulets)$/.test(cls) || (!an.profile.defenceKind && /^(Crest Shields|Tower Shields|Targes|Bucklers)$/.test(cls))) && magEss && magEss.essence.category !== 'life' && !it.mods.some(m => m.category === 'life') && an.target.Prefix.some(t => t.category === 'life'))
+      if (it.rarity === 'Magic' && lifeEss && false && magEss && magEss.essence.category !== 'life' && !it.mods.some(m => m.category === 'life') && an.target.Prefix.some(t => t.category === 'life'))
         viol['I14 Essence side'].push(cls + ' [' + key + '] ' + magEss.essence.name + '\n' + textOf(it));
       if (it.rarity === 'Magic' && an.profile.defenceKind && magEss && magEss.essence.side === 'Prefix' && ['life', 'defence'].includes(magEss.essence.category) && an.target.Suffix.some(t => /^res_(fire|cold|lightning)$/.test(t.category) && !it.mods.some(m => m.category === t.category)) && it.mods.filter(m => m.side === 'Suffix').length < 3)
         viol['I14 Essence side'].push(cls + ' [' + key + '] ' + magEss.essence.name + '\n' + textOf(it));

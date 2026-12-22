@@ -804,3 +804,12 @@ body.hasitem .btn.primary#update{background:var(--n14);border-color:var(--n22);c
 .checkpt .chance b{color:var(--n98);font:600 16px var(--ui);margin-right:4px}.chance .pay{display:block;color:var(--n84)}.chance .pay.down{color:var(--r72)}.chance small{display:block;font:400 12px var(--ui);color:var(--n56)}
 .stepodds{margin-right:12px;font:500 12px var(--ui);color:var(--n84);font-variant-numeric:tabular-nums}
 .ivtext .ivalt{color:var(--b80);font-size:13px}
+/* 6.2 — what sells */
+.vtop{align-items:center;margin:12px 0 16px}.vlist{border-top:1px solid var(--n16)}
+.vcls{border-bottom:1px solid var(--n16)}.vcls>summary{display:grid;grid-template-columns:220px 1fr auto;gap:16px;align-items:baseline;padding:12px 4px;cursor:pointer;list-style:none}.vcls>summary::-webkit-details-marker{display:none}
+.vcls>summary:hover{background:var(--n12)}.vcls>summary b{color:var(--n98);font:600 15px var(--ui)}.vcls>summary span{color:var(--n76);font:400 13px var(--ui)}.vcls>summary em{font:500 12px var(--ui);color:var(--n56)}
+.vcls>summary em.yes,.vv.yes{color:var(--g72)}.vcls>summary em.no,.vv.no{color:var(--r72)}.vv.weak{color:var(--n84)}.vv.few{color:var(--n56)}
+.vbody{padding:4px 4px 18px}.vcols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.vcols h4{margin:0 0 6px;font:600 13px var(--ui);color:var(--n84)}.vcols ul,.vev{margin:0;padding-left:18px;font:400 14px/1.5 var(--ui);color:var(--n84)}
+.vrare{margin:14px 0;font:400 14px/1.5 var(--ui);color:var(--n84);max-width:80ch}.vev{margin-bottom:12px;color:var(--n76);max-width:90ch}.vev small{color:var(--n56)}.vtable{margin-top:8px}.vbody .pcbtns{margin-top:12px;flex-wrap:wrap}
+@media (max-width:900px){.vcls>summary{grid-template-columns:1fr auto}.vcls>summary span{grid-column:1/-1;order:3}.vcols{grid-template-columns:1fr}}
+.vev a{color:var(--b80);text-underline-offset:2px}.vev a:hover{color:var(--n98)}

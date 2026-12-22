@@ -24,12 +24,16 @@ const runeOf = an => { const p = an.strategies && an.strategies[an.recommended];
     assert.ok(r.optional && r.finishing && r.needsSocket);
     assert.match(r.effect, /18% increased Armour, Evasion and Energy Shield/);
     for (const k of ['safe', 'optimal', 'high']) assert.ok(an.strategies[k].steps.some(s => s.kind === 'rune'), k);
-    assert.match(Advisor.describeStep(r, an).title, /Artificer's Orb \+ Greater Iron Rune/);
+    // 6.2.0 (user report): a body armour has two sockets, so the step adds and fills both
+    assert.deepEqual(r.components.map(c => c.qty), [2, 2]);
+    assert.match(Advisor.describeStep(r, an).title, /2 × Artificer's Orb \+ 2 × Greater Iron Rune/);
   });
   await test('V53-RUNE-2 free socket: rune only; filled socket: no step', () => {
-    const free = runeOf(Engine.evaluate(item('Body Armours', 'Rusted Cuirass', BODY, 'Sockets: S \n--------\n')));
-    assert.deepEqual(free.components.map(c => c.id), ['greater_iron_rune']); assert.equal(free.needsSocket, false);
-    const full = Engine.evaluate(item('Body Armours', 'Rusted Cuirass', ['18% increased Armour, Evasion and Energy Shield (rune)', '--------'].concat(BODY), 'Sockets: S \n--------\n'));
+    const free = runeOf(Engine.evaluate(item('Body Armours', 'Rusted Cuirass', BODY, 'Sockets: S S \n--------\n')));
+    assert.deepEqual(free.components.map(c => c.id), ['greater_iron_rune']); assert.equal(free.needsSocket, false); assert.equal(free.components[0].qty, 2);
+    const one = runeOf(Engine.evaluate(item('Body Armours', 'Rusted Cuirass', BODY, 'Sockets: S \n--------\n')));
+    assert.deepEqual(one.components.map(c => c.id + c.qty), ['artificer_s_orb1', 'greater_iron_rune2']);
+    const full = Engine.evaluate(item('Body Armours', 'Rusted Cuirass', ['36% increased Armour, Evasion and Energy Shield (rune)', '--------'].concat(BODY), 'Sockets: S S \n--------\n')); // two equal runes = one line
     assert.equal(runeOf(full), undefined);
   });
   await test('V53-RUNE-3 weapons and casters get their own effect; rings, amulets, belts, sceptres, quivers get none', () => {
