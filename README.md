@@ -34,7 +34,7 @@
 - **Windows may show a SmartScreen warning.** The installer is not signed with a paid Microsoft certificate. Choose *More info → Run anyway*, or check the file against `SHA256SUMS.txt` in the release first.
 - **It does not touch the game.** It doesn't read game memory, change game files or press keys for you. It reads the clipboard only when you press the hotkey or the paste button.
 - **No account needed.** It never asks for your Path of Exile login, cookies or POESESSID.
-- **What it connects to:** poe.ninja for currency prices, RePoE for game data, the official trade site for item prices, and GitHub for updates.
+- **What it connects to:** poe.ninja for currency prices, RePoE for game data, the official trade site for item prices (only when you press a button, unless you turn the automatic check on), and GitHub for updates.
 - **Chances are estimates.** GGG does not publish mod weights, so the app uses community measurements and shows a range.
 
 ## Found bad advice?

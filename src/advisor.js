@@ -66,6 +66,11 @@
   }
 
 
+  /** 7.0.3: the better orb that waits for the item's price, and the item price from which it pays. */
+  function dearText(orb) {
+    const v = orb.rows.filter(r => r.why === 'value_unknown').pop();
+    return v.name + _T(' стоит ') + Math.round(v.price) + _T(' Chaos, а цена предмета неизвестна. ') + (typeof v.paysFrom !== 'number' ? _T('Шанс на хороший мод он здесь не повышает.') : _T('Он окупается, если предмет уже стоит примерно от ') + Math.max(1, Math.round(v.paysFrom)) + ' Chaos.');
+  }
   /** Why this Normal / Greater / Perfect version (a higher version narrows the pool; it never guarantees a tier or mod). */
   function orbWhy(orb, an) {
     if (!orb) return '';
@@ -73,14 +78,16 @@
     const hi = orb.rows.slice(1).find(r => r.why && r.why !== 'narrower_pool' && r.why !== 'higher_level_filler') || orb.rows[1];
     const cnt = r => r && r.total !== null ? r.targets + _T(' из ') + r.total : '—';
     const cats = arr => list(arr.map(L));
+    const tail = ch !== n0 && orb.rows.some(r => r.why === 'value_unknown') ? ' ' + dearText(orb) : '';
     switch (ch.why) {
-      case 'narrower_pool': return ch.name + _T(': минимальный уровень мода ') + ch.minLevel + _T('; целевых модов в пуле ') + cnt(ch) + _T(' (у обычной версии ') + cnt(n0) + _T(') — низкие тиры исключены, ни одна цель не теряется.');
+      case 'narrower_pool': return ch.name + _T(': минимальный уровень мода ') + ch.minLevel + _T('; целевых модов в пуле ') + cnt(ch) + _T(' (у обычной версии ') + cnt(n0) + _T(') — низкие тиры исключены, ни одна цель не теряется.') + tail;
       case 'higher_level_filler': return ch.name + _T(': целей для этого слота нет — более высокий минимальный уровень даёт более сильный мод-заполнитель.');
       case 'ilvl': return _T('Обычная версия: Item Level ') + ((an && an.item && an.item.itemLevel) || '?') + _T(' ниже минимального уровня мода у ') + (hi ? hi.name : 'Greater') + '.';
       case 'loses_target': return _T('Обычная версия: ') + (hi ? hi.name : 'Greater') + _T(' убрал бы из пула нужные моды: ') + cats(hi && hi.lost.length ? hi.lost : orb.needed) + '.';
       case 'worse_share': return _T('Обычная версия: у ') + (hi ? hi.name : 'Greater') + _T(' доля целевых модов в пуле ниже (') + cnt(hi) + _T(' против ') + cnt(n0) + ').';
       case 'no_pool': return _T('Обычная версия: пул модов базы не загружен — эффект Greater / Perfect проверить нельзя.');
       case 'gate_low_quality': return _T('Обычная версия: Greater / Perfect стоит брать для уже хорошего предмета (большинство ценных модов T1–T3); здесь это не так.');
+      case 'value_unknown': return _T('Обычная версия: ') + dearText(orb);
       case 'too_expensive': return _T('Обычная версия: по текущим ценам Greater / Perfect дороже на одну цель в пуле.');
       default: return _T('Обычная версия: Greater / Perfect для этого действия не дают преимущества.');
     }

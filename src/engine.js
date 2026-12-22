@@ -330,6 +330,8 @@
     const high = vals.filter(m => typeof m.tier === 'number' && m.tier <= topTier(m));
     return { ok: vals.length >= 2 && high.length * 2 >= vals.length, valuable: vals.length, high: high.length };
   }
+  // 7.0.3: without the item's own price a better orb is advised only while it is cheap in absolute terms (Chaos).
+  const BLIND_ORB_MAX = 5;
   function orbChoice(ctx, state, base, sides, needed, opts) {
     const o = opts || {};
     const gate = qualityGate(ctx, state);
@@ -378,10 +380,16 @@
       if (!r.usable || pr(r) === null || pr(normal) === null || !need.size) continue;
       if (auto) {
         // Profit mode (6.0.0): a miss also costs the item. Compare (orb + item value) per GOOD target tier the orb can give;
-        // the item's value is its measured trade price — unknown value → the quality gate above decides, nothing is guessed.
-        if (stake === null) continue;
+        // the item's value is its measured trade price. Unknown value: nothing is guessed — a dear orb waits for the price, and
+        // the row says from which item price it starts to pay (High Investment keeps it: the player chose to spend).
+        if (stake === null) {
+          if (o.ignoreGate || pr(r) <= BLIND_ORB_MAX) continue;
+          r.usable = false; r.why = 'value_unknown'; continue;
+        }
         const effA = x => (pr(x) + stake) / Math.max(1e-9, goodShare(x));
-        if (effA(r) > effA(normal) * 1.0001) { r.usable = false; r.why = 'too_expensive'; }
+        // against the best cheaper version, not only the normal one: Perfect must also beat Greater
+        const cheaper = rows.slice(0, rows.indexOf(r)).filter(x => x.usable && pr(x) !== null);
+        if (cheaper.some(x => effA(r) > effA(x) * 1.0001)) { r.usable = false; r.why = 'too_expensive'; }
         continue;
       }
       const eff = x => pr(x) / Math.max(1e-9, share(x));
@@ -390,7 +398,9 @@
     normal.price = pr(normal);
     let chosen = normal;
     for (const r of rows) if (r.usable) chosen = r;
-    if (chosen === normal) { const hs = rows.slice(1); normal.why = !ctx.pool ? 'no_pool' : hs.every(r => r.why === 'ilvl') ? 'ilvl' : hs.some(r => r.why === 'loses_target') ? 'loses_target' : hs.some(r => r.why === 'worse_share') ? 'worse_share' : hs.some(r => r.why === 'too_expensive') ? 'too_expensive' : hs.some(r => r.why === 'gate_low_quality') ? 'gate_low_quality' : 'normal_only'; }
+    // item price from which (orb + item) per good target tier becomes better than with the orb chosen now
+    for (const r of rows) if (r.why === 'value_unknown') { const a = goodShare(chosen), b = goodShare(r), pa = pr(chosen); r.paysFrom = b > a && pa !== null ? Math.max(0, (a * pr(r) - b * pa) / (b - a)) : null; }
+    if (chosen === normal) { const hs = rows.slice(1); normal.why = !ctx.pool ? 'no_pool' : hs.every(r => r.why === 'ilvl') ? 'ilvl' : hs.some(r => r.why === 'loses_target') ? 'loses_target' : hs.some(r => r.why === 'worse_share') ? 'worse_share' : hs.some(r => r.why === 'too_expensive') ? 'too_expensive' : hs.some(r => r.why === 'value_unknown') ? 'value_unknown' : hs.some(r => r.why === 'gate_low_quality') ? 'gate_low_quality' : 'normal_only'; }
     const grade = ['normal', 'greater', 'perfect'][rows.indexOf(chosen)] || 'normal';
     return { base, chosen: chosen.id, grade, minLevel: chosen.minLevel, rows, why: chosen.why, needed: [...need], gate };
   }

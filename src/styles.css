@@ -609,7 +609,8 @@ details.card>summary{font:600 13.5px var(--ui)}
 .sidechip{font:600 11px var(--ui);border-radius:5px}
 .kv dt{font:500 11.5px var(--ui)}
 .totals{font:500 12px var(--ui)}
-.footer{font:400 11px var(--ui)}
+.footer{font:400 11px var(--ui)}.footer .ggg{margin:6px 0 0;font-size:12px;color:var(--n68)}
+.rdask{margin:0 0 12px}
 .sourcebar a{font:500 11.5px var(--ui)}
 .histrow{font:12px var(--ui)}
 .pricechip b{font:600 12px var(--ui)}.pricechip small{font:400 11px var(--ui)}

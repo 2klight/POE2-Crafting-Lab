@@ -30,7 +30,7 @@
     : State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
-  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
+  const S = Object.assign({ rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, autoTrade: (() => { try { return JSON.parse(localStorage.getItem('pcl-settings-v1') || '{}').tradeAuto === true; } catch (e) { return false; } })(), swapAsked: null, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
   // 5.6.2: the plan fills every slot by default (as before 5.6.1); "stop at the build goals" is an option
   Object.defineProperty(S, 'fillAll', { get: () => !S.stopGoals, enumerable: true });
   const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, stopGoals: S.stopGoals, optMode: S.optMode, optV: 6 })); } catch (e) { /* ignore */ } };
@@ -285,8 +285,11 @@
     $('#priceNote').textContent = league ? _T('лига ') + league : '';
     if (!S.tradeClient.available) { $('#priceBody').innerHTML = '<p class="muted">' + esc(_T('Прайс-чек на официальном трейде работает только в приложении для Windows (EXE): браузер не может обращаться к трейду напрямую.')) + '</p>'; return; }
     if (S.tradeView && S.tradeView.key === fp + '|' + league) { $('#priceBody').innerHTML = S.tradeView.html; return; }
-    runPrice(an, false);
+    if (S.autoTrade) { runPrice(an, false); return; }
+    $('#priceBody').innerHTML = '<p class="muted">' + esc(_T('Приложение найдёт похожие предметы на официальном трейде и посчитает цену.')) + '</p>' + askBtn('pcRun', _T('Узнать цену'));
   }
+  /** 7.0.3: a trade search starts on a click; Settings → "check by itself" brings the automatic one back. */
+  const askBtn = (id, text) => '<div class="pcbtns"><button class="btn mini" id="' + id + '">' + esc(text) + '</button></div>';
   /**
    * The item's own trade price feeds the plan (5.6.2 user rule): Divine Orb and Whittling + Chaos are offered only for an
    * item worth ≥ Engine.EXPENSIVE_DIVINE. When the price crosses that line the plan is rebuilt once.
@@ -325,6 +328,7 @@
     const key = swapKey(an, cands);
     if (S.swapView && S.swapView.key === key) { $('#swapBody').innerHTML = S.swapView.html; return; }
     if (S.swapRun === key) return;
+    if (!S.autoTrade && S.swapAsked !== key) { $('#swapBody').innerHTML = '<p class="muted">' + esc(_T('Стоит ли заменять: ')) + esc(cands.map(c => '«' + c.line + '»').join(', ')) + '? ' + esc(_T('Приложение сравнит цены на трейде, до 5 поисков.')) + '</p>' + askBtn('swRun', _T('Сравнить цены')); return; }
     $('#swapBody').innerHTML = '<p class="muted">' + esc(_T('Проверяю на трейде, стоит ли заменять: ')) + esc(cands.map(c => '«' + c.line + '»').join(', ')) + '…</p>';
     runSwap(an, cands, key);
   }
@@ -382,9 +386,9 @@
     if (S.mvView && S.mvView.key === key) { $('#mvBody').innerHTML = S.mvView.html; return; }
     S.mvView = { key, html: '<p class="muted">' + esc(_T('Сравнит цену предмета сейчас, цену готового предмета на трейде и стоимость крафта по плану. Делает 2 поиска на трейде.')) + '</p><div class="pcbtns"><button class="btn mini" id="mvRun">' + esc(_T('Оценить на рынке')) + '</button></div>' };
     $('#mvBody').innerHTML = S.mvView.html;
-    // 6.0.0: a promising item is valued by itself — at most once a minute (2 trade searches, GGG rate limits), else the button
+    // 6.0.0, since 7.0.3 only with the setting: a promising item is valued by itself — at most once a minute (2 trade searches, GGG rate limits), else the button
     const v = PCL.Profit.invest(an);
-    if (!S.compact && v && (v.grade === 'A' || v.grade === 'B') && S.priceClient.book().sets.length && Date.now() - S.mvAuto > 60000) { S.mvAuto = Date.now(); setTimeout(() => { if (S.an && S.an.item.fingerprint === fp) runValuation(); }, 0); }
+    if (S.autoTrade && !S.compact && v && (v.grade === 'A' || v.grade === 'B') && S.priceClient.book().sets.length && Date.now() - S.mvAuto > 60000) { S.mvAuto = Date.now(); setTimeout(() => { if (S.an && S.an.item.fingerprint === fp) runValuation(); }, 0); }
   }
   async function runValuation() {
     const an = S.an; if (!an) return;
@@ -428,6 +432,11 @@
     if (S.an && S.an.item.fingerprint === fp) { $('#mvBody').innerHTML = html; renderInvest(S.an); renderPlan(S.an); wireIcons($('#planCard')); }
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#mvRun')) runValuation(); });
+  document.addEventListener('click', ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest('#pcRun,#swRun'); if (!b || !S.an) return;
+    if (b.id === 'pcRun') { runPrice(S.an, false); return; }
+    S.swapAsked = swapKey(S.an, PCL.SwapTest.candidates(S.an)); renderSwap(S.an);
+  });
 
   function fmtAge(d) { return d < 1 ? Math.max(1, Math.round(d * 24)) + _T(' ч') : Math.round(d) + _T(' дн.'); }
   function fmtNum(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
@@ -516,7 +525,7 @@
         d.essenceCompare.slice(0, 14).map(e => '<tr><td>' + iconHTML({ type: 'essence', id: e.id, name: e.name, icon: e.icon }) + '</td><td>' + esc(e.name) + '</td><td>' + esc(Advisor.label(e.category) + (e.range ? ' (' + (Array.isArray(e.range[0]) ? e.range.map(r => r.join('–')).join(', ') : e.range.join('–')) + ')' : '')) + '</td><td>' + esc(e.side) + '</td><td>' + e.weight + '</td><td>' + (typeof pr[e.id] === 'number' ? fmtC(pr[e.id]) : '—') + '</td><td>' + esc(d.components.some(c => c.id === e.id) ? _T('выбрано') : e.ok ? _T('можно') : (W[e.why] || e.why)) + '</td></tr>').join('') + '</table>');
     }
     if (d.orbWhy) det.push('<div class="sectionlabel">' + esc(_T('Normal / Greater / Perfect')) + '</div><p>' + esc(d.orbWhy) + '</p><table class="costtable"><tr><th>' + esc(_T('Вариант')) + '</th><th>' + esc(_T('Мин. уровень мода')) + '</th><th>' + esc(_T('Целевых в пуле')) + '</th><th>' + esc(_T('Итог')) + '</th></tr>' +
-      d.orbRows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + (r.minLevel || '—') + '</td><td>' + (r.total === null ? '—' : r.targets + ' / ' + r.total) + '</td><td>' + esc(r.id === (d.components.find(c => c.type === 'currency') || {}).id ? _T('выбрано') : r.usable ? _T('можно') : ({ ilvl: _T('Item Level ниже'), loses_target: _T('теряет цели'), worse_share: _T('хуже доля целей'), empty: _T('пул пуст'), no_pool: _T('нет пула') }[r.why] || '—')) + '</td></tr>').join('') + '</table><p class="muted">' + esc(_T('Greater / Perfect не гарантируют тир или конкретный мод: они только отсекают моды ниже минимального уровня.')) + '</p>');
+      d.orbRows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + (r.minLevel || '—') + '</td><td>' + (r.total === null ? '—' : r.targets + ' / ' + r.total) + '</td><td>' + esc(r.id === (d.components.find(c => c.type === 'currency') || {}).id ? _T('выбрано') : r.usable ? _T('можно') : ({ ilvl: _T('Item Level ниже'), loses_target: _T('теряет цели'), worse_share: _T('хуже доля целей'), empty: _T('пул пуст'), no_pool: _T('нет пула'), value_unknown: _T('ждёт цену предмета'), too_expensive: _T('слишком дорого') }[r.why] || '—')) + '</td></tr>').join('') + '</table><p class="muted">' + esc(_T('Greater / Perfect не гарантируют тир или конкретный мод: они только отсекают моды ниже минимального уровня.')) + '</p>');
     if (sc && sc.lines.length) det.push(_T('<div class="sectionlabel">Стоимость шага (Chaos)</div><table class="costtable">') + sc.lines.map(l => '<tr><td>' + esc(l.qty + '× ' + l.name) + '</td><td>' + (l.unit === null ? 'Price unavailable' : fmtC(l.unit) + ' c') + '</td><td><b>' + (l.cost === null ? '—' : fmtC(l.cost) + ' c') + '</b></td><td class="muted">' + esc(l.price ? (l.price.source === 'manual' ? _T('ваша цена') : l.price.source === 'definition' ? '1 Chaos = 1 Chaos' : l.price.source + ' · ' + fmtTime(l.price.fetchedAt) + (l.price.stale ? ' · STALE' : '')) : '') + '</td></tr>').join('') + '</table>' +
       (sc.random ? '<p class="muted">' + esc(_T('Это цена одной попытки. Expected cost unavailable — probability data missing (веса появления модов не опубликованы).')) + '</p>' : ''));
     if (d.patterns && d.patterns.length) det.push(_T('<div class="sectionlabel">Куда могут лечь моды</div><ul class="plain">') + d.patterns.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>');
@@ -1168,7 +1177,8 @@
   function renderSources() { $('#sources').innerHTML = Data.sourceList().map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.use) + '">' + esc(s.name) + ' ↗</a>').join(''); }
   function renderFooter() { const B = root.PCL.BUILD || {};
 const av = $('#appVer'); if (av) av.textContent = 'v' + (B.appVersion || '?');
-$('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · build ' + (B.buildId || '—') + ' · ' + (B.buildDate || '') + ' │ ' + (Data.SNAPSHOT ? _T('данные RePoE ') + (Data.SNAPSHOT.dataset.dataset_version || '?') + _T(' · снимок ') + Data.SNAPSHOT.id + ' · ' + Data.SNAPSHOT.bases + _T(' баз, ') + Data.SNAPSHOT.pools + _T(' пулов') : _T('данные ') + Data.dataset().label + _T(' · встроенный набор: полный пул только Str/Int Boots')) + _T(' · случайные исходы не гарантируются'); }
+$('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · build ' + (B.buildId || '—') + ' · ' + (B.buildDate || '') + ' │ ' + (Data.SNAPSHOT ? _T('данные RePoE ') + (Data.SNAPSHOT.dataset.dataset_version || '?') + _T(' · снимок ') + Data.SNAPSHOT.id + ' · ' + Data.SNAPSHOT.bases + _T(' баз, ') + Data.SNAPSHOT.pools + _T(' пулов') : _T('данные ') + Data.dataset().label + _T(' · встроенный набор: полный пул только Str/Int Boots')) + _T(' · случайные исходы не гарантируются');
+const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."; $('#footer').appendChild(nt); }
   function applyLanguage() {
     if (!I18N) return;
     const skip = new Set(['POOLS', 'ITEM_BASES', 'TEXT', 'SNAPSHOT', 'families', 'tiers', 'lines', 'DataSnapshot', 'Icons', 'I18N_DICT', 'raw']);

@@ -197,6 +197,7 @@ type Settings struct {
 	BringToFront bool              `json:"bringToFront"`
 	UpdateURL    string            `json:"updateURL,omitempty"` // empty = DefaultUpdateURL (release channel of the published app)
 	Overlay      bool              `json:"overlay"`             // the hotkey shows the compact window on top of the game (5.6.0)
+	TradeAuto    bool              `json:"tradeAuto"`           // trade searches start without a click (off by default since 7.0.3)
 	Colors       map[string]string `json:"colors,omitempty"`    // the "custom" theme
 }
 
@@ -249,6 +250,7 @@ func (s *Service) loadSettings() Settings {
 	}
 	st.BringToFront = f.BringToFront
 	st.Overlay = f.Overlay
+	st.TradeAuto = f.TradeAuto
 	if validUpdateURL(f.UpdateURL) {
 		st.UpdateURL = f.UpdateURL
 	}
@@ -496,6 +498,7 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		BringToFront *bool             `json:"bringToFront"`
 		UpdateURL    *string           `json:"updateURL"`
 		Overlay      *bool             `json:"overlay"`
+		TradeAuto    *bool             `json:"tradeAuto"`
 		Colors       map[string]string `json:"colors"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
@@ -522,6 +525,9 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Overlay != nil {
 		next.Overlay = *in.Overlay
+	}
+	if in.TradeAuto != nil {
+		next.TradeAuto = *in.TradeAuto
 	}
 	if in.UpdateURL != nil {
 		u := strings.TrimSpace(*in.UpdateURL)

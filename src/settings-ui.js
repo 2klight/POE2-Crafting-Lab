@@ -12,7 +12,7 @@
   if (!UI) return;
   const S = UI.state, esc = UI.esc, $ = s => document.querySelector(s);
   const KEY = 'pcl-settings-v1';
-  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true, overlay: false, colors: null };
+  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true, overlay: false, tradeAuto: false, colors: null };
   const THEMES = [
     { id: 'workshop', name: 'Workshop Green' },
     { id: 'amber', name: 'Dark Amber' },
@@ -22,7 +22,9 @@
   const PARTS = () => ({ accent: _T('Акцент'), bg: _T('Фон'), text: _T('Текст'), good: _T('Успех'), bad: _T('Опасность'), info: _T('Подсказки') });
   const RESERVED = ['Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+Alt+C', 'Alt+F4', 'Ctrl+Alt+Delete', 'Ctrl+Shift+Esc', 'Win+L', 'Win+D', 'Win+R', 'Win+E', 'Win+V', 'Win+Shift+S', 'Alt+Space', 'Alt+Enter'];
   const read = () => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULTS); } };
-  const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: settings.json still keeps them in the desktop app */ } };
+  /** ui.js asks S.autoTrade before every search it would start by itself. */
+  const syncTrade = v => { const on = !!v.tradeAuto; if (S.autoTrade === on) return; S.autoTrade = on; if (on && S.rev) UI.recompute(); };
+  const write = v => { syncTrade(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: settings.json still keeps them in the desktop app */ } };
   const ST = { saved: read(), hotkey: { combo: read().hotkey, status: 'unsupported', global: false }, draft: null, recording: false };
 
   // ------------------------------------------------------------------ combos
@@ -122,6 +124,7 @@
       '<button class="btn mini" id="hkRecord">' + esc(ST.recording ? _T('Отмена записи') : _T('Назначить')) + '</button> <button class="btn mini ghost" id="hkDefault">Reset to Default</button></div>' + err +
       '<label class="setcheck"><input type="checkbox" id="hkFront"' + (d.bringToFront ? ' checked' : '') + '> ' + esc(_T('Показывать окно приложения после сканирования')) + '</label>' +
       (svc() ? '<label class="setcheck"><input type="checkbox" id="hkOverlay"' + (d.overlay ? ' checked' : '') + '> ' + esc(_T('Мини-оверлей: после каждого предмета показывать поверх игры маленькое окно со следующим шагом и ценой (✕ — скрыть до следующего предмета)')) + '</label>' : '') +
+      (svc() ? '<label class="setcheck"><input type="checkbox" id="tradeAuto"' + (d.tradeAuto ? ' checked' : '') + '> ' + esc(_T('Проверять цены на трейде без нажатия кнопки (приложение будет отправлять больше запросов на сайт игры)')) + '</label>' : '') +
       '<p class="muted small">' + esc(_T('Ручная вставка Ctrl+V в поле предмета работает всегда. Приложение не читает память игры и не вмешивается в её процесс — только текст из буфера обмена.')) + '</p></section>' +
       '<section class="setsec"><h3>' + esc(_T('Цветовая палитра')) + '</h3><div class="themegrid">' +
       THEMES.map(t => '<label class="themecard' + (d.theme === t.id ? ' on' : '') + '" data-theme-card="' + t.id + '"><input type="radio" name="theme" value="' + t.id + '"' + (d.theme === t.id ? ' checked' : '') + '><span class="swatches" data-theme="' + t.id + '"><i class="sw-bg"></i><i class="sw-panel"></i><i class="sw-line"></i><i class="sw-acc"></i><i class="sw-text"></i></span><b>' + esc(t.name) + '</b>' + (t.id === 'workshop' ? '<small class="muted">' + esc(_T('по умолчанию')) + '</small>' : '') + '</label>').join('') +
@@ -181,6 +184,7 @@
     $('#hkDefault').addEventListener('click', () => { ST.recording = false; ST.draft.hotkey = DEFAULTS.hotkey; ST.draft.err = null; render(); });
     $('#hkFront').addEventListener('change', e => { ST.draft.bringToFront = e.target.checked; });
     const ov = $('#hkOverlay'); if (ov) ov.addEventListener('change', e => { ST.draft.overlay = e.target.checked; });
+    const ta = $('#tradeAuto'); if (ta) ta.addEventListener('change', e => { ST.draft.tradeAuto = e.target.checked; });
     document.querySelectorAll('#settingsBody input[name="theme"]').forEach(r => r.addEventListener('change', () => { if (r.value === 'custom' && !ST.draft.colors) ST.draft.colors = themeColors(); ST.draft.theme = r.value; applyTheme(r.value, ST.draft.colors); render(); }));
     wirePal();
     $('#setCancel').addEventListener('click', () => closeDlg(true));
@@ -200,11 +204,11 @@
     if (v) { d.err = v; render(); return; }
     if (svc()) {
       try {
-        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, colors: d.colors || null });
+        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null });
         if (!r.ok) { d.err = r.j.error || 'not_registered'; if (r.j.hotkey) ST.hotkey = r.j.hotkey; render(); renderStatus(); return; }
         ST.saved = Object.assign({}, ST.saved, r.j.settings); ST.hotkey = r.j.hotkey;
-      } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, colors: d.colors || null }; }
-    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, colors: d.colors || null }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
+      } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null }; }
+    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
     write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
     closeDlg(false);
     UI.toast(_T('Настройки сохранены') + ' · ' + ST.saved.hotkey + ' · ' + (STATUS()[ST.hotkey.status] || STATUS().unsupported)[1]);
@@ -230,7 +234,7 @@
   }
 
   // the overlay window follows a new palette at once
-  window.addEventListener('storage', e => { if (e.key === KEY && !(($('#settingsDlg') || {}).open)) { ST.saved = read(); applyTheme(ST.saved.theme, ST.saved.colors); } });
+  window.addEventListener('storage', e => { if (e.key === KEY && !(($('#settingsDlg') || {}).open)) { ST.saved = read(); syncTrade(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); } });
   function init() {
     applyTheme(ST.saved.theme, ST.saved.colors);
     const b = $('#settingsBtn'); if (b) b.addEventListener('click', openDlg);

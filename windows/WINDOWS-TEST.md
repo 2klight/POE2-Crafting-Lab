@@ -190,3 +190,10 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 1. Paste a Rare item with 3–5 mods and one junk mod (e.g. an attribute). The plan fills the open slots first; the Forgemark and the Reforging are the last paid steps.
 2. After a miss, paste the item again: while a slot is open the plan goes on filling; at 6/6 it marks every unwanted mod before one Reforging.
 3. Open "Varric's Reforging Bench" with an unfinished item: the card says that it is too early and how many slots are open.
+
+## 7.0.3 — trade searches on a click (manual)
+
+1. Paste a finished Rare item: "Trade Price" shows a button, no search starts by itself. The button gives the price.
+2. "Що крафтити сьогодні": the ranking opens without searches; "Перевірити ціни баз на трейді" starts them, "Зупинити" stops them.
+3. Settings → the trade check box on → Save: the next finished item is priced by itself. The choice survives a restart.
+4. A good unfinished item without a known price: no Perfect Exalted in the first step; the reason is in the step details.

@@ -37,7 +37,10 @@ try {
   check('TEST 1: freshness indicator live', (await page.getAttribute('#priceChip', 'class')).includes('live'));
   // 5.3.0: finished item → price check on the (mock) official trade through the local service
   const FIN = 'Item Class: Body Armours\nRarity: Rare\nDoom Shell\nRusted Cuirass\n--------\nItem Level: 82\n--------\n+200 to maximum Life\n110% increased Armour\n+180 to Armour\n+45% to Cold Resistance\n+45% to Fire Resistance\n+45% to Lightning Resistance';
-  await paste(FIN); await page.waitForFunction(() => /Divine|Price unavailable/.test((document.querySelector('#priceBody') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  const cnt = () => fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()).then(Number);
+  await paste(FIN); await sleep(1200);
+  check('CLICK 1 (7.0.3): a finished item starts no trade search by itself, the card has a button', (await cnt()) === 0 && !!(await page.$('#pcRun')), String(await cnt()));
+  await page.click('#pcRun'); await page.waitForFunction(() => /Divine|Price unavailable/.test((document.querySelector('#priceBody') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
   const pb = await txt('#priceBody');
   check('PRICE 1: finished item → estimate from trade listings, converted with the league rate', /≈ 3 Divine/.test(pb) && /60 Chaos/.test(pb), pb.slice(0, 200));
   check('PRICE 2: says how many listings and that prices are asking prices', /23/.test(pb) && /(запитувані|asking)/i.test(pb), pb.slice(0, 300));
@@ -55,6 +58,7 @@ try {
   // 5.6.1/5.6.2: with "stop at the build goals", an item that meets its goals with free slots is priced too; listing age and the open slots are stated
   const GOAL = 'Item Class: Body Armours\nRarity: Rare\nGoal Shell\nRusted Cuirass\n--------\nItem Level: 82\n--------\n+200 to maximum Life\n110% increased Armour\n+45% to Cold Resistance\n+45% to Fire Resistance';
   await paste(GOAL); await page.check('#stopGoalsChk'); // 5.6.2: stopping at the goals is an option
+  await page.waitForSelector('#pcRun'); await page.click('#pcRun');
   await page.waitForFunction(() => /Divine|Price unavailable/.test((document.querySelector('#priceBody') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
   const gb = await txt('#priceBody');
   check('PRICE 6: build goals met with free slots → priced, free slots and listing age stated', !(await page.$eval('#priceCard', e => e.classList.contains('hidden'))) && /≈/.test(gb) && /(Вільні слоти|Free slots)/.test(gb) && /(Вік врахованих|Age of the listings)/.test(gb), gb.slice(0, 300));
@@ -69,7 +73,7 @@ try {
   const mv = await txt('#mvBody');
   const searchesAfter = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
   check('VALUE 2: shows the item now, the finished item and one plan pass', (await page.$$('.mvrow')).length === 3 && /3 Divine|60 Chaos/.test(mv), mv.slice(0, 300));
-  check('VALUE 3 (6.0.0): a promising item is valued by itself; the button then answers from the cache, no extra trade searches', searchesAfter - searchesBefore === 0, String(searchesAfter - searchesBefore));
+  check('VALUE 3 (7.0.3): the valuation runs on the click only, at most 2 searches', searchesAfter - searchesBefore >= 1 && searchesAfter - searchesBefore <= 2, String(searchesAfter - searchesBefore));
   const iv0 = await txt('#investBox');
   check('PROFIT 1: verdict card: grade, plan cost, price now and finished (6.1.1: armour is searched by its total defence); equal prices → a loss, no invented profit', /^[AB]/.test(iv0) && /Витрати за планом/.test(iv0) && /3 Divine → 3 Divine/.test(iv0) && /якщо вдасться-/.test(iv0) && !/NaN/.test(iv0), iv0.slice(130, 400));
   await page.evaluate(() => { const S = PCL.UI.state; for (const k of Object.keys(S.mvNum)) S.mvNum[k] = { now: 60, target: 200 }; PCL.UI.render(); });
@@ -93,12 +97,14 @@ try {
   {
     const BELT = 'Item Class: Belts\nRarity: Rare\nSwap Strap\nHeavy Belt\n--------\nItem Level: 82\n--------\n+100 to maximum Life\n+80 to Armour\n+32 to Strength\n+40% to Cold Resistance\n+35% to Fire Resistance';
     const before = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
-    await paste(BELT);
+    await paste(BELT); await sleep(1500);
+    check('CLICK 2 (7.0.3): the replacement check waits for a click', !!(await page.$('#swRun')) && (await cnt()) === before);
+    await page.click('#swRun');
     await page.waitForFunction(() => /(Залишити|Замінити|Ризик|Немає висновку|Keep|Replace|Risk|No verdict):/.test((document.querySelector('#swapBody') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => {});
     await sleep(800);
     const sw = await txt('#swapBody');
     const after = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text()));
-    check('SWAP 1: card appears by itself for the strong Strength (no click) with now / good / bad / Forgemark rows', !(await page.$eval('#swapCard', e => e.classList.contains('hidden'))) && /\+32 to Strength/.test(sw) && (await page.$$('#swapBody .mvrow')).length === 4, sw.slice(0, 300));
+    check('SWAP 1: card for the strong Strength with now / good / bad / Forgemark rows', !(await page.$eval('#swapCard', e => e.classList.contains('hidden'))) && /\+32 to Strength/.test(sw) && (await page.$$('#swapBody .mvrow')).length === 4, sw.slice(0, 300));
     // the mock answers every search with the same listings: the good outcome is not worth more → keep
     check('SWAP 2: verdict from the measured prices, threshold explained, outcome count marked "not a probability"', /Залишити:/.test(sw) && /(Поріг|Threshold)/.test(sw) && /(не ймовірність|not a probability)/.test(sw), sw.slice(0, 400));
     check('SWAP 3: at most 5 trade searches for the item (now + good + bad; identical queries are served from the cache)', after - before <= 5 && after - before >= 2, String(after - before));
@@ -181,10 +187,12 @@ try {
   const ht = await hp.textContent('#welcome');
   check('HOME 1: start screen without an item: week profit, money at work, unfinished craft, best crafts, prices', /\+1 Divine/.test(ht) && /3 Chaos/.test(ht) && /Open ring/.test(ht) && (await hp.$$('#welcome .hmmove li')).length > 0, ht.slice(0, 200));
   check('HOME 2: no craft is recommended before its base price is known', !(await hp.$('#welcome [data-status="check"]')) && (await hp.$$('#welcome [data-find]')).length === 0);
-  await hp.click('[data-tool="today"]'); // the page asks the market itself: every Magic base costs 90 Chaos in the mock
+  const c0 = await cnt(); await hp.click('[data-tool="today"]'); await sleep(2500);
+  check('CLICK 3 (7.0.3): the ranking opens without trade searches and offers the check', (await cnt()) === c0 && !!(await hp.$('#tool-today [data-live]')) && !/перевіряється/.test(await hp.textContent('#tool-today')), String((await cnt()) - c0));
+  await hp.click('#tool-today [data-live]'); // every Magic base costs 90 Chaos in the mock
   const idle = () => hp.waitForFunction(() => PCL.Home.state.live === null && !PCL.Home.state.busy && PCL.Home.state.rows.every(r => r.status !== 'check'), null, { timeout: 60000 }).catch(() => {}); await sleep(300); await idle(); await sleep(300);
   check('TODAY 1 (user report): bases at 90 Chaos make the craft a loss; nothing is recommended; the page says why', (await hp.$$('#tool-today [data-status="pays"]')).length === 0 && (await hp.$$('#tool-today [data-status="loss"]')).length === 2 && (await hp.evaluate(() => PCL.Home.state.rows.find(r => r.id === 'boots').options.filter(q => q.k > 0 && q.buy).some(q => q.base >= 40 && q.buy.chaos === 90 && q.profit.hi < 0))) && /GGG/.test(await hp.textContent('#tool-today .rdfoot')), await hp.textContent('#tool-today [data-row="boots"]'));
-  await fetch('http://127.0.0.1:47691/__base?chaos=0.2'); await hp.evaluate(() => localStorage.removeItem('pcl-base-live-v1')); await sleep(1100); await hp.evaluate(() => PCL.Home.run(false)); await sleep(500); await hp.evaluate(() => PCL.Home.liveCheck()); await idle(); await sleep(300);
+  await fetch('http://127.0.0.1:47691/__base?chaos=0.2'); await hp.evaluate(() => localStorage.removeItem('pcl-base-live-v1')); await sleep(1100); await hp.evaluate(() => PCL.Home.run(false)); await sleep(500); await hp.evaluate(() => PCL.Home.liveCheck(true)); await idle(); await sleep(300);
   const live7 = await hp.evaluate(() => JSON.parse(localStorage.getItem('pcl-base-live-v1') || '{}')); // (the service keeps a trade answer for 10 minutes, so the price is set by hand below)
   await hp.evaluate(() => { const d = JSON.parse(localStorage.getItem('pcl-base-live-v1')); for (const k in d.items) if (!/w$/.test(k)) d.items[k].chaos = 0.2; localStorage.setItem('pcl-base-live-v1', JSON.stringify(d)); PCL.Home.run(false); }); await sleep(400);
   check('TODAY 2: a cheap base turns the same craft into a recommendation with its profit', !!live7.items && (await hp.$$('#tool-today [data-row="boots"][data-status="pays"]')).length === 1 && /\+/.test(await hp.textContent('#tool-today [data-row="boots"] .rdm.main b')), JSON.stringify(live7).slice(0, 200));
@@ -208,6 +216,10 @@ try {
   check('COLOURS 1: RGB values repaint the app at once, unreadable text is offered a fix, the palette is saved by the service', live === '#c850dc' && !!warn && st7.theme === 'custom' && st7.colors.accent === '#c850dc' && st7.colors.text !== '#222222', live + ' ' + JSON.stringify(st7));
   await hp.reload(); await sleep(1200);
   check('COLOURS 2: the palette survives a restart', (await hp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a60').trim())) === '#c850dc');
+  await hp.click('#settingsBtn'); await sleep(300); const off = !(await hp.isChecked('#tradeAuto')); await hp.check('#tradeAuto'); await hp.click('#setSave'); await sleep(400); await hp.reload(); await sleep(1200);
+  const c1 = await cnt(); await hp.evaluate(x => PCL.UI.ingest(x, 'paste'), FIN.replace('+200', '+199')); await sleep(2500);
+  check('CLICK 4 (7.0.3): off by default; switched on in Settings, saved by the service, the item is priced by itself', off && JSON.parse(readFileSync(join(DATA, 'settings.json'), 'utf8')).tradeAuto === true && (await cnt()) > c1 && !(await hp.$('#pcRun')), String((await cnt()) - c1));
+  check('NOTICE (7.0.3): the footer carries the GGG notice', /isn't affiliated with or endorsed by Grinding Gear Games/.test(await hp.textContent('#footer')));
   await hp.goto(URL0 + '?view=compact'); await sleep(1200); await hp.evaluate(x => PCL.UI.ingest(x, 'paste'), HB); await sleep(400);
   check('SIGNAL 1: the overlay answers with one word and one colour; no ranking runs there', /Крафтити/.test(await hp.textContent('#compactBox .cpsig b')) && !(await hp.evaluate(() => PCL.Home.state.busy)));
   check('7.0 screens: no page errors', !herr.length, herr.join(' | '));
