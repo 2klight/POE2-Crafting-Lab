@@ -292,7 +292,7 @@ test('Batch uses the same engine as the plan (adaptive mode re-plans with Engine
   assert.equal(s.runs, 30); assert.ok(s.family.label);
   const wr = Tools.presetRoutes(item('Rare', [MS, LIFE, COLD, REGEN]), Engine.evaluate(item('Rare', [MS, LIFE, COLD, REGEN])));
   const fmc = Tools.batchConfig(item('Rare', [MS, LIFE, COLD, REGEN]), Engine.evaluate(item('Rare', [MS, LIFE, COLD, REGEN])), { kind: 'whatif', route: wr.find(r => /Reforging/.test(r.name)) }, { seed: 1, runs: 50 });
-  assert.equal(fmc.family.id, 'forgemark');
+  assert.ok(fmc.family.parts.includes('Forgemark')); // 7.0.2: the route fills the open slots before the bench
 });
 test('TEST J — Abyss Mod Finder: bone by item class, item level and pool', () => {
   const r81 = Tools.abyssFind({ itemClass: 'Boots', baseType: 'Faithful Leggings', itemLevel: 81, side: 'Suffix', family: 'fire_res' });

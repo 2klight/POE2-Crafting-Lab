@@ -840,9 +840,11 @@
     }).join('');
     let planInfo = '';
     if (fsteps.length) planInfo = _T('<div class="abyssplan"><b>В плане:</b> ') + fsteps.map(s => _T('шаг ') + s.n + ' — ' + esc(Advisor.describeStep(s, an).title)).join('; ') + '.</div>';
+    const fcap = Data.capacityFor(item.itemClass, 'Rare'), openN = item.rarity === 'Rare' && fcap && !item.reforged && !item.stateCounts.fractured ? Math.max(0, fcap.max - item.mods.length) : 0;
+    if (openN) planInfo = '<div class="notice">' + esc(_T('На верстак пока рано: свободных слотов ') + openN + _T('. Перековка одна на предмет, после неё новые метки невозможны. Сначала заполните 3 Prefix и 3 Suffix, потом отметьте все лишние моды разом.')) + '</div>' + planInfo;
     $('#forge').innerHTML = (statuses.length ? '<div class="fstat">' + statuses.map(([c, t]) => '<span class="' + c + '">' + esc(t) + '</span>').join('') + '</div>' : '') + planInfo + groups +
       _T('<p class="muted small">Правила 1.0: Forgemark заменяет выбранный мод; несколько Forgemarks можно накопить до Reforging; предмет с Fractured-модом Forgemark нельзя; Reforging — один раз; Greater/Perfect — уровень мода ≥ 35/50. Upgrading — тот же мод +1 Tier (iLvl ≤ 35, Акты 1–2). Bloodvial — только Suffix, один Bloodmark; Bloodforged-пул отдельный и в базе не загружен. Fractured base, Essence of the Breach (кольца/амулеты) и Potent Liquid Contempt (jewel) блокируют Reforging.</p>');
-    $('#forgeNote').textContent = f.pending ? 'NEXT: REFORGING' : item.stateCounts.fractured ? _T('FRACTURED · FORGEMARK НЕДОСТУПЕН') : 'Forgemark · Upgrading · Bloodmark';
+    $('#forgeNote').textContent = f.pending ? (openN ? _T('СНАЧАЛА ЗАПОЛНИТЕ СЛОТЫ') : 'NEXT: REFORGING') : item.stateCounts.fractured ? _T('FRACTURED · FORGEMARK НЕДОСТУПЕН') : 'Forgemark · Upgrading · Bloodmark';
   }
 
   function renderFinal(an) {
@@ -1016,7 +1018,7 @@
       opControls('calc', it) + _T('<div class="actions"><button class="btn primary" id="calcRun">Рассчитать</button></div><div id="calcProg" class="prog"></div><div id="calcOut"></div>');
     wireOpControls('calc');
     const first = currentPlan(an) && currentPlan(an).steps.find(s => !s.optional);
-    if (first) { const a = Calc.routeFromPlan({ steps: [first] }, an).steps[0].action; if (a && a.op !== 'reveal') { $('#calcOp').value = a.op === 'exalt' ? 'exalt' : a.op; $('#calcOp').dispatchEvent(new Event('change')); if (a.params.essence) $('#calcEss').value = a.params.essence; if (a.params.bone) $('#calcBone').value = a.params.bone; if (a.params.grade) $('#calcGrade').value = a.params.grade; (a.params.omens || []).forEach(o => { const c = document.querySelector('.calcOmen[value="' + o + '"]'); if (c) c.checked = true; }); } }
+    if (first) { const a = (Calc.routeFromPlan({ steps: [first] }, an).steps[0] || {}).action; /* a «new base» step has no calculator action */ if (a && a.op !== 'reveal') { $('#calcOp').value = a.op === 'exalt' ? 'exalt' : a.op; $('#calcOp').dispatchEvent(new Event('change')); if (a.params.essence) $('#calcEss').value = a.params.essence; if (a.params.bone) $('#calcBone').value = a.params.bone; if (a.params.grade) $('#calcGrade').value = a.params.grade; (a.params.omens || []).forEach(o => { const c = document.querySelector('.calcOmen[value="' + o + '"]'); if (c) c.checked = true; }); } }
     document.querySelectorAll('input[name=goalMode]').forEach(r => r.addEventListener('change', () => $('#reqs').classList.toggle('hidden', document.querySelector('input[name=goalMode]:checked').value !== 'custom')));
     $('#calcRun').addEventListener('click', runCalc);
   }

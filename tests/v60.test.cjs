@@ -45,11 +45,11 @@ test('V60-C-3 a mod group already on the item is never listed as a hit', () => {
   const have = new Set(it.mods.map(m => m.family));
   for (const p of Object.values(an.strategies)) for (const s of p.steps) for (const h of (Profit.checkpoint(s, an) || { hits: [] }).hits) assert.ok(!have.has(h.family), h.line);
 }, true);
-test('V60-Q-1 a weak attribute that blocks a missing target goes to the bench before Exalted Orbs are spent', () => {
+test('V60-Q-1 a weak attribute that blocks a missing target goes to the bench, after the open slots are filled (7.0.2)', () => {
   const an = ev(I('Wands', 'Rare', 'Attuned Wand', ['+4 to Level of all Spell Skills', '25% increased Cast Speed', '+20 to Intelligence']));
   const q = an.quality.find(x => /Intelligence/.test(an.item.mods[x.index].lines[0]));
   assert.equal(q.rec, 'REPLACE'); assert.ok(q.factors.blocksTarget.length);
-  const k = an.strategies.optimal.steps.map(s => s.kind); assert.ok(k.indexOf('forgemark') >= 0 && k.indexOf('forgemark') < k.indexOf('exalt'), k.join());
+  const k = an.strategies.optimal.steps.map(s => s.kind); assert.ok(k.indexOf('exalt') >= 0 && k.indexOf('exalt') < k.indexOf('forgemark'), k.join());
 }, true);
 test('V60-E-1 a mod of unknown side holds a slot: the plan never ends above 6 mods', () => {
   const an = ev(I('Boots', 'Rare', B, ['30% increased Movement Speed', '+30% to Fire Resistance', '+15 to maximum Mana', 'Some Unknown Line 7', 'Another Unknown Line 9']));

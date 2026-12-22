@@ -184,3 +184,9 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. Boots with 35% MS and a T1 resistance: if the trade asks about 90 Chaos, the craft is under "Зараз невигідно" with that price.
 3. "Докладно": buy / make it yourself / the limit. "Пошук" opens the measured search; the price there must match.
 4. "Уточнити ціни": new prices of strong finished items; the profit is recalculated.
+
+## 7.0.2 — Varric's bench last (manual)
+
+1. Paste a Rare item with 3–5 mods and one junk mod (e.g. an attribute). The plan fills the open slots first; the Forgemark and the Reforging are the last paid steps.
+2. After a miss, paste the item again: while a slot is open the plan goes on filling; at 6/6 it marks every unwanted mod before one Reforging.
+3. Open "Varric's Reforging Bench" with an unfinished item: the card says that it is too early and how many slots are open.

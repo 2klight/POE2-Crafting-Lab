@@ -243,7 +243,8 @@ test('Parser: pending markers in pasted text (Forgemark / Upgrading / Bloodmark)
   assert.equal(it.forge.forgemarks.length, 1); assert.equal(it.mods[it.forge.forgemarks[0]].grade, 'greater');
   assert.equal(it.forge.upgrades.length, 1); assert.equal(it.mods[it.forge.upgrades[0]].family, 'life_flat');
   assert.equal(it.forge.bloodmarks.length, 1); assert.equal(it.counts.explicit, 5, 'Upgrading Forgemark marks a mod, it is not a mod');
-  const an = Engine.evaluate(it); assert.equal(an.strategies.optimal.steps[0].kind, 'reforge');
+  // 7.0.2: one Reforging per item — the open slot is filled first, then every mark goes to the bench
+  const an = Engine.evaluate(it), k = an.strategies.optimal.steps.map(s => s.kind); assert.equal(k[0], 'exalt'); assert.ok(k.includes('reforge'));
 });
 
 test('Re-paste after Reforging: verdict "as planned", marker reported as resolved (not removed)', () => {

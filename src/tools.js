@@ -233,7 +233,9 @@
       const cand = (an.quality || []).filter(q => q.replaceable).sort((a, b) => (a.score || 0) - (b.score || 0))[0];
       const mats = (Data.FORGE_MATERIALS || []).filter(f => f.kind === 'forgemark' && Emulator.check(item, 'forgemark', { material: f.id, target: cand ? cand.index : null }).ok);
       const mat = mats.find(f => f.grade === 'greater') || mats[0];
-      if (cand && mat) add(mat.name + ' + Reforging', [step('forgemark', { material: mat.id, target: cand.index, targetText: item.mods[cand.index].lines.join(' / ') }), step('reforge', {})], _T('точечное удаление «') + item.mods[cand.index].lines.join(' / ') + '»');
+      // one Reforging per item: the open slots are filled before the bench (7.0.2)
+      const fill = sr && sr.best && inp.free.Prefix + inp.free.Suffix > 0 ? omenRouteSteps(sr.best, 'normal') : [];
+      if (cand && mat) add((fill.length ? sr.best.label + ' + ' : '') + mat.name + ' + Reforging', [...fill, step('forgemark', { material: mat.id, target: cand.index, targetText: item.mods[cand.index].lines.join(' / ') }), step('reforge', {})], _T('точечное удаление «') + item.mods[cand.index].lines.join(' / ') + '»');
       if (!inp || !(inp.free.Prefix + inp.free.Suffix)) {
         if (cand) {
           const side = item.mods[cand.index].side;

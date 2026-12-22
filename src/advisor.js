@@ -320,8 +320,10 @@
         d.reason = _T('Forgemark убирает ИМЕННО выбранный мод — ценные моды не рискуют (в отличие от Chaos/Annul/Abyss со случайным удалением). После Reforging на его месте появится случайный Fractured-мод из обычного пула') + (f.minModLevel ? _T(' уровня ≥ ') + f.minModLevel : '') + _T('. Это завершающий шаг: Fractured-мод нельзя менять, а предмет с Fractured-модом больше нельзя Forgemark; Reforging — один раз на предмет.');
         d.expected = _T('Pending Forgemark на месте «') + v + _T('». Счёт модов не меняется.');
         d.risk = _T('Выбор мода — ваш; результат Reforging случаен и станет неизменяемым.'); d.riskLevel = 'medium';
-        d.failures = [_T('Нецелевой Fractured-мод после Reforging нельзя убрать обычной валютой — поэтому Forgemark идёт последним.')];
+        d.failures = [_T('Нецелевой Fractured-мод после Reforging нельзя убрать обычной валютой — поэтому Forgemark идёт последним, когда заполнены все 6 слотов.')];
         d.next = _T('Если нужно — поставьте Forgemark и на другие слабые моды (их можно накопить), затем — Varric\'s Reforging Bench (лига Conquerors of Wraeclast).');
+        // 7.0.2: the item was filled first — its misses are marked together with this mod
+        if (step.before && (step.before.planned || []).length) d.action += _T(' Так же отметьте и другие лишние моды, если они выпали при заполнении слотов: перековка одна.');
         if (step.beforePendingReforge) { d.title = _T('До Reforging: ') + d.title; d.reason = _T('На предмете уже есть Forgemark. Меток можно поставить сколько угодно, но Reforging — один раз на предмет, и после него (Fractured-мод) новые Forgemark невозможны. Поэтому ненужный мод отмечается сейчас, а не убирается потом дорогими Omen.'); }
         break;
       }

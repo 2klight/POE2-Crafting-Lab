@@ -4094,5 +4094,33 @@
  "Открываю трейд.": [
   "Відкриваю трейд.",
   "Opening the trade."
+ ],
+ "На верстак пока рано: он работает один раз на предмет. Сначала заполните остальные слоты, потом отметьте все лишние моды разом.": [
+  "На верстак поки рано: він працює один раз на предмет. Спершу заповніть решту слотів, потім позначте всі зайві моди разом.",
+  "Too early for the bench: it works once per item. Fill the other slots first, then mark all unwanted mods together."
+ ],
+ "Отметьте лишний мод Forgemark вместе с другими лишними и перекуйте один раз. Лишних два и больше — сверьте цену: каждая метка стоит денег.": [
+  "Позначте зайвий мод Forgemark разом з іншими зайвими й перекуйте один раз. Якщо зайвих два чи більше — звірте ціну: кожна мітка коштує грошей.",
+  "Mark the unwanted mod with a Forgemark together with the others and reforge once. Two or more unwanted — check the price: every mark costs money."
+ ],
+ " Так же отметьте и другие лишние моды, если они выпали при заполнении слотов: перековка одна.": [
+  " Так само позначте й інші зайві моди, якщо вони випали під час заповнення слотів: перековка одна.",
+  " Mark the other unwanted mods the same way if the filling of the slots gave any: there is only one Reforging."
+ ],
+ "Нецелевой Fractured-мод после Reforging нельзя убрать обычной валютой — поэтому Forgemark идёт последним, когда заполнены все 6 слотов.": [
+  "Нецільовий Fractured-мод після Reforging не можна прибрати звичайною валютою — тому Forgemark іде останнім, коли заповнено всі 6 слотів.",
+  "An off-target Fractured mod cannot be removed with ordinary currency after the Reforging — so the Forgemark goes last, once all 6 slots are filled."
+ ],
+ "На верстак пока рано: свободных слотов ": [
+  "На верстак поки рано: вільних слотів ",
+  "Too early for the bench: open slots "
+ ],
+ ". Перековка одна на предмет, после неё новые метки невозможны. Сначала заполните 3 Prefix и 3 Suffix, потом отметьте все лишние моды разом.": [
+  ". Перековка одна на предмет, після неї нові мітки неможливі. Спершу заповніть 3 Prefix і 3 Suffix, потім позначте всі зайві моди разом.",
+  ". One Reforging per item, and no new marks after it. Fill 3 Prefixes and 3 Suffixes first, then mark all unwanted mods together."
+ ],
+ "СНАЧАЛА ЗАПОЛНИТЕ СЛОТЫ": [
+  "СПЕРШУ ЗАПОВНІТЬ СЛОТИ",
+  "FILL THE SLOTS FIRST"
  ]
 }

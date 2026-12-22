@@ -668,7 +668,8 @@
     // Pending Forgemarks / Bloodmarks / Upgrading Forgemarks are resolved at Varric's Reforging Bench first
     // (including markers whose side the pasted text did not state).
     let unknownMarks = item.mods.filter(m => m.marker && !m.side);
-    if ([...s.P, ...s.S].some(m => m.marker) || unknownMarks.length) {
+    const pendingMarks = () => [...s.P, ...s.S].some(m => m.marker) || unknownMarks.length > 0;
+    const resolvePending = () => {
       // 1.0 rule: any number of Forgemarks per item, ONE Reforging per item, and after it (Fractured result) no further
       // Forgemark is possible. So while a mark is already pending, every other mod the analyzer wants gone is marked
       // NOW, before the bench — instead of an expensive Omen route after the Reforging (root cause: the planner went
@@ -683,7 +684,11 @@
         }
       }
       reforgeStep();
-    }
+    };
+    // 7.0.2 (user rule, Knowledge 'forgemark.fill_first'): one Reforging per item and no Forgemark after it, so the bench waits
+    // until the item is full — a miss of a later random step can then be marked together with the rest. An Exalted Orb only
+    // adds a modifier; a bone is not used while a mark is pending (player reports: the mark can be lost to it).
+    if (pendingMarks() && (s.rarity !== 'Rare' || free(ctx, s, 'Prefix') + free(ctx, s, 'Suffix') - (s.unknown || 0) <= 0)) resolvePending();
 
     // A pending Unrevealed Desecrated modifier must be revealed before anything else is planned.
     { const u = [...s.P, ...s.S].find(m => m.unrevealed); if (u) revealStep(u.side, u.minModLevel || 0); }
@@ -830,14 +835,18 @@
         }
         reforgeStep();
       };
-      // User rule (5.6.2): junk mods that block a target go to Varric's Reforging Bench FIRST — the bench step does not
-      // depend on later random adds, and the single Reforging comes before them.
-      if (s.rarity === 'Rare' && forgeOK(s) && !steps.some(x => x.kind === 'reforge') &&
+      // User rule (5.6.2): junk mods go to Varric's Reforging Bench. Since 7.0.2 the bench is the LAST change of the item: it works
+      // once, and after it no other mod can be marked. The open slots are filled first (cheap steps), then every unwanted mod —
+      // the old junk and the misses of the filling — is marked and reforged in one go.
+      const wantForge = pendingMarks() || (forgeOK(s) && !steps.some(x => x.kind === 'reforge') &&
           ([...s.P, ...s.S].some(m => m.junk && isVictim(m)) || (strategy !== 'safe' &&
-          SIDES.some(sd => { const arr = sd === 'Prefix' ? s.P : s.S, miss = sd === 'Prefix' ? mp : ms; return arr.some(isVictim) && miss.length > free(ctx, s, sd); })))) { doForge(); continue; }
+          SIDES.some(sd => { const arr = sd === 'Prefix' ? s.P : s.S, miss = sd === 'Prefix' ? mp : ms; return arr.some(isVictim) && miss.length > free(ctx, s, sd); }))));
+      const toBench = () => { if (pendingMarks()) resolvePending(); else doForge(); };
+      if (wantForge && fp + fs - (s.unknown || 0) <= 0) { toBench(); continue; }
 
       // Build goals reached (or nothing useful left to add): stop — open slots are optional, never filled "because empty".
-      if (!ax.fillAll && s.rarity === 'Rare' && fp + fs - (s.unknown || 0) > 0) {
+      // An item that goes to the bench is filled even in this mode: after the Reforging a miss could not be marked any more (7.0.2).
+      if (!ax.fillAll && !wantForge && s.rarity === 'Rare' && fp + fs - (s.unknown || 0) > 0) {
         const g = goalOf(s);
         if (g.met || (!mp.length && !ms.length)) {
           const opt = [...new Set([...mp, ...ms].map(m => m.category))];
@@ -860,7 +869,7 @@
         const freeOnSide = side === 'Prefix' ? fp : fs;
         const lastSlot = fp + fs - (s.unknown || 0) === 1;
         const abyssTargets = sd => { const b = boneFor(sd, s); const fams = b ? desecratedFamilies(ctx, s, sd, b.minModLevel || 0) : null; const need = new Set((sd === 'Prefix' ? mp : ms).map(m => m.category)); return fams ? fams.filter(f => need.has(f.category)).length : 0; };
-        const abyssHere = abyssOK(s) && miss.length && (abyssMode === 'high' ? (lastSlot || freeOnSide === 1)
+        const abyssHere = abyssOK(s) && !pendingMarks() && miss.length && (abyssMode === 'high' ? (lastSlot || freeOnSide === 1)
           : abyssMode === 'auto' ? freeOnSide === 1 && abyssTargets(side) > 0
           : abyssMode === 'last' ? lastSlot && abyssTargets(side) > 0 : false);
         if (abyssHere) {
@@ -888,6 +897,7 @@
         const search = Omens.search({ free: { Prefix: Math.max(0, fp - (s.unknown || 0)), Suffix: fs }, needs, fams, grade, mode: ctx.optimizer.mode === 'auto' ? 'resource' : ctx.optimizer.mode, prices: ctx.optimizer.prices });
         const best = search.best;
         if (!best) {
+          if (wantForge) { toBench(); continue; } // no way to fill the open slot: the bench is the last change
           const why = [...new Set(search.ranked.flatMap(r => r.issues))].slice(0, 2).join(' ');
           notes.push({ code: 'no_add_route', text: _T('Открытые слоты есть, но добавить мод нельзя: ') + (why || _T('в пуле базы не осталось совместимых модов для этих сторон.')) + _T(' Проверьте пул в Modifier Explorer.') });
           break;

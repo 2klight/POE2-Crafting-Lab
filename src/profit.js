@@ -212,10 +212,13 @@
     if (!rows.length) return null;
     if (step.kind !== 'desecrate' && step.kind !== 'reveal' && step.kind !== 'abyss_replace') rows.sort((a, b) => (a.hybrid ? 1 : 0) - (b.hybrid ? 1 : 0) || b.weight - a.weight);
     const inv = invest(an), used = !!an.item.reforged || an.item.mods.some(m => m.fractured);
-    const miss = step.kind === 'reveal' ? _T('Все три варианта слабые — Omen of Abyssal Echoes даёт один повтор, иначе берите самый дорогой из них.')
+    const miss = step.kind === 'reveal' || step.kind === 'desecrate' ? _T('Все три варианта слабые — Omen of Abyssal Echoes даёт один повтор, иначе берите самый дорогой из них.')
       : an.item.rarity === 'Magic' && inv && inv.strong.length ? _T('Не страшно: сильный мод остался. Вставьте предмет — план учтёт новый мод.')
       : an.item.rarity !== 'Rare' ? _T('Промах на этом этапе дешёвый — начните с новой белой базы.')
-        : inv && (inv.grade === 'A' || inv.grade === 'B') && !used ? _T('Мод мимо — уберите его через Varric\'s Reforging Bench. Второй промах подряд — остановитесь и продайте.')
+        // 7.0.2: one Reforging per item — a miss waits until every slot is filled, then all unwanted mods are marked together
+        : inv && (inv.grade === 'A' || inv.grade === 'B') && !used ? (step.after && step.after.max && step.after.count >= step.after.max
+          ? _T('Отметьте лишний мод Forgemark вместе с другими лишними и перекуйте один раз. Лишних два и больше — сверьте цену: каждая метка стоит денег.')
+          : _T('На верстак пока рано: он работает один раз на предмет. Сначала заполните остальные слоты, потом отметьте все лишние моды разом.'))
           : _T('Мод мимо — остановитесь и продайте: исправлять дороже, чем начать заново.');
     return { hits: rows, miss: step.kind === 'reforge' ? _T('Перековка одна на предмет, а новый мод закреплён навсегда. Мимо — сверьте цену, прежде чем тратить дальше.') : miss, chance: chanceOf(step, an, rows, special) };
   }
