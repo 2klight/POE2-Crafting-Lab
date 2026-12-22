@@ -202,6 +202,6 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 
 1. Paste a Rare ring with 2–3 good mods. Without a price the plan uses a plain Exalted Orb and names the Catalyst option with the item price it needs.
 2. Type a price above the plan ("Ціна предмета зараз"): from that price the first step becomes "Спрямований Exalted" with 20 Catalysts and an Omen of Catalysing Exaltation.
-3. Paste a Magic ring with a price: the Catalysts come first (10 pieces). Check in the game how much ONE Catalyst adds on a Magic and on a Rare item — the 2% on Magic is not confirmed for PoE 2.
-4. Paste the ring again after the Catalysts: the quality is taken into account, the price is carried over with a note.
+3. Paste a Magic ring with a price: no Catalyst before the item is Rare (7.1.1); the steered step says "at most 20".
+4. Paste the ring after the Catalysts: the quality is taken into account, the price is carried over with a note.
 5. Tabs: the mod database opens on the class of the item, guides and "What sells" show its class first, the ranking shows the last result at once.

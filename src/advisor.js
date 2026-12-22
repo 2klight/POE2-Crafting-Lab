@@ -219,11 +219,11 @@
         if (step.steer && step.steer.use) {
           const st = step.steer, t = steerText(st, step, an);
           d.title = (step.adds > 1 ? _T('Направленный Exalted: +2 мода → цели ') : _T('Направленный Exalted: +1 мод → цель ')) + list(tgt);
-          d.action = (step.components.some(c => c.type === 'catalyst') ? _T('Нанесите ') + st.units + ' × ' + st.name + _T(' до качества ') + st.quality + '%. ' : _T('Качество ') + st.name + ' (' + st.quality + _T('%) уже на предмете. ')) + _T('Положите в инвентарь ') + list(omen) + _T(', затем примените один ') + orb + '.';
+          d.action = (step.components.some(c => c.type === 'catalyst') ? _T('Наносите ') + st.name + _T(', пока качество не дойдёт до ') + st.quality + _T('% (не больше ') + st.units + _T(' шт.). ') : _T('Качество ') + st.name + ' (' + st.quality + _T('%) уже на предмете. ')) + _T('Положите в инвентарь ') + list(omen) + _T(', затем примените один ') + orb + '.';
           d.reason = 'Omen of Catalysing Exaltation' + _T(' тратит всё качество и усиливает моды с тегом ') + st.tags.join('/') + _T(' в пуле примерно в ') + t.mult + _T(' раза (оценка Craft of Exile).') + (t.chance ? _T(' Шанс нужного мода: ') + t.chance + '.' : '') +
             (t.extra ? _T(' Весь план: ') + t.extra + _T(', нужных модов в среднем больше.') : '') + (t.pays ? _T(' Окупается, если предмет стоит от ') + t.pays + '.' : '');
           d.steer = { use: true, text: (t.chance ? _T('Шанс нужного мода: ') + t.chance : '') + (t.extra ? ' · ' + _T('весь план ') + t.extra : '') };
-          if (step.components.some(c => c.type === 'catalyst')) d.failures0 = _T('Нанесите один Catalyst и посмотрите прибавку: на Rare это 1% за штуку. Если прибавка другая — столько штук и нужно.');
+          if (step.components.some(c => c.type === 'catalyst')) d.failures0 = _T('Один Catalyst даёт 1% качества, иногда 2%, поэтому штук часто уходит меньше. Цена посчитана по максимуму.');
         } else if (step.steer) {
           const t = steerText(step.steer, step, an);
           d.steer = { use: false, text: _T('Вариант с катализаторами: ') + t.kit + '.' + (t.chance ? _T(' Шанс нужного мода: ') + t.chance + '.' : '') + (t.extra ? _T(' Весь план ') + t.extra + '.' : '') + (t.pays ? _T(' Окупается, если предмет стоит от ') + t.pays + '.' : '') };
@@ -411,22 +411,13 @@
       }
       case 'catalyst': {
         const c = PCL.Knowledge && PCL.Knowledge.catalyst(step.catalyst);
-        if (step.early) {
-          d.title = _T('Качество, пока предмет Magic: ') + step.units + ' × ' + c.name;
-          d.action = _T('Сейчас, до перехода в Rare, примените ') + step.units + ' × ' + c.name + _T(' (до ') + step.maxQuality + _T('% качества).');
-          d.reason = _T('Это качество потратит направленный Exalted Orb ниже по плану. На Magic один Catalyst даёт больше процентов, чем на Rare: ') + step.units + _T(' шт. вместо ') + step.rareUnits + '.';
-          d.expected = _T('Качество ') + step.maxQuality + _T('%, моды не меняются.');
-          d.risk = _T('Без случайности. 2% за штуку на Magic — правило первой PoE, для PoE 2 не подтверждено: проверьте прибавку на первом Catalyst.'); d.riskLevel = 'low'; d.short = _T('Проверьте прибавку на первом Catalyst');
-          d.failures = [_T('Если на Magic прибавка 1% за штуку — понадобится ') + step.rareUnits + _T(' шт.')]; d.next = _T('Дальше — переход в Rare.');
-          break;
-        }
         const names = list((step.matched || []).map(i => '«' + modText(an, i) + '»'));
         d.title = 'Catalyst: ' + (c ? c.name : step.catalyst) + _T(' (по желанию)');
-        d.action = _T('В конце: примените ') + (step.units ? step.units + ' × ' : '') + (c ? c.name : step.catalyst) + _T(' до максимального качества (') + step.maxQuality + '%).';
+        d.action = _T('В конце: примените ') + (c ? c.name : step.catalyst) + _T(' до максимального качества (') + step.maxQuality + '%' + (step.units ? _T(', не больше ') + step.units + _T(' шт.') : '') + ').';
         if (step.cheaper) d.alternatives.push(_T('Дешевле: ') + step.cheaper.units + ' × ' + step.cheaper.name + ' ≈ ' + chaosText(step.cheaper.cost) + _T(' — усилит ') + list(step.cheaper.matched.map(i => '«' + modText(an, i) + '»')) + '.');
         d.reason = _T('Усиливает моды с тегом ') + step.tags.join('/') + ': ' + names + _T('. +1% к значению за 1% качества.') + (step.replaces ? _T(' Заменит текущее качество: ') + step.replaces + '.' : '');
         d.expected = (step.preview || []).filter(r => r.gains && (step.matched || []).includes(r.index)).map(r => r.before.join('/') + ' → ' + r.after.join('/')).join('; ') + _T(' (округление вниз — оценка).');
-        d.risk = _T('Без случайности. На Rare один Catalyst даёт 1% качества (по гайдам): проверьте прибавку на первом.'); d.riskLevel = 'low'; d.short = d.expected;
+        d.risk = _T('Моды не меняются. Один Catalyst даёт 1% качества, иногда 2%: штук часто уходит меньше.'); d.riskLevel = 'low'; d.short = d.expected;
         d.failures = [_T('Нет. Не используйте после этого Exalted Orb с Omen of Catalysing Exaltation — он израсходует всё качество.')];
         d.next = _T('Необязательно: финальное усиление.');
         break;

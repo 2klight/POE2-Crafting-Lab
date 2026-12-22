@@ -4590,5 +4590,41 @@
  "<div class=\"hbars\" role=\"img\" aria-label=\"Сильных нужных модов в среднем за попытку (модель)\">": [
   "<div class=\"hbars\" role=\"img\" aria-label=\"Сильних потрібних модів у середньому за спробу (модель)\">",
   "<div class=\"hbars\" role=\"img\" aria-label=\"Strong wanted mods per attempt, average (model)\">"
+ ],
+ "Наносите ": [
+  "Наносьте ",
+  "Apply "
+ ],
+ ", пока качество не дойдёт до ": [
+  ", доки якість не досягне ",
+  " until the quality reaches "
+ ],
+ "% (не больше ": [
+  "% (не більше ",
+  "% (at most "
+ ],
+ " шт.). ": [
+  " шт.). ",
+  " of them). "
+ ],
+ ", не больше ": [
+  ", не більше ",
+  ", at most "
+ ],
+ "Один Catalyst даёт 1% качества, иногда 2%, поэтому штук часто уходит меньше. Цена посчитана по максимуму.": [
+  "Один Catalyst дає 1% якості, інколи 2%, тому штук часто йде менше. Ціну пораховано за максимумом.",
+  "One Catalyst adds 1% quality, sometimes 2%, so it often takes fewer. The price is counted for the maximum."
+ ],
+ "Моды не меняются. Один Catalyst даёт 1% качества, иногда 2%: штук часто уходит меньше.": [
+  "Моди не змінюються. Один Catalyst дає 1% якості, інколи 2%: штук часто йде менше.",
+  "The mods do not change. One Catalyst adds 1% quality, sometimes 2%, so it often takes fewer."
+ ],
+ "Один Catalyst даёт 1% качества, иногда 2%. Штуки и цена — по максимуму, на деле часто уходит меньше.": [
+  "Один Catalyst дає 1% якості, інколи 2%. Штуки й ціна — за максимумом, насправді часто йде менше.",
+  "One Catalyst adds 1% quality, sometimes 2%. The count and the price are the maximum; it often takes fewer."
+ ],
+ "Штук, не больше": [
+  "Штук, не більше",
+  "At most, pcs"
  ]
 }

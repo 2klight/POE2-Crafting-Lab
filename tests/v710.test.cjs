@@ -16,8 +16,8 @@ const LIST = real ? [I(RES), I(['Adds 13 to 23 Physical Damage to Attacks', 'Add
 const ev = (it, v, o) => Engine.evaluate(it, Object.assign({ optimizerMode: 'auto', prices: P, itemValueChaos: v }, o));
 const steered = p => p.steps.filter(s => s.steer && s.steer.use), eco = p => { let c = 0, h = 0; for (const s of p.steps) { if (s.optional) continue; if (s.est) h += s.est.hits; for (const x of s.components || []) c += (P[x.id] || 0) * (x.qty || 0); } return { c, h }; };
 
-test('V71-1 Catalysts needed: 20 on Rare, 10 on Magic, 4 on Normal, 40 for a Breach Ring; quality already there counts', () => {
-  assert.deepEqual([C.units('Rare', 0, 20), C.units('Magic', 0, 20), C.units('Normal', 0, 20), C.units('Rare', 0, 40), C.units('Rare', 13, 20), C.units('Rare', 20, 20)], [20, 10, 4, 40, 7, 0]);
+test('V71-1 Catalysts needed: at most 20 on Magic and Rare (7.1.1: 1% each, sometimes 2%), 4 on Normal, 40 for a Breach Ring; quality already there counts', () => {
+  assert.deepEqual([C.units('Rare', 0, 20), C.units('Magic', 0, 20), C.units('Normal', 0, 20), C.units('Rare', 0, 40), C.units('Rare', 13, 20), C.units('Rare', 20, 20)], [20, 20, 4, 40, 7, 0]);
 });
 test('V71-2 multiplier: ×1 without quality, ×5 at 20%, +0.12 per % above; rules are ESTIMATED and have sources', () => {
   assert.deepEqual([0, 10, 20, 40].map(C.multiplier).map(x => Math.round(x * 100) / 100), [1, 3, 5, 7.4]); assert.equal(K.rule('omen.catalysing.multiplier').status, 'ESTIMATED');
@@ -40,10 +40,10 @@ test('V71-5 item price unknown: nothing dear is pushed, the option names the pri
     assert.ok(steered(ev(it, s.steer.paysFrom * 1.6 + 5).strategies.optimal).length, it.baseType + ' above ' + s.steer.paysFrom); assert.ok(!steered(ev(it, Math.max(0.5, s.steer.paysFrom * 0.8)).strategies.optimal).length, 'below'); }
   assert.ok(seen >= 2, 'hints seen: ' + seen);
 }, true);
-test('V71-6 a Magic ring gets its quality before it becomes Rare (10 instead of 20) and the Orb step does not ask for it again', () => {
-  const p = ev(LIST[3], 100).strategies.optimal, i = p.steps.findIndex(s => s.early), up = p.steps.findIndex(s => s.kind === 'essence' || s.kind === 'regal'), ex = steered(p)[0];
-  assert.ok(i >= 0 && i < up); assert.equal(p.steps[i].components[0].qty, 10); assert.ok(!ex.components.some(c => c.type === 'catalyst')); assert.deepEqual(p.steps.map(s => s.n), p.steps.map((s, k) => k + 1));
-  const d = Advisor.describeStep(p.steps[i], ev(LIST[3], 100)); assert.match(d.action, /10 ×/); assert.match(d.failures[0], /20/);
+test('V71-6 (7.1.1) a Magic ring: no Catalyst before it is Rare — the quality goes on right before the steered Orb; quality already there is used', () => {
+  const an = ev(LIST[3], 100), p = an.strategies.optimal, up = p.steps.findIndex(s => s.kind === 'essence' || s.kind === 'regal'), ex = steered(p)[0];
+  assert.ok(up >= 0 && ex); assert.ok(!p.steps.slice(0, up + 1).some(s => (s.components || []).some(c => c.type === 'catalyst'))); assert.equal(ex.components[0].type, 'catalyst'); assert.equal(ex.components[0].qty, 20); assert.deepEqual(p.steps.map(s => s.n), p.steps.map((s, k) => k + 1));
+  const d = Advisor.describeStep(ex, an); assert.match(d.action, /20%.*20 /); assert.match(d.failures[0], /1%.*2%/);
 }, true);
 test('V71-7 matching quality already on the ring is free: only the Omens and the Orb are paid', () => {
   const it = I(RES, 'Rings', 'Sapphire Ring', 'Rare', 'Quality (Physical Modifiers): +20% (augmented)'), s = steered(ev(it, 100).strategies.optimal)[0];

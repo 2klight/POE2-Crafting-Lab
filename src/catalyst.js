@@ -6,7 +6,8 @@
  *   · maximum quality    20 % default (CROSS_CHECKED) + "+X% to Maximum Quality" lines on the item (Breach Rings: VERIFIED_DATA)
  *   · magnitude          +1 % per 1 % quality on mods whose CLIENT tags match (CROSS_CHECKED); rounding down = ESTIMATED
  *   · replacement        another Catalyst replaces the quality type (VERIFIED_DATA)
- *   · quality per use    Normal 5%, Magic 2%, Rare 1% (ESTIMATED, community) — units() counts Catalysts from it
+ *   · quality per use    1%, sometimes 2% (checked in the game by the user, 2026-12-22; the chance of 2% is unknown) — units() is the most
+ *                        that can be needed; Normal 5% is from a guide
  *   · Catalysing Omen    consumes ALL catalyst quality on the next Exalted Orb (VERIFIED_DATA); multiplier() is the
  *                        Craft of Exile formula (ESTIMATED) — every chance built on it is labelled as an estimate
  */
@@ -102,8 +103,8 @@
   }
 
   // ------------------------------------------------------------------ 7.1.0: how many Catalysts, what they change, how they steer an Exalted Orb
-  const PER_USE = { Normal: 5, Magic: 2, Rare: 1 };
-  /** Catalysts needed to bring the quality from `from` to `max` at this rarity. */
+  const PER_USE = { Normal: 5, Magic: 1, Rare: 1 };
+  /** The most Catalysts needed to bring the quality from `from` to `max` at this rarity: a lucky use adds 2%, so it is often fewer. */
   const units = (rarity, from, max) => Math.max(0, Math.ceil((max - (from || 0)) / (PER_USE[rarity] || 1)));
   /** Weight multiplier of matching modifiers when the Omen consumes q% quality. */
   const multiplier = q => (q > 0 ? 1 + 0.2 * Math.min(q, 20) + 0.12 * Math.max(0, q - 20) : 1);

@@ -926,7 +926,7 @@
           const worth = { Prefix: {}, Suffix: {} };
           for (const [sd, l] of [['Prefix', mp], ['Suffix', ms]]) for (const m of l) if (worth[sd][m.category] === undefined) worth[sd][m.category] = Math.min(1, (m.weight || 0) / 100);
           const st = CT.steer({ cls: Data.normalizeClass(ctx.itemClass), families: ctx.pool.families, free: { Prefix: Math.max(0, fp - (s.unknown || 0)), Suffix: fs }, needs, worth,
-            taken: new Set([...present, ...[...s.P, ...s.S].filter(m => m.existing && m.index !== undefined).map(m => (item.mods[m.index] || {}).group).filter(Boolean)]), ilvl: ctx.ilvl, rarity: item.rarity === 'Rare' || steps.some(x => x.steer) ? 'Rare' : 'Magic',
+            taken: new Set([...present, ...[...s.P, ...s.S].filter(m => m.existing && m.index !== undefined).map(m => (item.mods[m.index] || {}).group).filter(Boolean)]), ilvl: ctx.ilvl, rarity: 'Rare', // the quality goes on right before the Orb: a failed step before it then costs no Catalysts
             quality, max: CT.maxQuality(item).value, prices: op.prices, grades: orb.rows.filter(r => r.usable || r.id === Omens.ORB[grade]).map(r => ({ id: r.id, minLevel: r.minLevel || 0 })),
             base: { omens: first.omens, adds: first.adds, side: first.side, orb: Omens.ORB[grade], minLevel: Omens.MIN_LEVEL[grade] || 0 }, reject: ctx.profile && ctx.profile.reject });
           if (st) {
@@ -934,7 +934,7 @@
             if (pick && pick.single && first.adds === 2) { first = { omens: first.omens.filter(o => o !== 'omen-greater-exaltation'), adds: 1, side: first.side }; est = { hits: st.base.hits / 2, chance: null }; }
             const x = pick && pick.catalyst && st.options.find(o => o.catalyst === pick.catalyst && o.side === pick.side && o.adds === pick.adds && o.orb === pick.orb && o.units === pick.units);
             if (x) {
-              steer = Object.assign({ use: true, from: st.base.chance, fromCost: st.base.cost, early: item.rarity !== 'Rare' && !steps.some(z => z.steer) }, x); est = { hits: x.hits, chance: x.chance };
+              steer = Object.assign({ use: true, from: st.base.chance, fromCost: st.base.cost }, x); est = { hits: x.hits, chance: x.chance };
               first = { omens: x.omens, adds: x.adds, side: x.side }; grade = Object.keys(Omens.ORB).find(g => Omens.ORB[g] === x.orb) || grade;
             }
           }
@@ -1057,15 +1057,6 @@
       if (up && cand) {
         const fs2 = snapshot(ctx, s);
         steps.push({ kind: 'upgrade', optional: true, components: [comp('forge', up.id), comp('place', 'conquerors_reforging_bench')], material: up, target: cand.a.index, toTier: cand.next.tier, toRange: cand.next.ranges, before: fs2, after: fs2, n: steps.length + 1, deterministic: true });
-      }
-    }
-    // 7.1.0: a Magic item takes fewer Catalysts than a Rare one — the first steered Orb gets its quality before the item becomes Rare.
-    if (jewel && item.rarity !== 'Rare') {
-      const iEx = steps.findIndex(x => x.kind === 'exalt' && x.steer && x.steer.use && x.steer.units), iUp = steps.findIndex(x => x.kind === 'essence' || x.kind === 'regal');
-      if (iEx > iUp && iUp >= 0) {
-        const ex = steps[iEx], c = ex.components.shift(), at = steps[iUp].before;
-        steps.splice(iUp, 0, { kind: 'catalyst', early: true, catalyst: c.id, tags: ex.steer.tags, matched: [], preview: [], maxQuality: ex.steer.quality, evidence: 'ESTIMATED', perUse: CT.PER_USE.Magic, units: c.qty, rareUnits: CT.units('Rare', 0, ex.steer.quality), deterministic: true, components: [c], before: at, after: at });
-        steps.forEach((x, i) => { x.n = i + 1; });
       }
     }
     // Every step after the first random step depends on that result: it is shown as conditional, never as certain.
@@ -1221,7 +1212,7 @@
       if (i === 0) hint = rows.filter(r => r.x.catalyst && r.paysFrom !== null && r.e.hits >= cur.e.hits * 1.15).sort((a, b) => a.paysFrom - b.paysFrom)[0] || null;
     }
     const ex = cur.plan.steps.find(z => z.kind === 'exalt');
-    if (hint && ex && !ex.steer) ex.steer = Object.assign({ use: false, other: brief(nth(hint.plan, 0)), from: opts0[0].base.chance, fromCost: opts0[0].base.cost, paysFrom: hint.paysFrom, plan: hint.e, planFrom: e0, early: item.rarity !== 'Rare' }, hint.x);
+    if (hint && ex && !ex.steer) ex.steer = Object.assign({ use: false, other: brief(nth(hint.plan, 0)), from: opts0[0].base.chance, fromCost: opts0[0].base.cost, paysFrom: hint.paysFrom, plan: hint.e, planFrom: e0 }, hint.x);
     cur.plan.steering = { tried, cost: cur.e.cost, hits: cur.e.hits, stake: v, used: cur.plan.steps.some(z => z.steer && z.steer.use) };
     return cur.plan;
   }
@@ -1320,7 +1311,7 @@
    * never before a later Exalted Orb with Catalysing Exaltation (that Omen would consume the quality).
    */
   function catalystStep(item, ax, strat) {
-    const C = PCL.Catalyst; if (!C || !strat || strat.steps.some(x => x.kind === 'catalyst' && !x.early)) return;
+    const C = PCL.Catalyst; if (!C || !strat || strat.steps.some(x => x.kind === 'catalyst')) return;
     const keep = ax.mods.filter(a => a.verdict === 'core' || a.verdict === 'target' || (ax.quality || []).some(q => q.index === a.index && (q.rec === 'KEEP' || q.locked))).map(a => a.index);
     // this step goes last, so an Exalted Orb steered by the plan itself is already behind it: its quality is gone, a new one is applied
     const laterCatalysing = false;

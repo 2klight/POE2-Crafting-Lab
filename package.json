@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "7.1.0",
+  "version": "7.1.1",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "7.1.1 — каталізатор дає 1% якості, інколи 2% (перевірено в грі): план пише «не більше 20 штук» і рахує ціну за максимумом. На Magic-каблучці каталізатори більше не наносяться наперед — лише просто перед спрямованим Exalted, щоб невдалий крок їх не спалив",
+      "en": "7.1.1 — a Catalyst adds 1% quality, sometimes 2% (checked in the game): the plan says “at most 20” and counts the maximum price. On a Magic ring Catalysts are no longer applied in advance, only right before the steered Exalted Orb, so a failed step does not waste them"
+    },
     {
       "uk": "7.1.0 — каблучки й амулети: план сам порівнює звичайний Exalted з каталізаторами + Omen of Catalysing Exaltation і бере те, що дешевше за один потрібний мод. Показує, скільки каталізаторів треба на Magic і на Rare та скільки це коштує. Нове поле «Ціна предмета зараз». Підказки про Sovereign Alloy і +4 до умінь. Симулятори рахують за тими самими вагами, що й план. Перероблено вкладки: база модів, гайди, моди Abyss, помічник, порівняння маршрутів, курси валют; рейтинг крафтів з'являється одразу",
       "en": "7.1.0 — rings and amulets: the plan now compares a plain Exalted Orb with Catalysts + Omen of Catalysing Exaltation and takes whichever is cheaper per wanted mod. It shows how many Catalysts a Magic and a Rare item needs and what they cost. New field “Item price now”. Hints about Sovereign Alloy and +4 to skills. The simulators use the same mod weights as the plan. Reworked tabs: mod database, guides, Abyss mods, coach, route comparison, currency prices; the craft ranking is on screen at once"
