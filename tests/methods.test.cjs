@@ -1,7 +1,7 @@
 // Crafting Method Registry / Coverage tests. Run with built-in data, and with imported data via PCL_SNAPSHOT.
 const assert = require('node:assert/strict');
 globalThis.PCL = {};
-for (const m of ['data', 'parser', 'state', 'emulator', 'calc', 'omens', 'quality', 'engine', 'advisor', 'tools', 'methods']) require('../src/' + m + '.js');
+for (const m of ['data', 'parser', 'state', 'emulator', 'calc', 'omens', 'odds', 'quality', 'engine', 'advisor', 'tools', 'methods']) require('../src/' + m + '.js');
 const { Data, Parser, Methods } = globalThis.PCL;
 let passed = 0, failed = 0;
 const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };

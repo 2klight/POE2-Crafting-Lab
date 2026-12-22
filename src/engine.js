@@ -108,8 +108,12 @@
     const target = { Prefix: targetSlots(profile, pool, 'Prefix', rareCap ? rareCap.maxPrefixes : 3, ilvl), Suffix: targetSlots(profile, pool, 'Suffix', rareCap ? rareCap.maxSuffixes : 3, ilvl) };
 
     const mods = item.mods.map(m => {
-      const w = weightOf(profile, m.side, m.category);
+      let w = weightOf(profile, m.side, m.category);
       const fam = pool && m.family ? pool.families.find(f => f.id === m.family) : null;
+      // 6.1.0: a mod buyers pay for (upper half of the tiers this item level can roll) is value even when the plan never aims at it
+      const tv = Data.tradeValue(item.itemClass, m.lines), nT = fam ? fam.tiers.filter(t => !ilvl || t.ilvl <= ilvl) : [], tIdx = m.tier ? nT.findIndex(t => t.tier === m.tier) : -1;
+      const valued = tv > w && tIdx >= 0 && tIdx < Math.max(1, Math.ceil(nT.length / 2));
+      if (valued) w = tv;
       const best = fam ? bestTier(fam, ilvl) : null;
       let verdict = m.unrevealed || m.family === 'abyssal_mark' || m.marker === 'forgemark' || m.marker === 'bloodmark' ? 'pending' : !m.category ? 'unknown' : w >= 70 ? 'core' : w >= TARGET_MIN ? 'target' : w >= FILLER_MIN ? 'filler' : 'low';
       const userQ = Quality.normOverride(labels[m.index]);
@@ -118,7 +122,7 @@
       if (user === 'good' && (verdict === 'low' || verdict === 'filler' || verdict === 'unknown')) verdict = 'target';
       const tierGap = m.tier && best ? m.tier - best.tier : null;
       return {
-        index: m.index, side: m.side, category: m.category, family: m.family, weight: w, verdict, userLabel: user || null,
+        index: m.index, side: m.side, category: m.category, family: m.family, weight: w, valued, tradeValue: tv, verdict, userLabel: user || null,
         tier: m.tier, bestTierAtIlvl: best ? best.tier : null, bestNameAtIlvl: best ? best.name : null, tierGap,
         isBestAvailable: tierGap === 0, protected: m.fractured || user === 'good' || verdict === 'core', fractured: m.fractured,
         modLevel: m.modLevel, rollQuality: m.rollQuality, lowRoll: m.rollQuality !== null && m.rollQuality !== undefined && m.rollQuality < 0.5,
@@ -334,12 +338,13 @@
     // with market prices: the higher version must not cost more per target share than the normal one
     const pr = r => prices && typeof prices[r.id] === 'number' ? prices[r.id] : null;
     const auto = ctx.optimizer && ctx.optimizer.mode === 'auto', stake = ctx.optimizer && typeof ctx.optimizer.stake === 'number' ? ctx.optimizer.stake : null;
+    // chance of a GOOD target tier with this orb: community weights (Odds); caster-weapon prefixes have none → plain tier share
     const goodShare = r => {
+      const hit = (f, t) => { const u = f.tiers.filter(x => !ctx.ilvl || x.ilvl <= ctx.ilvl); return need.has(f.category) && u.indexOf(t) < Math.max(1, Math.ceil(u.length / 2)); };
+      const fams = famsAt(r.minLevel), p = PCL.Odds ? PCL.Odds.single(fams, { itemClass: ctx.itemClass, minLevel: r.minLevel, ilvl: ctx.ilvl, hit }) : null;
+      if (p) return (p.lo + p.hi) / 2;
       let all = 0, good = 0;
-      for (const f of famsAt(r.minLevel)) {
-        const usable = f.tiers.filter(t => !ctx.ilvl || t.ilvl <= ctx.ilvl), half = Math.max(1, Math.ceil(usable.length / 2));
-        usable.forEach((t, i) => { if (t.ilvl < r.minLevel) return; all += 1; if (i < half && need.has(f.category)) good += 1; });
-      }
+      for (const f of fams) for (const t of f.tiers) { if ((ctx.ilvl && t.ilvl > ctx.ilvl) || t.ilvl < r.minLevel) continue; all += 1; if (hit(f, t)) good += 1; }
       return all ? good / all : 0;
     };
     for (const r of rows.slice(1)) {

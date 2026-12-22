@@ -8,7 +8,7 @@ import vm from 'node:vm';
 const here = dirname(fileURLToPath(import.meta.url));
 const src = f => readFileSync(join(here, 'src', f), 'utf8');
 // The imported data snapshot (scripts/import-poe2-data.mjs) is embedded before data.js when present.
-const CORE = ['icons.js', 'i18n-dict.js', 'i18n.js'].concat(existsSync(join(here, 'src', 'data-snapshot.js')) ? ['data-snapshot.js'] : []).concat(['data.js', 'knowledge.js', 'parser.js', 'state.js', 'catalyst.js', 'emulator.js', 'calc.js', 'omens.js', 'quality.js', 'validator.js', 'engine.js', 'advisor.js', 'prices.js', 'pricecheck.js', 'feedback.js', 'valuation.js', 'swaptest.js', 'profit.js', 'importer-core.js', 'dbupdate.js', 'tools.js', 'optimizer.js', 'methods.js', 'guides.js']);
+const CORE = ['icons.js', 'i18n-dict.js', 'i18n.js'].concat(existsSync(join(here, 'src', 'data-snapshot.js')) ? ['data-snapshot.js'] : []).concat(['data.js', 'knowledge.js', 'parser.js', 'state.js', 'catalyst.js', 'emulator.js', 'calc.js', 'omens.js', 'odds.js', 'quality.js', 'validator.js', 'engine.js', 'advisor.js', 'prices.js', 'pricecheck.js', 'feedback.js', 'valuation.js', 'swaptest.js', 'profit.js', 'importer-core.js', 'dbupdate.js', 'tools.js', 'optimizer.js', 'methods.js', 'guides.js']);
 const MODULES = CORE.concat(['ui.js', 'tools-ui.js', 'settings-ui.js', 'tutorial.js']);
 
 // 1. Syntax-check every module before bundling.

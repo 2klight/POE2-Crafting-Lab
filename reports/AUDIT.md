@@ -211,3 +211,10 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 82 | A weak filler stayed while targets were blocked | Quality `blocksTarget` → bench before Exalted. V60-Q-1 |
 | 83 | Mods of unknown side were not counted as slots (7 of 6 planned) | `free()` limited by the total. V60-E-1 |
 | 84 | No record of real results | Craft journal (local): cost per executed step, sale, profit, own hit rate. V60-L-1, PROFIT 1–3 |
+| 85 | Paid mods outside a class profile were worth 0 (+2 Minion helmet, +2 Melee gloves, crit, Rarity) or were planned for removal | `TRADE_VALUE` for the upper half of tiers; quality KEEP. V61-V-1, V61-V-2, NEG-15 |
+| 86 | A random step had no chance: "worth it or not" was a guess | `odds.js`: community weights, ranges where nothing is measured, null for caster prefixes. V61-O-1, V61-O-2, V61-C-1 |
+| 87 | No link between a step's cost and what a hit must add | `Profit.payback`: cost ÷ chance against the most the plan can add. V61-P-1 |
+| 88 | The grade added mods one by one | One-build bonus, attack + spell penalty, defence against the slot benchmark. V61-S-1, V61-D-1 |
+| 89 | A weak item with one T1 was only "do not invest" | Fracturing alternative, 1 in N eligible mods. V61-F-1 |
+| 90 | Hybrid lines were filed under their add-on (% Physical + Accuracy → accuracy, Spell Damage + Mana → mana) | `CATEGORY_ERRATA` hybrids. V61-H-1 |
+| 91 | Well of Souls hits listed narrow conditional mods while a plain one existed | `checkpoint` skips conditional / off-type rows |

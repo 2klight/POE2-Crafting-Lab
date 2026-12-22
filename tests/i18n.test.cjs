@@ -8,7 +8,7 @@ for (const base of [null, process.env.PCL_ACORN_DIR].filter(x => x !== undefined
 globalThis.PCL = {};
 require('../src/i18n-dict.js'); const I18N = require('../src/i18n.js');
 I18N.set('uk', { noSave: true, silent: true }); // modules below load with Ukrainian tables, like in the browser
-for (const m of ['data', 'parser', 'state', 'emulator', 'calc', 'omens', 'quality', 'engine', 'advisor', 'tools', 'methods', 'guides']) require('../src/' + m + '.js');
+for (const m of ['data', 'parser', 'state', 'emulator', 'calc', 'omens', 'odds', 'quality', 'engine', 'advisor', 'tools', 'methods', 'guides']) require('../src/' + m + '.js');
 const { Data, Parser, Engine, Advisor, Methods, Guides } = globalThis.PCL;
 const SRC = path.join(__dirname, '..', 'src');
 const DICT = globalThis.PCL.I18N_DICT;

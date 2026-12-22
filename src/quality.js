@@ -226,6 +226,9 @@
         rec = 'REPLACE'; factors.blocksTarget = better.map(x => x.category); reasons.length = 0;
         reasons.push(L(a.category) + ' T' + a.tier + _T(' — слабый мод занимает слот, а недостающих целей больше, чем свободных мест: ') + [...new Set(better.map(x => L(x.category)))].join(', ') + '.');
       }
+      // 6.1.0: a mod that sells on this class is kept; with an unknown tier it is at least never removed automatically.
+      if (!junk && a.valued) { rec = 'KEEP'; reasons.length = 0; reasons.push(L(a.category) + ' T' + a.tier + _T(' — за этот мод на этом слоте платят, оставить.')); factors.valued = true; }
+      else if (!junk && a.tradeValue && !a.tier && rec === 'REPLACE') { rec = 'NEUTRAL'; reasons.length = 0; reasons.push(L(a.category) + _T(' — ценный тип мода, но тир не распознан: скопируйте предмет через Ctrl+Alt+C.')); }
       // Tier floor (universal rule, not per item): a strong tier — top quarter of what this item level can roll, or
       // T1/T2 from the game text — is never junk. Profile competition alone does not make it REPLACE; the user decides.
       const strong = tq >= 0.75;

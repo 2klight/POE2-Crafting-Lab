@@ -37,6 +37,30 @@
     return { strong, ok, weak, junk };
   }
 
+  // One build's mods on one item multiply its price; attack and spell lines together fit nobody (6.1.0).
+  const THEME = [['attack', /to Attacks|Attack Speed|with Attacks|Attack Damage|Level of all (Melee|Projectile) Skills/], ['spell', /Spell|Cast Speed/], ['minion', /Minion/]];
+  const THEME_NAME = { attack: 'атаки', spell: 'заклинания', minion: 'миньоны' };
+  function synergy(r) {
+    const n = {}; for (const x of r.strong.concat(r.ok)) for (const [k, re] of THEME) if (re.test(x.line)) { n[k] = (n[k] || 0) + 1; break; }
+    const ks = Object.keys(n), top = ks.sort((a, b) => n[b] - n[a])[0];
+    if (ks.length > 1) return { score: -1, clash: ks.slice(0, 2).map(k => _T(THEME_NAME[k])) };
+    return top && n[top] >= 2 ? { score: 1, theme: _T(THEME_NAME[top]) } : { score: 0 };
+  }
+  /** Finished defence of the slot at 20% quality against its approximate maximum; null when the text has no defence. */
+  function defenceShare(item) {
+    const max = Data.DEFENCE_MAX && Data.DEFENCE_MAX[item.itemClass], PC = PCL.PriceCheck;
+    if (!max || !PC || !PC.equipmentOf) return null;
+    const e = PC.equipmentOf(item, item.itemClass); let share = 0; const parts = [];
+    for (const [k, name] of [['es', 'Energy Shield'], ['ev', 'Evasion'], ['ar', 'Armour']]) if (e[k] > 0) { share += e[k] / max[k]; parts.push(Math.round(e[k]) + ' ' + name); }
+    return parts.length ? { share, text: parts.join(' + ') } : null;
+  }
+  /** A premium T1 among weak mods: a Fracturing Orb can turn it into a base other crafters buy (1 in N, equal chance per mod). */
+  function fractureAlt(an, r) {
+    const item = an.item; if (item.rarity !== 'Rare' || item.reforged || item.flags.corrupted || item.mods.some(m => m.fractured || m.marker || m.unrevealed)) return null;
+    const n = item.mods.filter(m => !m.desecrated).length, top = r.strong.filter(x => x.tier === 1 && !item.mods[x.index].desecrated);
+    return n >= 4 && top.length === 1 ? { n, line: top[0].line } : null;
+  }
+
   function invest(an) {
     if (!an || !an.item || !an.canPlan || !an.strategies || an.revealOnly) return null;
     const item = an.item, plan = an.strategies[an.recommended];
@@ -45,7 +69,7 @@
     const ilvlCap = (an.ilvlNotes || []).filter(n => !n.unavailable && n.bestTier - n.topTier >= 2);
     const names = l => l.map(x => x.line).slice(0, 3).join(' · ');
     const why = [];
-    const out = (grade, code, title, action) => ({ grade, code, title, action, why, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
+    const out = (grade, code, title, action) => ({ grade, code, title, action, why, alt: grade === 'C' || grade === 'D' ? fractureAlt(an, r) : null, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
 
     if (item.rarity === 'Normal') {
       if (ilvlCap.length) { why.push(_T('Item Level ') + item.itemLevel + _T(' не даёт верхних тиров: ') + [...new Set(ilvlCap.map(n => L(n.category)))].slice(0, 3).join(', ') + '.'); return out('C', 'cheap', _T('База слабая — только дёшево'), _T('Для продажи берите ту же базу с Item Level 82.')); }
@@ -64,8 +88,12 @@
       if (r.ok.length && hasKey && !weakKey) return out('C', 'cheap', _T('Только дешёвый крафт'), _T('Мод средний. Для продажи выгоднее новая белая база: на Magic-этапе попытка стоит копейки, дальше — дорого.'));
       return out('D', 'stop', _T('Не вкладывайтесь'), _T('Нет сильного мода. Возьмите новую белую базу той же основы и повторите Transmutation и Augmentation.'));
     }
+    const syn = synergy(r), def = defenceShare(item);
+    if (syn.theme) why.push(_T('Моды под один билд (') + syn.theme + _T(') — вместе стоят дороже.'));
+    if (syn.clash) why.push(_T('Моды для разных билдов (') + syn.clash.join(_T(' и ')) + _T(') — покупателей мало.'));
+    if (def && def.share >= 0.75) why.push(_T('Высокая защита: ') + def.text + _T(' при 20% качества — ') + Math.round(def.share * 100) + _T('% от ориентира слота.'));
     // Rare: strong core 2, strong target 1.5, ok core 1, ok target 0.5; weak and junk hold a slot → −0.5 each
-    const sum = r.strong.reduce((t, x) => t + (x.core ? 2 : 1.5), 0) + r.ok.reduce((t, x) => t + (x.core ? 1 : 0.5), 0) - 0.5 * (r.weak.length + r.junk.length);
+    const sum = r.strong.reduce((t, x) => t + (x.core ? 2 : 1.5), 0) + r.ok.reduce((t, x) => t + (x.core ? 1 : 0.5), 0) - 0.5 * (r.weak.length + r.junk.length) + syn.score + (def && def.share >= 0.75 ? 1 : 0);
     if (!paid.length) {
       const g = sum >= 6 ? 'A' : sum >= 4 ? 'B' : sum >= 2 ? 'C' : 'D';
       return out(g, 'sell', _T('Крафт окончен — продавайте'), _T('Платных шагов больше нет: проверьте цену на трейде и выставляйте.'));
@@ -85,10 +113,43 @@
     return out(g, 'invest', _T('Стоит вкладываться'), _T('Идите по плану и останавливайтесь на контрольной точке, если шаг не удался.'));
   }
 
+  const MARK_LEVEL = { greater: 35, perfect: 50 };
+  /** Reforging: every mark becomes one random mod of its side; the targets are the categories the plan still misses there. */
+  function reforgeStep(step, an) {
+    const marks = (step.marks || []).filter(m => m.marker === 'forgemark'), sides = [...new Set(marks.map(m => m.side))];
+    if (sides.length !== 1) return step;
+    const side = sides[0], gone = new Set(marks.map(m => m.index)), used = an.mods.filter(a => a.side === side && !gone.has(a.index)).map(a => a.category);
+    const need = []; for (const t of an.target[side] || []) { const i = used.indexOf(t.category); if (i >= 0) used.splice(i, 1); else if (t.category) need.push(t.category); }
+    const min = MARK_LEVEL[marks[0].grade] || 0;
+    return Object.assign({}, step, { side, adds: marks.length, marked: gone, odds: { minLevel: min, side, targetFamilies: an.pool.families.filter(f => f.side === side && need.includes(f.category)).map(f => f.id) } });
+  }
+
+  /** Estimated chance that the step gives at least one of the listed hits (community weights; null when they are unknown). */
+  function chanceOf(step, an, rows, special) {
+    const O = PCL.Odds; if (!O || !rows.length) return null;
+    const cls = an.item.itemClass, limit = new Map(rows.map(r => [r.family, r.tier])), hit = (f, t) => limit.has(f.id) && t.tier <= limit.get(f.id);
+    const left = an.item.mods.filter((m, i) => !m.unrevealed && !(step.marked && step.marked.has(i))), fam = new Set(left.map(m => m.family).filter(Boolean)), grp = new Set(left.map(m => m.group).filter(Boolean));
+    const free = f => !fam.has(f.id) && !(f.group && grp.has(f.group)), o = { itemClass: cls, minLevel: step.odds.minLevel || step.minLevel || 0, ilvl: an.item.itemLevel, hit };
+    if (step.kind === 'desecrate' || step.kind === 'reveal' || step.kind === 'abyss_replace') return O.reveal(an.pool.families.concat(special).filter(f => f.side === step.side && free(f)), o);
+    if (!['transmute', 'augment', 'regal', 'exalt', 'reforge'].includes(step.kind)) return null;
+    const b = step.before || {}, only = step.odds.side || step.forcedSide === 'Prefix' && 'Prefix' || step.forcedSide === 'Suffix' && 'Suffix' || (step.sides && step.sides.length === 1 && step.kind !== 'exalt' ? step.sides[0] : null);
+    const open = ['Prefix', 'Suffix'].filter(sd => only ? sd === only : sd === 'Prefix' ? !(b.maxPrefixes && b.prefixes >= b.maxPrefixes) : !(b.maxSuffixes && b.suffixes >= b.maxSuffixes));
+    return O.any(O.single(an.pool.families.filter(f => open.includes(f.side) && free(f)), o), step.adds || 1);
+  }
+
+  /** What a hit must add to the price for the step to pay on average: cost ÷ chance. cap = the most the plan can add. */
+  function payback(cost, chance, cap) {
+    if (typeof cost !== 'number' || !isFinite(cost) || cost <= 0 || !chance || !(chance.hi > 0)) return null;
+    const lo = cost / chance.hi, hi = chance.lo > 0 ? cost / chance.lo : null;
+    return { lo, hi, pays: typeof cap === 'number' && isFinite(cap) ? lo <= cap : null };
+  }
+
   const fill = (text, ranges) => { let i = 0; return String(text).replace(/#/g, () => { const r = ranges[i++]; return r ? String(r[0]) : '#'; }); };
   /** Hits after a random step: families of the needed categories, the lowest tier of the better half. */
   function checkpoint(step, an) {
-    if (!step || !step.random || !an || !an.pool || !step.odds || !(step.odds.targetFamilies || []).length) return null;
+    if (!step || !step.random || !an || !an.pool) return null;
+    if (step.kind === 'reforge') step = reforgeStep(step, an);
+    if (!step.odds || !(step.odds.targetFamilies || []).length) return null;
     const ilvl = an.item.itemLevel, min = step.odds.minLevel || step.minLevel || 0;
     const special = (an.pool.specialFamilies && an.pool.specialFamilies.desecrated) || [];
     const rows = [];
@@ -96,11 +157,12 @@
     let ids = step.odds.targetFamilies;
     if (step.side && (step.kind === 'desecrate' || step.kind === 'reveal' || step.kind === 'abyss_replace') && PCL.Engine && PCL.Engine.abyssPicks) {
       const p = PCL.Engine.abyssPicks(an, { side: step.side, minLevel: min }), sd = p && p.sides.find(x => x.side === step.side);
-      if (sd && sd.best.length) ids = sd.best.map(r => r.family);
+      const strict = sd ? sd.best.concat(sd.good).filter(r => !r.conditional && !r.offType) : [];
+      if (sd && sd.best.length) ids = sd.best.map(r => r.family); else if (strict.length) ids = strict.map(r => r.family); // never a narrow "while … / if you've …" mod while a plain one exists
     }
     // elemental lines are not a hit on a weapon that already lives off physical damage
     const phys = an.build !== 'attack_ele' && keyOf(an.item.itemClass) === WEAPON_KEY && an.item.mods.some(m => /Physical Damage/.test((m.lines || []).join(' ')));
-    const left = an.item.mods.filter(m => !m.unrevealed && !m.marker), onFam = new Set(left.map(m => m.family).filter(Boolean)), onGroup = new Set(left.map(m => m.group).filter(Boolean));
+    const left = an.item.mods.filter((m, i) => !m.unrevealed && !m.marker && !(step.marked && step.marked.has(i))), onFam = new Set(left.map(m => m.family).filter(Boolean)), onGroup = new Set(left.map(m => m.group).filter(Boolean));
     for (const id of ids) {
       const f = an.pool.families.find(x => x.id === id) || special.find(x => x.id === id);
       if (!f || !f.text || !f.text.length) continue;
@@ -120,7 +182,7 @@
       : an.item.rarity !== 'Rare' ? _T('Промах на этом этапе дешёвый — начните с новой белой базы.')
         : inv && (inv.grade === 'A' || inv.grade === 'B') && !used ? _T('Мод мимо — уберите его через Varric\'s Reforging Bench. Второй промах подряд — остановитесь и продайте.')
           : _T('Мод мимо — остановитесь и продайте: исправлять дороже, чем начать заново.');
-    return { hits: rows, miss };
+    return { hits: rows, miss: step.kind === 'reforge' ? _T('Перековка одна на предмет, а новый мод закреплён навсегда. Мимо — сверьте цену, прежде чем тратить дальше.') : miss, chance: chanceOf(step, an, rows, special) };
   }
 
   /** o: { cost: Prices.planCost(...), now, target } in Chaos; missing → null, never 0. */
@@ -163,7 +225,7 @@
   }
   const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary };
 
-  const Profit = { invest, rate, checkpoint, economics, Ledger };
+  const Profit = { invest, rate, synergy, defenceShare, checkpoint, payback, economics, Ledger };
   PCL.Profit = Profit;
   if (typeof module !== 'undefined' && module.exports) module.exports = Profit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

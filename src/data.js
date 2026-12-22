@@ -42,6 +42,8 @@
     mobalytics_abyss: { name: 'Mobalytics — Abyss crafting', url: 'https://mobalytics.gg/poe-2/guides/abyss-crafting', use: 'Bones, Reveal, Essence of the Abyss', confidence: 'medium' },
     poe2wiki_desecrated: { name: 'PoE2 Wiki — Desecrated modifier', url: 'https://www.poe2wiki.net/wiki/Desecrated_mod', use: _T('Обычные веса в Reveal, нет эксклюзивных Prefix у брони'), confidence: 'medium' },
     conquest_abyss_tiers: { name: 'ConquestCapped — Abyss and Desecrated Modifier Tier List', url: 'https://conquestcapped.com/guides/path-of-exile-2/abyss-tier-list/', use: _T('Ценность Desecrated-модов для подсказок Reveal: S — уровни умений, Spirit, макс. сопротивления; A — множители урона; B — архетип и защита; C — утилити; D — атрибуты'), confidence: 'medium' },
+    conquest_weights: { name: 'ConquestCapped — PoE 2 Mod Weights and Tiers Explained', url: 'https://conquestcapped.com/guides/path-of-exile-2/mod-weights/', use: _T('Веса модов — оценка сообщества (GGG их не публикует): шанс удачи шага и выбор Normal / Greater / Perfect'), confidence: 'medium' },
+    mobalytics_pricing: { name: 'Mobalytics — Gearing, Pricing & Making Mirrors', url: 'https://mobalytics.gg/poe-2/guides/pro-guide-to-gearing-pricing-and-making-mirrors', use: _T('Ориентиры защиты по слотам и правило «моды одной темы дороже» в оценке предмета'), confidence: 'medium' },
     poe2wiki_mark: { name: 'PoE2 Wiki — Mark of the Abyssal Lord', url: 'https://www.poe2wiki.net/wiki/Mark_of_the_Abyssal_Lord', use: _T('Сторона Mark выбирается при применении; ошибка при занятой стороне'), confidence: 'medium' },
     coe_calculator:   { name: 'Craft of Exile — Calculator usage', url: 'https://beta.craftofexile.com/calculator-usage', use: _T('Группы AND/OR/NOT, «tier X or better», расчёт в Worker'), confidence: 'high' },
     coe_simulator:    { name: 'Craft of Exile — Simulator usage', url: 'https://beta.craftofexile.com/simulator-usage', use: _T('Маршруты, Restart/Loop/End, режимы Real-time/Fixed/Debug'), confidence: 'high' },
@@ -108,7 +110,13 @@
 
   /** Corrections applied to imported family categories (evidence: client stat text; same category as the built-in data). */
   const CATEGORY_ERRATA = [
-    { id: 'armour-applies-elemental', match: /of (Armour|Evasion Rating) also applies to (Elemental|Chaos) Damage/i, to: 'defence_utility', status: 'VERIFIED_DATA', note: 'defensive conversion stat, not a damage modifier' }
+    { id: 'armour-applies-elemental', match: /of (Armour|Evasion Rating) also applies to (Elemental|Chaos) Damage/i, to: 'defence_utility', status: 'VERIFIED_DATA', note: 'defensive conversion stat, not a damage modifier' },
+    // 6.1.0: a hybrid belongs to the line buyers pay for, not to its add-on (Accuracy, Mana, reduced Attack Speed, ailment)
+    { id: 'hybrid-phys', match: /^#% increased Physical Damage \/ (\+# to Accuracy Rating|#% reduced Attack Speed)$/i, to: 'damage', status: 'VERIFIED_DATA', note: 'local % Physical Damage with an add-on line' },
+    { id: 'hybrid-spell', match: /^(#% (more|increased) Spell Damage \/ \+# to maximum Mana|Minions deal #% increased Damage \/ #% (more|increased) Spell Damage)$/i, to: 'damage', status: 'VERIFIED_DATA', note: 'Spell Damage with an add-on line' },
+    { id: 'hybrid-ele', match: /^#% increased (Fire|Cold|Lightning) Damage \/ #% increased (Ignite Magnitude|Freeze Buildup|Magnitude of Shock you inflict)$/i, to: 'damage', status: 'VERIFIED_DATA', note: 'elemental damage with an ailment line' },
+    { id: 'hybrid-defence-mana', match: /^#% increased (Armour|Evasion|Energy Shield)[A-Za-z ]* \/ \+# to maximum Mana$/i, to: 'defence', status: 'VERIFIED_DATA', note: 'local defence with a Mana line' },
+    { id: 'hybrid-spirit', match: /^#% increased Spirit \/ \+# to maximum Mana$/i, to: 'spirit', status: 'VERIFIED_DATA', note: '% Spirit with a Mana line' }
   ];
   // ---------------------------------------------------------------- OMENS
   const OM = CUR + 'Omens/';
@@ -410,6 +418,23 @@
     Casters:        { label: 'Caster weapon', prefix: { skill_level: 100, damage: 90, spirit: 70, defence: 60, mana: 30 }, suffix: { speed_cast: 85, crit: 70, attribute: 25, mana: 20 } },
     Jewels:         { label: 'Jewel', prefix: {}, suffix: {}, note: _T('Профиль Jewel требует ручной настройки: пул Jewel не загружен.') }
   };
+  /**
+   * What sells on a class besides the plan's own targets (6.1.0). Applies only to a mod that is ALREADY on the item in the
+   * upper half of its tiers: such a mod is kept and counted as value. It never becomes a target of random steps — +2 to
+   * skills is far too rare to fish for. Sources: Mobalytics SSF guide (+2 Melee gloves, +2 Minion helmet) and pricing guide
+   * (fracture bases: T1 ES + T1 crit helmets), bugfree.gg (+2 Minion helmets), the user's rules (Rarity on gloves).
+   */
+  const TRADE_VALUE = {
+    Helmets: [[/to Level of all .*Skills/, 95], [/increased Critical Hit Chance/, 75], [/increased Rarity of Items found/, 60]],
+    Gloves: [[/to Level of all .*Skills/, 95], [/increased Critical Hit Chance|Critical Damage Bonus/, 75], [/increased Attack Speed/, 75], [/^Adds # to # .*to Attacks/, 65], [/increased Rarity of Items found/, 65]],
+    Boots: [[/increased Rarity of Items found/, 55]],
+    Rings: [[/^Adds # to # .*to Attacks/, 70], [/increased (Fire|Cold|Lightning|Chaos) Damage$/, 65], [/increased Cast Speed/, 65], [/increased Rarity of Items found/, 70]],
+    Amulets: [[/to Level of all .*Skills/, 100], [/increased Critical Hit Chance|Critical Damage Bonus/, 75], [/increased Spell Damage/, 65], [/increased Rarity of Items found/, 70]],
+    Belts: [[/Charm Slot/, 90]]
+  };
+  const tradeValue = (cls, lines) => { const t = (lines || []).map(x => String(x).replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+#/, '+#')); const r = (TRADE_VALUE[cls] || []).find(([re]) => t.length === 1 && re.test(t[0])); return r ? r[1] : 0; };
+  // Approximate maximum defences of a slot at 20% quality on ordinary bases (Mobalytics pricing guide): the closer, the dearer.
+  const DEFENCE_MAX = { 'Body Armours': { es: 1100, ev: 2700, ar: 3400 }, Helmets: { es: 620, ev: 1700, ar: 1900 }, Boots: { es: 480, ev: 1400, ar: 1450 }, Gloves: { es: 380, ev: 1100, ar: 1100 } };
   const WEAPON_CLASSES = /^(One Hand|Two Hand|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|Quivers|Foci)/i;
   const CLASS_ALIASES = { 'Body Armour': 'Body Armours', Helmet: 'Helmets', Shield: 'Shields', Ring: 'Rings', Amulet: 'Amulets', Belt: 'Belts', Jewel: 'Jewels', Glove: 'Gloves' };
   const UNSUPPORTED_CLASSES = /^(Stackable Currency|Currency|Skill Gems|Support Gems|Uncut|Waystones|Tablets|Relics|Charms|Flasks|Life Flasks|Mana Flasks|Map Fragments|Omen|Socketable|Runes)/i;
@@ -471,7 +496,7 @@
     ORB_TIERS,
     orbTiers(base) { return (ORB_TIERS[base] || [base]).map(id => CURRENCIES.find(c => c.id === id)).filter(Boolean); },
     GAME_VERSION, DATA_SNAPSHOT, SOURCES, CAPACITY, CURRENCIES, OMENS, ESSENCES, ITEM_BASES, POOLS, GENERIC, PROFILES, CATEGORY_LABELS, CRAFTING_RULES,
-    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
+    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, DEFENCE_MAX, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
     forgeMaterial(id) { return FORGE_MATERIALS.find(f => f.id === id) || null; },
     forgeFor(itemClass) { const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') && c !== 'Quivers' ? 'Weapons' : c; return FORGE_MATERIALS.filter(f => f.classes.includes(cls)); },
     bone(id) { return BONES.find(b => b.id === id) || null; },
@@ -571,8 +596,8 @@
     // Versioned category errata for the imported snapshot (root cause v3.3 audit: the importer's stat-id rule sent
     // "+#% of Armour also applies to Elemental Damage" to 'damage' — the defence rule excluded "applies|elemental").
     const categoryErratum = f => {
-      const t = (f.text || []).join(' ');
-      for (const e of CATEGORY_ERRATA) if (e.match.test(t) && f.category !== e.to) { e.applied = (e.applied || 0) + 1; return e.to; }
+      const t = (f.text || []).join(' '), h = (f.text || []).join(' / ');
+      for (const e of CATEGORY_ERRATA) if ((e.match.test(t) || e.match.test(h)) && f.category !== e.to) { e.applied = (e.applied || 0) + 1; return e.to; }
       return f.category;
     };
     // Quality rules and tests refer to them. Other families get an id from their modifier group.

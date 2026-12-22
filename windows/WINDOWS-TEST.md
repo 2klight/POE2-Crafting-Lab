@@ -132,3 +132,10 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 2. A random step shows "Влучання / Повз" with concrete values.
 3. Do one step in game, paste the item again, open "Журнал крафтів": the cost is there. Enter a sale price: profit is shown. Restart the app: the journal is kept.
 4. Overlay: grade and hits are visible.
+
+## 6.1.0 — sharper assessment (manual)
+
+1. Paste a helmet with "+2 to Level of all Minion Skills": the mod is KEEP, grade A or B, the plan does not mark it.
+2. A random step shows "≈ N%" and, when prices and the item value are known, what a hit must add for the step to pay.
+3. A step whose required gain is above the whole possible gain of the plan is marked "Не окупається".
+4. Weak Rare boots with one T1 and three weak mods: the verdict mentions a Fracturing Orb, 1 in 4.

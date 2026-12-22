@@ -799,3 +799,8 @@ body.hasitem .btn.primary#update{background:var(--n14);border-color:var(--n22);c
 #planCard .budget>summary,#planCard details.advanced>summary{font:400 12.5px var(--ui);letter-spacing:0;color:var(--n68)}
 .step .badge{font:500 11.5px var(--ui)}
 .gcard *:not(code):not(svg):not(use),.monitor .mtabs button,.live *{font-family:var(--ui)}.metric .slots{margin-right:4px}.actioncard .progress{gap:6px 28px}
+/* 6.1 — chance and payback of a step */
+.chance{grid-column:1/-1;border-top:1px solid var(--n16);padding-top:10px;font:400 13px/1.5 var(--ui);color:var(--n76)}
+.checkpt .chance b{color:var(--n98);font:600 16px var(--ui);margin-right:4px}.chance .pay{display:block;color:var(--n84)}.chance .pay.down{color:var(--r72)}.chance small{display:block;font:400 12px var(--ui);color:var(--n56)}
+.stepodds{margin-right:12px;font:500 12px var(--ui);color:var(--n84);font-variant-numeric:tabular-nums}
+.ivtext .ivalt{color:var(--b80);font-size:13px}

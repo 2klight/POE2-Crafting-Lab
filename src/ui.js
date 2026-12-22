@@ -266,7 +266,7 @@
       ec.measured && ec.profit !== null ? cell(_T('Прибыль при удаче'), ec.profit === null ? '—' : (ec.profit > 0 ? '+' : '') + money(ec.profit, book), ec.profit === null ? '' : ec.profit > 0 ? 'up' : 'down') : '',
       ec.measured && ec.cap !== null ? cell(_T('Потолок затрат'), money(Math.max(0, ec.cap), book)) : ''].join('');
     el.className = 'invest iv-' + v.grade + ' ic-' + v.code;
-    el.innerHTML = '<div class="ivgrade" title="' + esc(_T('Оценка заготовки: A — отличная, D — не тратиться')) + '">' + v.grade + '</div><div class="ivtext"><b>' + esc(v.title) + '</b><p>' + esc(v.action) + '</p>' + (v.why.length ? '<p class="ivwhy">' + esc(v.why.join(' ')) + '</p>' : '') + '</div>' + (cells ? '<div class="ivmoney">' + cells + '</div>' : '');
+    el.innerHTML = '<div class="ivgrade" title="' + esc(_T('Оценка заготовки: A — отличная, D — не тратиться')) + '">' + v.grade + '</div><div class="ivtext"><b>' + esc(v.title) + '</b><p>' + esc(v.action) + '</p>' + (v.why.length ? '<p class="ivwhy">' + esc(v.why.join(' ')) + '</p>' : '') + (v.alt ? '<p class="ivalt">' + esc(_T('Другой вариант: Fracturing Orb. Шанс 1 из ') + v.alt.n + _T(' закрепить «') + v.alt.line + _T('» и продать предмет как базу для крафта.')) + '</p>' : '') + '</div>' + (cells ? '<div class="ivmoney">' + cells + '</div>' : '');
   }
 
   // ------------------------------------------------------------------ TRADE PRICE (finished items, desktop app only)
@@ -417,7 +417,7 @@
       '<div class="pcbtns"><button class="btn mini ghost" id="mvRun">' + esc(_T('Оценить снова')) + '</button></div>';
     S.mvView = { key, html };
     S.mvNum[key] = { now: now ? now.chaos : null, target: target ? target.chaos : null };
-    if (S.an && S.an.item.fingerprint === fp) { $('#mvBody').innerHTML = html; renderInvest(S.an); }
+    if (S.an && S.an.item.fingerprint === fp) { $('#mvBody').innerHTML = html; renderInvest(S.an); renderPlan(S.an); wireIcons($('#planCard')); }
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#mvRun')) runValuation(); });
 
@@ -494,9 +494,10 @@
     const warn = d.condition ? '<p class="rndwarn">⚠ ' + esc(d.condition) + '</p>' : ''; // the RANDOM badge and the ⚠ line below already say the outcome is not guaranteed
     const sc = d.cost;
     const costTxt = !sc || !sc.lines.length ? '' : sc.cost !== null ? (sc.random ? _T('попытка: ') : '') + fmtC(sc.cost) + ' Chaos' : (sc.known > 0 ? '≥ ' + fmtC(sc.known) + ' Chaos · ' : '') + _T('цена неизвестна: ') + sc.unknown.join(', ');
-    const chk = d.check ? '<div class="checkpt"><div><b>' + esc(_T('Удача')) + '</b><ul>' + d.check.hits.slice(0, 4).map(h => '<li>' + esc(h.line) + ' <small>' + esc(h.tier === 1 ? 'T1' : _T('и выше') + ' · T1–T' + h.tier) + '</small></li>').join('') + (d.check.hits.length > 4 ? '<li class="more">+' + (d.check.hits.length - 4) + '</li>' : '') + '</ul></div><div class="miss"><b>' + esc(_T('Мимо')) + '</b><p>' + esc(d.check.miss) + '</p></div></div>' : '';
+    const chk = d.check ? '<div class="checkpt"><div><b>' + esc(d.after ? _T('Удача после перековки') : _T('Удача')) + '</b><ul>' + d.check.hits.slice(0, 4).map(h => '<li>' + esc(h.line) + ' <small>' + esc(h.tier === 1 ? 'T1' : _T('и выше') + ' · T1–T' + h.tier) + '</small></li>').join('') + (d.check.hits.length > 4 ? '<li class="more">+' + (d.check.hits.length - 4) + '</li>' : '') + '</ul></div><div class="miss"><b>' + esc(_T('Мимо')) + '</b><p>' + esc(d.check.miss) + '</p></div>' + chanceHTML(d) + '</div>' : '';
+    const chTxt = d.pos === 'later' && d.rowOdds && d.check && d.check.chance && d.check.chance.hi > 0 ? '<span class="stepodds" title="' + esc(_T('Оценка шанса удачи')) + '">' + esc(PCL.Odds.text(d.check.chance)) + '</span>' : '';
     const runTxt = d.run && d.run.total > 0 && d.pos === 'later' ? '<span class="steprun" title="' + esc(_T('Потрачено всего к концу этого шага')) + '">Σ ' + (d.run.exact ? '' : '≥ ') + fmtC(d.run.total) + ' c</span>' : '';
-    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + warn + chk;
+    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + chTxt + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + warn + chk;
     const det = [];
     det.push(_T('<dl class="stepgrid"><dt>Количество</dt><dd>') + esc(amount) + _T('</dd><dt>Состояние</dt><dd class="state">') + esc(d.requiredState) + _T('</dd><dt>Причина</dt><dd>') + esc(d.reason) + _T('</dd><dt>Ожидается</dt><dd>') + esc(d.expected) + _T('</dd><dt>Риск</dt><dd class="riskt">') + esc(d.risk) + '</dd>' +
       (d.failures.length ? _T('<dt>Если неудача</dt><dd>') + d.failures.map(esc).join('<br>') + '</dd>' : '') + _T('<dt>Следующее</dt><dd class="state">') + esc(d.nextState) + _T('</dd><dt>Дальше</dt><dd>') + esc(d.next) + '</dd></dl>');
@@ -520,6 +521,17 @@
       '<details class="stepmore"><summary>' + esc(d.pos === 'later' ? _T('Детали') : _T('Почему? / Детали')) + '</summary>' + det.join('') + '</details></article>';
   }
 
+  /** Estimated chance of the step and the price rise a hit must bring for it to pay (6.1.0). */
+  const oneIn = p => { const a = Math.max(1, Math.round(1 / p.hi)), b = p.lo > 0 ? Math.max(1, Math.round(1 / p.lo)) : null; return b === null || a === b ? String(a) : a + '–' + b; };
+  // one unit for both ends: "20–126 Chaos", "1.2–3 Divine"
+  const moneySpan = (a, b, book) => { if (b === null || b <= a * 1.05) return money(a, book); const D = book && book.chaosPerDivine; return D && a >= D ? fmtNum(a / D) + '–' + fmtNum(b / D) + ' Divine' : fmtNum(a) + '–' + fmtNum(b) + ' Chaos'; };
+  function chanceHTML(d) {
+    const c = d.check && d.check.chance; if (!c || !(c.hi > 0)) return '';
+    const pb = d.payback, book = S.priceClient.book();
+    return '<div class="chance"><b>' + esc(PCL.Odds.text(c)) + '</b> <span>' + esc(_T('шанс удачи, примерно 1 из ') + oneIn(c)) + '</span>' +
+      (pb ? '<span class="pay' + (pb.pays === false ? ' down' : '') + '">' + esc(pb.pays === false ? _T('Не окупается: удача должна добавить к цене не меньше ') + money(pb.lo, book) + _T(', а весь план даёт меньше.') : _T('Окупается, если удача добавит к цене ') + moneySpan(pb.lo, pb.hi, book) + _T(' или больше.')) + '</span>' : '') +
+      '<small>' + esc(c.equal ? _T('Оценка: варианты Reveal считаются равновероятными.') : _T('Оценка по весам модов, которые измерило сообщество. GGG их не публикует.')) + '</small></div>';
+  }
   function omenTable(os) {
     const sides = r => !r.feasible ? _T('невозможно') : r.redundant ? _T('лишний Omen') : r.sameSideRisk ? _T('могут лечь на одну сторону') : r.guaranteedSides ? _T('гарантированы') : _T('случайны');
     return '<div class="omentable"><div class="sectionlabel">Omen Combination Search · ' + (os.mode === 'cost' ? _T('Cost-Aware (по вашим ценам)') : 'Resource Efficiency') + _T('</div><table><tr><th>Вариант</th><th>Omens</th><th>Orbs</th><th>Применений</th><th>Добавит</th><th>Стороны</th></tr>') +
@@ -610,9 +622,17 @@
     const cost = Prices.planCost(plan, book, manual, bud.inventory);
     const costBy = new Map(cost.steps.map(c => [c.n, c]));
     const ec = PCL.Profit.economics({ cost }), runBy = new Map(ec.steps.map(x => [x.n, x]));
-    const nowIdx = Math.max(0, plan.steps.findIndex(x => !x.optional)); let split = false;
+    const nowIdx = Math.max(0, plan.steps.findIndex(x => !x.optional)); let split = false; const cap = (economicsOf(an) || {}).cap;
     const steps = plan.steps.map((st, i) => {
       const d = Advisor.describeStep(st, an); d.cost = costBy.get(st.n) || null; d.run = runBy.get(st.n) || null; d.pos = i === nowIdx ? 'now' : 'later'; d.check = PCL.Profit.checkpoint(st, an);
+      // The money goes into the marks, the luck comes at the bench: the mark step shows the odds and the payback of its Reforging.
+      let paid = d.cost ? d.cost.cost : 0;
+      if (/mark$/.test(st.kind)) {
+        let j = i + 1; while (plan.steps[j] && /mark$/.test(plan.steps[j].kind)) { const c = costBy.get(plan.steps[j].n); paid = paid === null || !c || c.cost === null ? null : paid + c.cost; j++; }
+        if (plan.steps[j] && plan.steps[j].kind === 'reforge') { d.check = PCL.Profit.checkpoint(plan.steps[j], an); d.after = !!d.check; }
+      }
+      d.rowOdds = !d.after && !(st.kind === 'desecrate' && plan.steps[i + 1] && plan.steps[i + 1].kind === 'reveal'); // the row of the resolving step shows it
+      if (d.check && an.item.rarity === 'Rare') d.payback = PCL.Profit.payback(paid, d.check.chance, cap);
       const sep = d.conditional && !split ? '<div class="stepsplit"><span>' + esc(_T('Дальше — только если шаг выше удался. Иначе вставьте предмет: план перестроится.')) + '</span></div>' : '';
       if (d.conditional) split = true;
       return sep + stepHTML(d, false);
@@ -1347,7 +1367,7 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
     const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
     const left = plan ? plan.steps.filter(x => !x.optional).length : 0, iv = PCL.Profit.invest(an), ck = first ? PCL.Profit.checkpoint(first, an) : null;
     box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' + (iv ? '<div class="cpinvest iv-' + iv.grade + '"><b>' + iv.grade + '</b><span>' + esc(iv.title) + '</span></div>' : '') +
-      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + '</p>' : '') + '</div>'
+      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + '</p>' : '') + '</div>'
         : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
       (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
     wireIcons(box);

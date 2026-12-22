@@ -3194,5 +3194,121 @@
  "Почему? / Детали": [
   "Чому? / Деталі",
   "Why? / Details"
+ ],
+ "атаки": [
+  "атаки",
+  "attacks"
+ ],
+ "заклинания": [
+  "закляття",
+  "spells"
+ ],
+ "миньоны": [
+  "міньйони",
+  "minions"
+ ],
+ "Моды под один билд (": [
+  "Моди під один білд (",
+  "Mods for one build ("
+ ],
+ ") — вместе стоят дороже.": [
+  ") — разом коштують дорожче.",
+  ") — worth more together."
+ ],
+ "Моды для разных билдов (": [
+  "Моди для різних білдів (",
+  "Mods for different builds ("
+ ],
+ " и ": [
+  " і ",
+  " and "
+ ],
+ ") — покупателей мало.": [
+  ") — покупців мало.",
+  ") — few buyers."
+ ],
+ "Высокая защита: ": [
+  "Високий захист: ",
+  "High defence: "
+ ],
+ " при 20% качества — ": [
+  " при 20% якості — ",
+  " at 20% quality — "
+ ],
+ "% от ориентира слота.": [
+  "% від орієнтира слота.",
+  "% of the slot benchmark."
+ ],
+ "Перековка одна на предмет, а новый мод закреплён навсегда. Мимо — сверьте цену, прежде чем тратить дальше.": [
+  "Перековка одна на предмет, а новий мод закріплено назавжди. Повз — звірте ціну, перш ніж витрачати далі.",
+  "An item can be reforged once, and the new mod is locked for good. On a miss, check the price before spending more."
+ ],
+ "Другой вариант: Fracturing Orb. Шанс 1 из ": [
+  "Інший варіант: Fracturing Orb. Шанс 1 з ",
+  "Another option: Fracturing Orb. A 1 in "
+ ],
+ " закрепить «": [
+  " закріпити «",
+  " chance to lock “"
+ ],
+ "» и продать предмет как базу для крафта.": [
+  "» і продати предмет як базу для крафту.",
+  "” and sell the item as a crafting base."
+ ],
+ "Оценка шанса удачи": [
+  "Оцінка шансу влучання",
+  "Estimated chance of a hit"
+ ],
+ "шанс удачи, примерно 1 из ": [
+  "шанс влучання, приблизно 1 з ",
+  "chance of a hit, about 1 in "
+ ],
+ "Не окупается: удача должна добавить к цене не меньше ": [
+  "Не окупається: влучання має додати до ціни щонайменше ",
+  "Does not pay: a hit must add at least "
+ ],
+ ", а весь план даёт меньше.": [
+  ", а весь план дає менше.",
+  " to the price, and the whole plan adds less."
+ ],
+ "Окупается, если удача добавит к цене ": [
+  "Окупається, якщо влучання додасть до ціни ",
+  "Pays if a hit adds "
+ ],
+ " или больше.": [
+  " або більше.",
+  " or more to the price."
+ ],
+ "Оценка: варианты Reveal считаются равновероятными.": [
+  "Оцінка: варіанти Reveal вважаються рівноймовірними.",
+  "Estimate: Reveal options are treated as equally likely."
+ ],
+ "Оценка по весам модов, которые измерило сообщество. GGG их не публикует.": [
+  "Оцінка за вагами модів, які виміряла спільнота. GGG їх не публікує.",
+  "Estimate from community-measured mod weights. GGG does not publish them."
+ ],
+ "Веса модов — оценка сообщества (GGG их не публикует): шанс удачи шага и выбор Normal / Greater / Perfect": [
+  "Ваги модів — оцінка спільноти (GGG їх не публікує): шанс влучання кроку та вибір Normal / Greater / Perfect",
+  "Mod weights — a community estimate (GGG does not publish them): the chance of a step and the Normal / Greater / Perfect choice"
+ ],
+ "Ориентиры защиты по слотам и правило «моды одной темы дороже» в оценке предмета": [
+  "Орієнтири захисту за слотами та правило «моди однієї теми дорожчі» в оцінці предмета",
+  "Defence benchmarks per slot and the “mods of one theme are worth more” rule in the item grade"
+ ],
+ " — за этот мод на этом слоте платят, оставить.": [
+  " — за цей мод на цьому слоті платять, залишити.",
+  " — buyers pay for this mod on this slot, keep it."
+ ],
+ " — ценный тип мода, но тир не распознан: скопируйте предмет через Ctrl+Alt+C.": [
+  " — цінний тип мода, але тир не розпізнано: скопіюйте предмет через Ctrl+Alt+C.",
+  " — a valuable mod type, but the tier is unknown: copy the item with Ctrl+Alt+C."
+ ],
+ "Точная вероятность: Unknown — GGG не публикует spawn weights PoE 2. Шанс удачи в шаге — оценка сообщества.": [
+  "Точна ймовірність: Unknown — GGG не публікує spawn weights PoE 2. Шанс влучання у кроці — оцінка спільноти.",
+  "Exact probability: Unknown — GGG does not publish PoE 2 spawn weights. The chance shown on a step is a community estimate."
+ ],
+ "Удача после перековки": [
+  "Влучання після перековки",
+  "Hit after the reforge"
  ]
 }

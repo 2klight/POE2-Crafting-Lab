@@ -252,7 +252,7 @@ test('NEG-14 no route: exact reason instead of a generic message (unique, ambigu
   if (!amb.strategies) assert.equal(amb.noRoute.code, 'ambiguous_sides');
 });
 
-test('NEG-15 Magic gloves (T1 hybrid defences + T1 Rarity): Essence first in every strategy, no Dextral Annulment, Rarity is CONDITIONAL', () => {
+test('NEG-15 Magic gloves (T1 hybrid defences + T1 Rarity): Essence first in every strategy, no Dextral Annulment, Rarity is kept', () => {
   const it = Parser.parse(['Item Class: Gloves', 'Rarity: Magic', 'Durable Cultist Gauntlets of Archaeology', '--------', 'Armour: 177 (augmented)', 'Evasion Rating: 160 (augmented)', '--------',
     'Requires: Level 75, 50 (augmented) Str, 50 (augmented) Dex', '--------', 'Item Level: 79', '--------',
     '{ Prefix Modifier "Durable" (Tier: 1) — Armour, Evasion }', '+79(72-85) to Armour', '+70(65-78) to Evasion Rating',
@@ -260,7 +260,8 @@ test('NEG-15 Magic gloves (T1 hybrid defences + T1 Rarity): Essence first in eve
   assert.deepEqual(it.errors, []); assert.equal(it.mods.length, 2);
   const an = Engine.evaluate(it, { optimizer: { prices: { 'omen-dextral-annulment': 74.7 } } });
   const rar = it.mods.find(m => /Rarity/.test(m.lines[0]));
-  assert.equal(an.quality.find(q => q.index === rar.index).rec, 'CONDITIONAL');
+  // 6.1.0: buyers pay for a T1 Rarity on gloves, so it is a KEEP now (was CONDITIONAL); either way it is never annulled
+  const rarRec = an.quality.find(q => q.index === rar.index).rec; assert.ok(process.env.PCL_SNAPSHOT ? rarRec === 'KEEP' : rarRec !== 'REPLACE', rarRec); // the built-in fallback pool has no tiers for it
   for (const k of Object.keys(an.strategies)) {
     const st = an.strategies[k].steps.filter(s => !s.optional);
     assert.equal(st[0].kind, 'essence', k + ' starts with ' + st[0].kind);

@@ -26,7 +26,7 @@
 
   function oddsText(odds) {
     if (!odds) return null;
-    const base = _T('Вероятность: Unknown — spawn weights PoE 2 не опубликованы.');
+    const base = _T('Точная вероятность: Unknown — GGG не публикует spawn weights PoE 2. Шанс удачи в шаге — оценка сообщества.');
     if (odds.total === undefined) return base;
     const scope = odds.side ? _T('на стороне ') + odds.side : _T('в пуле');
     const lvl = odds.minLevel ? _T(' (уровень мода ≥ ') + odds.minLevel + ')' : '';
