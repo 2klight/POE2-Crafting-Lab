@@ -21,8 +21,10 @@
 
 ## 3. Як користуватися
 
-1. У грі наведіть курсор на предмет і натисніть **Ctrl+Alt+C** (розширений текст предмета).
-2. Натисніть гарячу клавішу програми — за замовчуванням **Ctrl+Shift+V**. Програма прочитає предмет і покаже план.
+1. У грі наведіть курсор на предмет і натисніть **Alt+G**. Програма сама скопіює предмет і покаже план.
+2. Або вручну: **Ctrl+C** у грі, потім **Ctrl+V** у будь-якому місці вікна програми.
+
+Одне натискання — одне копіювання. Клавішу можна змінити, а копіювання вимкнути в Settings.
 
 ![Головне вікно: предмет зліва, наступний крок і план праворуч](img/main.png)
 
@@ -61,6 +63,6 @@
 
 1. Download `PoE2-Crafting-Lab-Setup.exe` from the [latest release](https://github.com/2klight/POE2-Crafting-Lab/releases/latest) and run it (no admin rights).
 2. If Windows SmartScreen says "Windows protected your PC": **More info → Run anyway** (the file is not signed with a paid Microsoft certificate).
-3. In the game: hover an item, press **Ctrl+Alt+C**, then the app's hotkey (**Ctrl+Shift+V**).
+3. In the game: point at an item and press **Alt+G**: the app copies it and shows the plan. Or press **Ctrl+C** in the game and **Ctrl+V** anywhere in the app window.
 4. Settings → "compact window on top of the game" shows the next step and price over the game without taking focus.
 5. The installed app updates itself ("Update to …" button); the portable copy does not.

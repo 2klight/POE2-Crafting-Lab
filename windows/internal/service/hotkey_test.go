@@ -87,12 +87,22 @@ func TestSettingsHotkeyConflictKeepsPreviousAndPersists(t *testing.T) {
 	if w.Code != 200 || st.Settings.Hotkey != "Alt+F9" || st.Hotkey.Status != "active" || st.Settings.Theme != "blue" || st.Settings.BringToFront {
 		t.Fatalf("save: %d %s", w.Code, w.Body)
 	}
+	// 7.2.0: the interface is "new" unless the user chose the classic one; a request without the field keeps the choice
+	if s.Settings().UI != "new" {
+		t.Fatalf("default interface: %q", s.Settings().UI)
+	}
+	if w := post(s, "/api/settings", `{"ui":"old"}`); w.Code != 200 || s.Settings().UI != "old" {
+		t.Fatalf("classic interface not saved: %d %q", w.Code, s.Settings().UI)
+	}
+	if w := post(s, "/api/settings", `{"ui":"glass"}`); w.Code != 400 {
+		t.Fatalf("unknown interface accepted")
+	}
 	if w := post(s, "/api/settings", `{"theme":"pink"}`); w.Code != 400 {
 		t.Fatalf("bad theme accepted")
 	}
 	// persisted: a new service on the same data folder (= app restart / update) reads it back
 	s2 := New(Config{DataRoot: s.cfg.DataRoot, Token: "tok"})
-	if got := s2.Settings(); got.Hotkey != "Alt+F9" || got.Theme != "blue" || got.BringToFront {
+	if got := s2.Settings(); got.Hotkey != "Alt+F9" || got.Theme != "blue" || got.UI != "old" || got.BringToFront {
 		t.Fatalf("not persisted: %+v", got)
 	}
 	w = post(s, "/api/settings/reset", ``)

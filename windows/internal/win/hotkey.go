@@ -3,8 +3,8 @@
 package win
 
 // Global hotkey (RegisterHotKey on a dedicated message thread), clipboard text (CF_UNICODETEXT) and bringing the
-// app window to the front. Documented user32/kernel32 calls only; no hooks, no input injection, no access to the
-// game process. Registering a hotkey needs no administrator rights.
+// app window to the front. Documented user32/kernel32 calls only; no hooks, no access to the game process (the one
+// key press sent to the game is in capture.go). Registering a hotkey needs no administrator rights.
 
 import (
 	"errors"
@@ -235,6 +235,12 @@ func FocusWindowByTitle(prefix string) bool {
 		procShowWindow.Call(h, swRestore)
 	}
 	procSetForegroundWindow.Call(h)
+	if fg, _, _ := procGetForegroundWindow.Call(); fg != h {
+		// Windows kept the game active: show the window above it anyway, without the keyboard
+		const flags = swpNoMove | swpNoSize | swpNoActivate | swpShowWindow
+		procSetWindowPos.Call(h, hwndTopmost, 0, 0, 0, 0, flags)
+		procSetWindowPos.Call(h, hwndNoTopmost, 0, 0, 0, 0, flags)
+	}
 	return true
 }
 
@@ -245,7 +251,8 @@ var (
 )
 
 const (
-	hwndTopmost   = ^uintptr(0) // (HWND)-1
+	hwndTopmost   = ^uintptr(0)     // (HWND)-1
+	hwndNoTopmost = ^uintptr(0) - 1 // (HWND)-2
 	swpNoSize     = 0x0001
 	swpNoMove     = 0x0002
 	swpNoActivate = 0x0010

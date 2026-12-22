@@ -121,17 +121,21 @@ func main() {
 		// the downloaded, verified Setup.exe runs detached; it stops this service (run.json → /api/quit) before replacing files
 		RunInstaller: func(path string, args ...string) error { return win.Start(path, args...) },
 		// links from the page open in the system's default browser, not in the app window's Edge/Chrome profile
-		OpenURL: win.OpenWithShell, ShowOverlay: func() error { showOverlay(appURL); return nil },
+		OpenURL: win.OpenWithShell, ReadClipboard: win.ReadClipboardText, ShowOverlay: func() error { showOverlay(appURL); return nil },
 		HideOverlay: func() error {
 			if x, y, ok := win.HideOverlay(); ok {
 				saveOverlayPos(x, y)
 			}
 			return nil
 		}})
-	// Global hotkey: the player copies an item in the game (the game's own Ctrl+C), presses the hotkey, and the
-	// clipboard text goes to the open page. With no window open, a new one opens and picks the item up.
+	// Global hotkey: the player points at an item in the game and presses it. The app presses the game's own copy key
+	// once and sends the copied text to the open page. With no window open, a new one opens and picks the item up.
+	capture := &service.Capture{Desk: win.Desk{}}
 	hk := win.StartHotkeys(func() {
-		text, err := win.ReadClipboardText()
+		text, err, ok := capture.Run(s.Settings().CopiesItem())
+		if !ok {
+			return // the previous press is still at work
+		}
 		pages := s.PushClip(text, err)
 		if s.Settings().Overlay { // compact window on top of the game; the main window stays where it is
 			showOverlay(appURL)

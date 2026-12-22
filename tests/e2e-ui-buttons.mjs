@@ -16,7 +16,7 @@ const check = (name, ok, info) => { if (ok) { passed++; console.log('PASS ' + na
 
 const browser = await playwright.chromium.launch();
 for (const lang of ['uk', 'en']) for (const scale of [1, 1.25, 1.5]) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: scale, locale: lang === 'uk' ? 'uk-UA' : 'en-US' });
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 800 }, deviceScaleFactor: scale, locale: lang === 'uk' ? 'uk-UA' : 'en-US' });
   const page = await ctx.newPage();
   await page.addInitScript(l => { try { localStorage.setItem('pcl-lang', l); } catch (e) {} }, lang);
   await page.goto(url); await page.waitForSelector('#aboutBtn');
@@ -55,7 +55,7 @@ for (const lang of ['uk', 'en']) for (const scale of [1, 1.25, 1.5]) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } }); const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'en'); } catch (e) {} });
-  await page.goto(url); await page.waitForSelector('#raw');
+  await page.goto(url); await page.waitForSelector('#raw', { state: 'attached' });
   const paste = t => page.evaluate(x => { const ta = document.querySelector('#raw'); ta.focus(); const dt = new DataTransfer(); dt.setData('text/plain', x); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
   const txt = async sel => (await page.$(sel)) ? (await page.textContent(sel)) : '';
   await paste('Item Class: Rings\nRarity: Rare\nGrim Loop\nBreach Ring\n--------\nItem Level: 80\n--------\n+20% to Maximum Quality (implicit)\n--------\n+125 to maximum Life\n+33% to Fire Resistance\n+35% to Cold Resistance\n+30% to Lightning Resistance');

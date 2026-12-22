@@ -13,7 +13,7 @@
 
   const STEPS = [
     { title: 'Как пользоваться приложением', text: 'Короткий тур по главному экрану: 1–2 минуты. Листайте кнопками «Далее» и «Назад» или стрелками на клавиатуре; Esc — закрыть.' },
-    { sel: '#raw', title: 'Вставьте предмет', text: 'В игре наведите курсор на предмет и нажмите Ctrl+C. Затем вставьте текст сюда (Ctrl+V) или нажмите кнопку вставки. В приложении для Windows можно не переключаться из игры: нажмите горячую клавишу (по умолчанию Ctrl+Shift+V).' },
+    { sel: '#nbPaste, #raw', title: 'Покажите предмет', text: 'В приложении для Windows хватает одной клавиши: наведите курсор на предмет в игре и нажмите её (по умолчанию Alt+G) — приложение само скопирует предмет. Или нажмите Ctrl+C в игре и Ctrl+V в любом месте этого окна.' },
     { sel: '#itemCard', title: 'Разбор предмета', text: 'Здесь моды предмета: Prefix / Suffix, тир и оценка — оставить (KEEP), заменить (REPLACE) или по ситуации. Мусорные моды (регенерация здоровья и маны, снижение требований к атрибутам, радиус освещения и т. п.) всегда идут на замену.' },
     { sel: '#investBox', title: 'Стоит ли вкладываться', text: 'Оценка заготовки от A до D. A и B — крафтите по плану, C — только дешёвые шаги, D — не тратьте валюту. Рядом — затраты, цена готового предмета и потолок, выше которого крафт уходит в минус.' },
     { sel: '#targetCard', title: 'Цель крафта', text: 'Что должно получиться: какие моды нужны на каждой стороне. Выберите назначение предмета и билд — цель подстроится. Галочка «Останавливаться на целях билда» завершает крафт, когда нужные моды уже есть.' },
@@ -42,7 +42,8 @@
       if (first && first[1]) { const raw = $('#raw'); if (raw) raw.value = first[1]; UI.ingest(first[1], 'example'); }
     }
     setTimeout(() => {
-      T.list = STEPS.filter(s => !s.sel || visible($(s.sel)));
+      const inTab = s => PCL.Skin && PCL.Skin.state.on && $(s.sel) && $(s.sel).closest('#nbPane') && !$(s.sel).classList.contains('hidden'); // new interface: the card waits behind its tab
+      T.list = STEPS.filter(s => !s.sel || visible($(s.sel)) || inTab(s));
       T.i = 0; T.prevFocus = document.activeElement;
       T.box = document.createElement('div'); T.box.className = 'tour'; T.box.setAttribute('role', 'dialog'); T.box.setAttribute('aria-modal', 'true');
       T.box.innerHTML = '<div class="tourspot"></div><div class="tourcard" tabindex="-1"></div>';
@@ -65,6 +66,7 @@
   function show() {
     const s = T.list[T.i]; if (!s) return stop();
     const el = s.sel ? $(s.sel) : null;
+    if (el && PCL.Skin) PCL.Skin.reveal(el);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'auto' });
     const last = T.i === T.list.length - 1;
     T.card.innerHTML = '<small>' + esc(_T('Обучение')) + ' · ' + (T.i + 1) + ' / ' + T.list.length + '</small><h3>' + esc(_T(s.title)) + '</h3><p>' + esc(_T(s.text)) + '</p>' +

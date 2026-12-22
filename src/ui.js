@@ -574,7 +574,7 @@
   function chanceHTML(d) {
     const c = d.check && d.check.chance; if (!c || !(c.hi > 0)) return '';
     const pb = d.payback, book = S.priceClient.book();
-    return '<div class="chance"><b>' + esc(PCL.Odds.text(c)) + '</b> <span>' + esc(_T('шанс удачи, примерно 1 из ') + oneIn(c)) + '</span>' +
+    return '<div class="chance"><b>' + esc(PCL.Odds.text(c)) + '</b> <span>' + esc(oneIn(c) === '1' ? _T('шанс удачи') : _T('шанс удачи, примерно 1 из ') + oneIn(c)) + '</span>' +
       (pb ? '<span class="pay' + (pb.pays === false ? ' down' : '') + '">' + esc(pb.pays === false ? _T('Не окупается: удача должна добавить к цене не меньше ') + money(pb.lo, book) + _T(', а весь план даёт меньше.') : _T('Окупается, если удача добавит к цене ') + moneySpan(pb.lo, pb.hi, book) + _T(' или больше.')) + '</span>' : '') +
       '<small>' + esc(c.equal ? _T('Оценка: варианты Reveal считаются равновероятными.') : _T('Оценка по весам модов, которые измерило сообщество. GGG их не публикует.')) + '</small></div>';
   }
@@ -846,7 +846,7 @@
       $('#wellRec').innerHTML = best ? _T('Выберите: <b>') + esc(L((an.pool.families.concat((an.pool.specialFamilies && an.pool.specialFamilies.desecrated) || []).find(f => f.id === best.dataset.f) || {}).category)) + '</b>' + (Number(best.dataset.w) < FILLER_MIN_UI ? _T(' — все отмеченные варианты нецелевые: если есть Omen of Abyssal Echoes, используйте второй набор.') : '') : _T('Отметьте 1–3 варианта.');
     };
     picks.forEach(p => p.addEventListener('change', upd));
-    const b = $('#wellSim'); if (b) b.addEventListener('click', () => { $('#emuCard').open = true; startEmuReveal(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });
+    const b = $('#wellSim'); if (b) b.addEventListener('click', () => { $('#emuCard').open = true; if (PCL.Skin) PCL.Skin.reveal($('#emuCard')); startEmuReveal(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });
   }
 
   // ------------------------------------------------------------------ VARRIC'S REFORGING BENCH (conquerors_reforging_bench)
@@ -1121,7 +1121,7 @@
     document.querySelectorAll('.price').forEach(i => i.addEventListener('change', () => { const p = prices(); if (i.value === '') delete p[i.dataset.id]; else p[i.dataset.id] = Number(i.value); savePrices(p); }));
     $('#simRun').addEventListener('click', runSim);
     $('#simStop').addEventListener('click', () => { cancelJob(); $('#simProg').textContent = _T('Остановлено.'); });
-    $('#simDebug').addEventListener('click', () => { $('#emuCard').open = true; S.session.reset(S.rev.item); S.emuLog = [{ ok: true, text: _T('Debug: нажимайте «Следующий шаг плана» — каждый шаг применяется к виртуальному предмету и план пересчитывается.') }]; renderEmu(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });
+    $('#simDebug').addEventListener('click', () => { $('#emuCard').open = true; if (PCL.Skin) PCL.Skin.reveal($('#emuCard')); S.session.reset(S.rev.item); S.emuLog = [{ ok: true, text: _T('Debug: нажимайте «Следующий шаг плана» — каждый шаг применяется к виртуальному предмету и план пересчитывается.') }]; renderEmu(); $('#emuCard').scrollIntoView({ behavior: 'smooth' }); });
   }
   function runSim() {
     const an = S.an, plan = currentPlan(an);
@@ -1189,7 +1189,7 @@
     document.querySelectorAll('#history button[data-act]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.id, act = b.dataset.act;
       if (act === 'open') openRevision(id);
-      if (act === 'emu') { const r = store.get(id); if (r) { store.itemOf(r); S.session = Emulator.createSession(r.item); S.emuLog = [{ ok: true, text: _T('Загружена ревизия #') + r.seq + _T(' в эмулятор') }]; $('#emuCard').open = true; renderEmu(); } }
+      if (act === 'emu') { const r = store.get(id); if (r) { store.itemOf(r); S.session = Emulator.createSession(r.item); S.emuLog = [{ ok: true, text: _T('Загружена ревизия #') + r.seq + _T(' в эмулятор') }]; $('#emuCard').open = true; if (PCL.Skin) PCL.Skin.reveal($('#emuCard')); renderEmu(); } }
       if (act === 'del') { store.remove(id); if (!store.current()) location.reload(); else renderHistory(); }
     }));
     const hc = $('#hCompare'); if (hc) hc.addEventListener('click', () => {
@@ -1259,17 +1259,35 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
   S.priceClient.onChange(() => { if (applyProof() && S.rev) recompute(); });
   S.priceClient.onChange(() => { renderPriceChip(); if (S.an && S.an.canPlan) { renderPlan(S.an); wireIcons($('#planCard')); } });
   // ------------------------------------------------------------------ CLIPBOARD (after the game's own Ctrl+C; no game memory access)
-  // Read only after a clear manual action (button / Ctrl+Shift+V); the clipboard is never monitored.
+  // Read only after a clear manual action (button, hotkey, Ctrl+V); the clipboard is never monitored.
+  const isItem = t => /Item Class\s*:/i.test(t || '');
+  /** A new item from the clipboard, the hotkey or Ctrl+V anywhere: shows it. Tools that work on the current item stay open. */
+  const ITEM_TOOLS = ['coach', 'whatif', 'batch', 'abyss', 'export', 'explorer'];
+  function take(text, origin) {
+    const act = PCL.ToolsUI && PCL.ToolsUI.state.active, home = $('#navHome');
+    $('#raw').value = text; const res = ingest(text, origin);
+    if (act && !ITEM_TOOLS.includes(act) && res.status !== 'rejected' && home) home.click();
+    return res;
+  }
   async function readClipboard(auto) {
     try {
-      if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('clipboard');
-      const t = await navigator.clipboard.readText();
-      if (!t || !/Item Class\s*:/i.test(t)) { if (!auto) toast(_T('В буфере нет предмета PoE2 — нажмите Ctrl+C над предметом в игре.')); return; }
-      $('#raw').value = t; ingest(t, 'clipboard');
-    } catch (e) { if (!auto) toast(_T('Браузер не дал прочитать буфер — вставьте предмет в поле (Ctrl+V).')); }
+      let t = '';
+      const r = S.svc && await fetch('/api/clip/read', { method: 'POST', headers: { 'X-PCL-Token': S.svc.token }, cache: 'no-store' }).catch(() => null); // desktop app: no permission question of the browser
+      if (r && r.ok) t = (await r.json()).text || '';
+      else { if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('clipboard'); t = await navigator.clipboard.readText(); }
+      if (!isItem(t)) { if (!auto) toast(_T('В буфере нет предмета PoE2 — нажмите Ctrl+C над предметом в игре.')); return; }
+      take(t, 'clipboard');
+    } catch (e) { if (!auto) toast(_T('Браузер не дал прочитать буфер — нажмите Ctrl+V.')); }
   }
   function startClipboard() {
     const b = $('#clipPaste'); if (b) b.addEventListener('click', () => readClipboard(false));
+    // Ctrl+V works anywhere in the window. A field keeps its own paste unless the text is an item: nobody searches for a whole item.
+    document.addEventListener('paste', e => {
+      if (e.defaultPrevented || S.compact) return; const t = e.clipboardData && e.clipboardData.getData('text'), el = e.target && e.target.closest ? e.target : document.body;
+      if (el.closest('dialog[open], #raw, #coachPaste')) return;
+      if (isItem(t)) { e.preventDefault(); if (el.blur) el.blur(); take(t, 'paste'); return; }
+      if (!el.closest('input, textarea, select, [contenteditable]')) toast(t ? _T('В буфере не предмет PoE 2 — наведите на предмет в игре и нажмите Ctrl+C.') : _T('Буфер обмена пуст'));
+    });
   }
 
   function startPrices() {
@@ -1468,5 +1486,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, readClipboard, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, readClipboard, take, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

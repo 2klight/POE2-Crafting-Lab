@@ -25,14 +25,15 @@
 
 ## How to use it
 
-1. Hover an item in game and press **Ctrl+Alt+C**.
-2. Press the app hotkey, **Ctrl+Shift+V** by default.
-3. Do the step, copy the item again, and the plan is rebuilt.
+1. Point at an item in game and press **Alt+G**. The app copies the item and shows the plan.
+2. Do the step, press **Alt+G** on the item again, and the plan is rebuilt.
+
+You can also press **Ctrl+C** in game and **Ctrl+V** anywhere in the app window. The key can be changed in Settings.
 
 ## Before you install
 
 - **Windows may show a SmartScreen warning.** The installer is not signed with a paid Microsoft certificate. Choose *More info → Run anyway*, or check the file against `SHA256SUMS.txt` in the release first.
-- **It does not touch the game.** It doesn't read game memory, change game files or press keys for you. It reads the clipboard only when you press the hotkey or the paste button.
+- **It does not touch the game.** It doesn't read game memory or change game files. When you press the item key, it presses the game's own *copy item* key once and reads the clipboard once. Nothing else is sent to the game, there are no timers or loops, and you can turn the copying off in Settings.
 - **No account needed.** It never asks for your Path of Exile login, cookies or POESESSID.
 - **What it connects to:** poe.ninja for currency prices, RePoE for game data, the official trade site for item prices (only when you press a button, unless you turn the automatic check on), and GitHub for updates.
 - **Chances are estimates.** GGG does not publish mod weights, so the app uses community measurements and shows a range.

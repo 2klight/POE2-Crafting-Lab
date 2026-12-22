@@ -25,7 +25,7 @@ INSTALL
 FIRST START
   The app opens in its own window through Microsoft Edge (built into Windows 10/11; if Edge is missing,
   Google Chrome). It uses a separate profile, so your normal tabs and browser history are not mixed in.
-  In the game, hover an item, press Ctrl+Alt+C (or Ctrl+C) and paste the text into the "Item" box.
+  In the game, point at an item and press Alt+G: the app copies the item and shows the plan.
 
 HOW IT WORKS
   The app starts a small local service on your computer only (address 127.0.0.1, port 47621–47624; it is not
@@ -49,17 +49,19 @@ HOW IT WORKS
   Optional file %LOCALAPPDATA%\PoE2 Crafting Lab\config.json: {"contact": "your e-mail or site"} — added to the
   User-Agent, as poe.ninja asks.
 
-SCAN HOTKEY (copy an item in the game → press the hotkey)
-  1. In Path of Exile 2 hover an item and press Ctrl+C (the game's own copy).
-  2. Press the scan hotkey (default Ctrl+Shift+V). It works while the game is in front and while the app is
-     minimised. The app reads the copied text from the Windows clipboard, recognises the item and rebuilds
-     Craft Progress and the Crafting Plan. If no app window is open, one opens with the item.
-  Change it in Settings (gear button at the top right): "Assign", press the new combination, "Save".
-  Status: Active = registered; Conflict = another program uses it (the old key stays active);
-  Not Registered = Windows refused it. Ctrl+C, Ctrl+V, Ctrl+Alt+C, Alt+F4 and similar keys are not allowed.
-  The hotkey is registered with the standard RegisterHotKey function: no administrator rights, no keyboard hook.
-  The app never reads game memory, never touches the game process and does not read game files — only the
-  clipboard text after your own Ctrl+C. Pasting with Ctrl+V into the item field still works.
+ITEM KEY (point at an item in the game → press Alt+G)
+  1. In Path of Exile 2 hold the cursor over an item and press Alt+G. The app presses the game's own "copy item"
+     (Ctrl+Alt+C) once, reads the clipboard once and shows the plan. If no app window is open, one opens.
+  2. By hand it still works: Ctrl+C in the game, then Ctrl+V anywhere in the app window, or the "Paste" button.
+  One press = one copy, nothing is sent while another window is active, there are no timers and no loops.
+  You can switch the copying off: Settings → "Copy the item for me". Then press Ctrl+C first and the key after it.
+  Change the key in Settings (gear button at the top right): "Assign", press the new combination, "Save".
+  If Alt+G is used by another program, the app takes Ctrl+Shift+V. A key you chose yourself in an older version stays.
+  Status: Active = registered; Conflict = another program uses it; Not Registered = Windows refused it.
+  "The game copied nothing": there was no item under the cursor, or the game runs as administrator and the app
+  does not (Windows blocks the key press then). Start the game normally or copy with Ctrl+C.
+  The key uses the standard RegisterHotKey and SendInput functions: no administrator rights, no keyboard hook.
+  The app never reads game memory, never opens the game process and does not read game files.
 
 SETTINGS
   Gear button: scan hotkey, "show the app window after a scan", mini overlay (after each item a small window with

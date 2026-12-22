@@ -65,6 +65,7 @@ type Config struct {
 	OpenURL         func(u string) error                    // Windows: ShellExecute → the default browser
 	ShowOverlay     func() error                            // Windows: open / raise the compact window on top of the game
 	HideOverlay     func() error                            // Windows: hide the compact window (its ✕) until the next item
+	ReadClipboard   func() (string, error)                  // Windows: the clipboard text, for the page's "Paste" button (no browser permission question)
 	UserAgent       string                                  // default "PoE2CraftingLab/<version> (+desktop app; local cache)"; contact from config.json
 	Client          *http.Client
 	Now             func() time.Time
@@ -299,6 +300,19 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/settings" && (r.Method == http.MethodGet || r.Method == http.MethodPost),
 		r.URL.Path == "/api/settings/reset" && r.Method == http.MethodPost:
 		s.settingsAPI(w, r)
+	case r.URL.Path == "/api/clip/read" && r.Method == http.MethodPost: // one read per click on "Paste"
+		if s.cfg.ReadClipboard == nil {
+			writeJSON(w, 501, map[string]string{"error": "not available"})
+		} else if text, err := s.cfg.ReadClipboard(); err != nil {
+			writeJSON(w, 500, map[string]string{"error": err.Error()})
+		} else if st := ClassifyClip(text); st != "item" { // anything that is not an item stays out of the page
+			writeJSON(w, 200, map[string]string{"status": st})
+		} else {
+			if len(text) > 20000 {
+				text = text[:20000]
+			}
+			writeJSON(w, 200, map[string]string{"status": st, "text": text})
+		}
 	case r.URL.Path == "/api/clip/last" && r.Method == http.MethodGet:
 		s.clipLast(w)
 	case r.URL.Path == "/api/overlay" && r.Method == http.MethodPost:
@@ -321,7 +335,11 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.clipPending(w)
 	case r.URL.Path == "/api/test/hotkey" && r.Method == http.MethodPost && s.cfg.TestHooks:
 		b, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
-		writeJSON(w, 200, map[string]int{"pages": s.PushClip(string(b), nil)})
+		var err error
+		if r.URL.Query().Get("fail") == "not_copied" {
+			err = ErrNotCopied
+		}
+		writeJSON(w, 200, map[string]int{"pages": s.PushClip(string(b), err)})
 	default:
 		http.NotFound(w, r)
 	}

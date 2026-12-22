@@ -68,7 +68,7 @@ await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) lo
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 const popups = []; page.context().on('page', p => popups.push(p.url()));
 try {
-  await page.goto('http://127.0.0.1:47798/'); await page.waitForSelector('#raw');
+  await page.goto('http://127.0.0.1:47798/'); await page.waitForSelector('#raw', { state: 'attached' });
   // 1. links → default browser
   await page.evaluate(() => { const a = document.createElement('a'); a.id = 'extLink'; a.href = 'https://www.pathofexile.com/trade2/search/poe2/Standard/abc'; a.target = '_blank'; a.textContent = 'x'; document.body.appendChild(a); });
   await page.$eval('#extLink', a => a.click()); await sleep(600);
@@ -93,7 +93,7 @@ try {
   srv = spawn(bin, ['-page', join(root, 'dist', 'poe2-crafting-lab.html'), '-data', DATA, '-addr', '127.0.0.1:47798', '-gap', '1ms', '-test-hooks', '-installed', '-version', '9.9.9',
     '-update', REPO_BASE + '/releases/latest/download/latest.json', '-update-key', pub], { stdio: 'ignore' });
   const reloaded = await page.waitForEvent('load', { timeout: 15000 }).then(() => true).catch(() => false);
-  await page.waitForSelector('#raw'); await sleep(1200);
+  await page.waitForSelector('#raw', { state: 'attached' }); await sleep(1200);
   check('UPD 7: after the update the window reloads on the new version and offers nothing more', reloaded && await page.$eval('#updChip', e => e.classList.contains('hidden')));
   // 3. a manifest signed with another key is refused
   resign(otherKey);

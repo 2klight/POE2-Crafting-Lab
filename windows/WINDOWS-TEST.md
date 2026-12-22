@@ -205,3 +205,15 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 3. Paste a Magic ring with a price: no Catalyst before the item is Rare (7.1.1); the steered step says "at most 20".
 4. Paste the ring after the Catalysts: the quality is taken into account, the price is carried over with a note.
 5. Tabs: the mod database opens on the class of the item, guides and "What sells" show its class first, the ranking shows the last result at once.
+
+## 7.2.0 — the new interface (manual)
+
+1. Start after the update: the new interface is on. Paste an item: the plan is a chain of sockets, one step card below it. A click on a socket (or the arrow keys) shows that step.
+2. The item card: Prefix and Suffix apart, open slots name the wanted mod. The panel under the plan switches between Market, Target, Abyss, Bench, Simulators and Data.
+3. Settings → Interface → Classic: the preview is immediate, closing without saving returns the new one. Save and restart the app: the classic look stays.
+4. The overlay looks as before in both cases. Colour palettes work in both.
+5. Item key (in the game, windowed or borderless): point at an item, press Alt+G — the app window comes forward with this item and its tiers. Point at nothing, press Alt+G — "The game copied nothing", the previous item stays.
+6. Do it with Alt still held, and with Alt released at once. After it no key must be stuck: move, open the inventory, type in the chat.
+7. Settings → "Copy the item for me" off: Alt+G in the game sends nothing, Ctrl+C and then Alt+G shows the item.
+8. In the app window: Ctrl+V with the focus anywhere, also on the "Currency prices" page; the "Paste" button works without a permission question.
+9. An update from 7.1.1 with the default key: the key becomes Alt+G; with a key of your own: it stays.

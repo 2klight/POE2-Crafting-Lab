@@ -25,3 +25,15 @@ body = ofl[ofl.find('This Font Software is licensed'):] if 'This Font Software i
 for fam, fn in [('Fira Sans', 'FiraSans-OFL.txt'), ('IBM Plex Mono', 'IBMPlexMono-OFL.txt')]:
     open(os.path.join(root, 'licenses', fn), 'w').write((copyrights[fam] or fam) + '\n\n' + body)
 print('fonts.css bytes of fonts:', total)
+
+# 7.2.0 — titles of the new interface: Lora SemiBold (Cyreal, SIL OFL 1.1), one static weight cut from the variable font.
+from fontTools.varLib import instancer
+LORA = '/usr/share/fonts/truetype/google-fonts/Lora-Variable.ttf'
+f = instancer.instantiateVariableFont(TTFont(LORA), {'wght': 600})
+note = f['name'].getDebugName(0)
+opts = subset.Options(); opts.hinting = False; opts.layout_features = ['kern', 'liga', 'lnum', 'tnum', 'locl']
+s = subset.Subsetter(opts); s.populate(unicodes=subset.parse_unicodes('U+0020-017F,U+0400-04FF,U+2010-2026,U+2030-203A,U+2190-2193,U+2212,U+2248,U+00D7')); s.subset(f)
+buf = io.BytesIO(); f.flavor = 'woff'; f.save(buf)
+open(os.path.join(root, 'src', 'fonts-skin.css'), 'w').write("/* Lora SemiBold (Cyreal, SIL OFL 1.1) — licenses/Lora-OFL.txt */\n@font-face{font-family:'Lora';font-style:normal;font-weight:600;font-display:swap;src:url(data:font/woff;base64,%s) format('woff')}\n" % base64.b64encode(buf.getvalue()).decode())
+open(os.path.join(root, 'licenses', 'Lora-OFL.txt'), 'w').write((note or 'Lora') + '\n\n' + body)
+print('fonts-skin.css bytes of fonts:', len(buf.getvalue()))

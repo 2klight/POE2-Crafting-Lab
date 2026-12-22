@@ -58,14 +58,14 @@ try {
   // ---------------- TEST 5 / TEST 2 — Settings: hotkey + palette
   await page.click('#settingsBtn'); await sleep(300);
   let st = await txt('#settingsBody');
-  check('Settings window opens from the header: current hotkey, status Active, three palettes, Save / Cancel / Reset', /Ctrl\+Shift\+V/.test(st) && /Active/.test(st) && ['Workshop Green', 'Dark Amber', 'Dark Blue'].every(x => st.includes(x)) && /Save/.test(st) && /Cancel/.test(st) && /Reset to Default/.test(st) && /Reset Settings/.test(st));
+  check('Settings window opens from the header: current hotkey, status Active, three palettes, Save / Cancel / Reset', /Alt\+G/.test(st) && /Active/.test(st) && ['Workshop Green', 'Dark Amber', 'Dark Blue'].every(x => st.includes(x)) && /Save/.test(st) && /Cancel/.test(st) && /Reset to Default/.test(st) && /Reset Settings/.test(st));
   await page.click('#hkRecord'); await page.keyboard.press('Control+C'); await sleep(150);
   check('Hotkey: reserved combination rejected (Ctrl+C = game item copy)', /використовує система або гра/.test(await txt('#settingsBody')));
   await page.click('#hkRecord'); await page.keyboard.press('Shift+V'); await sleep(150);
   check('Hotkey: a combination without Ctrl/Alt/Win is rejected', /Потрібен модифікатор/.test(await txt('#settingsBody')));
   await page.click('#hkRecord'); await page.keyboard.press('Control+Alt+K'); await sleep(150); await page.click('#setSave'); await sleep(400);
   st = await txt('#settingsBody');
-  check('Hotkey: conflict with another program → Conflict message, previous key stays active', /зайняла інша програма/.test(st) && /Ctrl\+Shift\+V/.test(await txt('#hkCurrent')), st.slice(0, 200));
+  check('Hotkey: conflict with another program → Conflict message, previous key stays active', /зайняла інша програма/.test(st) && /Alt\+G/.test(await txt('#hkCurrent')), st.slice(0, 200));
   await page.click('#hkRecord'); await page.keyboard.press('Alt+F9'); await sleep(150);
   await page.click('[data-theme-card="blue"]'); await sleep(150);
   const accBlue = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--a60').trim());
@@ -98,7 +98,7 @@ try {
   await p2.click('#settingsBtn'); await sleep(200);
   p2.once('dialog', d => d.accept()); await p2.click('#setResetAll'); await sleep(500);
   const s3 = await fetch(URL0 + 'api/settings', { headers: { 'X-PCL-Token': TOKEN } }).then(r => r.json());
-  check('Reset Settings → defaults (Ctrl+Shift+V, Workshop Green, Active)', s3.settings.hotkey === 'Ctrl+Shift+V' && s3.settings.theme === 'workshop' && s3.hotkey.status === 'active' && (await p2.getAttribute('html', 'data-theme')) === null);
+  check('Reset Settings → defaults (Alt+G, Workshop Green, Active)', s3.settings.hotkey === 'Alt+G' && s3.settings.autoCopy === true && s3.settings.theme === 'workshop' && s3.hotkey.status === 'active' && (await p2.getAttribute('html', 'data-theme')) === null);
   await p2.keyboard.press('Escape');
   // ---------------- TEST 4 — layout at wide, 1000 px and 700 px
   for (const [w, label] of [[1440, 'wide'], [1000, '1000px'], [700, '700px']]) {
@@ -126,7 +126,7 @@ try {
   // English
   await p2.selectOption('#lang', 'en'); await sleep(600); await p2.click('#settingsBtn'); await sleep(200);
   const en = await p2.textContent('#settingsBody');
-  check('English: Settings translated, game names untranslated', /Scan hotkey/.test(en) && /Colour palette/.test(en) && !/[А-Яа-яІіЇїЄє]/.test(en));
+  check('English: Settings translated, game names untranslated', /Item key/.test(en) && /Colour palette/.test(en) && !/[А-Яа-яІіЇїЄє]/.test(en));
   await p2.keyboard.press('Escape');
   check('No page errors', errs.length === 0, errs.join(' | '));
 } catch (e) { check('run', false, e.stack); }

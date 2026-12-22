@@ -42,7 +42,7 @@
     'fb.save': ['Зберегти звіт', 'Save report'],
     'fb.issue': ['Відкрити на GitHub', 'Open on GitHub'],
     'fb.copy': ['Копіювати', 'Copy'],
-    'clip.title': ['Прочитати предмет із буфера обміну після Ctrl+C у грі (Ctrl+Shift+V)', 'Read the item from the clipboard after Ctrl+C in the game (Ctrl+Shift+V)'],
+    'clip.title': ['Прочитати предмет із буфера обміну після Ctrl+C у грі', 'Read the item from the clipboard after Ctrl+C in the game'],
     'clip.auto': ['Автоматично брати новий предмет із буфера, коли повертаєтесь у вікно', 'Take a new item from the clipboard automatically when you return to the window'],
     'prices.chip': ['Курс валют поточної ліги (poe.ninja) — відкрити Currency Monitor', 'Currency rates of the current league (poe.ninja) — open Currency Monitor'],
     'ws.back': ['← До поточного предмета', '← Back to current item'],

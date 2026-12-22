@@ -4,7 +4,7 @@ package service
 // settings (settings.json next to config.json, so they survive app updates), and the clipboard events that the
 // page receives over Server-Sent Events. The Windows launcher plugs in the real hotkey (RegisterHotKey) and the
 // clipboard reader; other builds report the hotkey as unsupported. The game process is never touched: the only
-// data source is the text the player copied with the game's own Ctrl+C.
+// data source is the item text the game itself puts into the clipboard (capture.go).
 
 import (
 	"encoding/json"
@@ -22,7 +22,11 @@ import (
 )
 
 // DefaultHotkey is used on first start and by "Reset to Default".
-const DefaultHotkey = "Ctrl+Shift+V"
+// Alt+G: one hand, away from the movement and skill keys; a held Alt already shows the tiers in the game.
+const DefaultHotkey = "Alt+G"
+
+// oldDefaultHotkey was the default before 7.2.0; whoever never chose a key of their own moves to the new default.
+const oldDefaultHotkey = "Ctrl+Shift+V"
 
 // Themes the page offers (CSS palettes); the service only validates the id.
 var Themes = []string{"workshop", "amber", "blue", "custom"}
@@ -65,7 +69,7 @@ const (
 	ModWin   = 0x8
 )
 
-// Combo is a key combination such as Ctrl+Shift+V.
+// Combo is a key combination such as Alt+G.
 type Combo struct {
 	Ctrl, Alt, Shift, Win bool
 	Key                   string
@@ -199,6 +203,8 @@ type Settings struct {
 	Overlay      bool              `json:"overlay"`             // the hotkey shows the compact window on top of the game (5.6.0)
 	TradeAuto    bool              `json:"tradeAuto"`           // trade searches start without a click (off by default since 7.0.3)
 	Colors       map[string]string `json:"colors,omitempty"`    // the "custom" theme
+	UI           string            `json:"ui"`                  // interface: new (default since 7.2.0) | old
+	AutoCopy     *bool             `json:"autoCopy"`            // the hotkey copies the item in the game itself (7.2.0); nil in a file = written by an older version
 }
 
 // validUpdateURL: empty (default channel) or an https address of a latest.json.
@@ -210,9 +216,13 @@ func validUpdateURL(u string) bool {
 	return err == nil && p.Scheme == "https" && p.Host != "" && len(u) <= 512 && strings.HasSuffix(p.Path, ".json")
 }
 
+// CopiesItem: the hotkey presses the game's copy key by itself.
+func (s Settings) CopiesItem() bool { return s.AutoCopy == nil || *s.AutoCopy }
+
 // DefaultSettings are the first-start values.
 func DefaultSettings() Settings {
-	return Settings{Hotkey: DefaultHotkey, Theme: "workshop", BringToFront: true}
+	on := true
+	return Settings{Hotkey: DefaultHotkey, Theme: "workshop", BringToFront: true, UI: "new", AutoCopy: &on}
 }
 
 func validTheme(t string) bool {
@@ -242,6 +252,11 @@ func (s *Service) loadSettings() Settings {
 	if c, err := ParseCombo(f.Hotkey); err == nil && c.Validate() == "" {
 		st.Hotkey = c.String()
 	}
+	if f.AutoCopy != nil {
+		st.AutoCopy = f.AutoCopy
+	} else if st.Hotkey == oldDefaultHotkey {
+		st.Hotkey = DefaultHotkey
+	}
 	if validTheme(f.Theme) {
 		st.Theme = f.Theme
 	}
@@ -251,6 +266,9 @@ func (s *Service) loadSettings() Settings {
 	st.BringToFront = f.BringToFront
 	st.Overlay = f.Overlay
 	st.TradeAuto = f.TradeAuto
+	if f.UI == "old" {
+		st.UI = "old"
+	}
 	if validUpdateURL(f.UpdateURL) {
 		st.UpdateURL = f.UpdateURL
 	}
@@ -304,6 +322,12 @@ func (s *Service) SetHotkeyBackend(b HotkeyBackend) HotkeyStatus {
 	s.ensureSettings()
 	s.hk.backend = b
 	s.hk.status = s.registerLocked(s.hk.settings.Hotkey)
+	if s.hk.status.Status == "conflict" && s.hk.settings.Hotkey == DefaultHotkey {
+		// another program owns the default: the previous default is better than no key at all
+		if st := s.registerLocked(oldDefaultHotkey); st.Status == "active" {
+			s.hk.settings.Hotkey, s.hk.status = oldDefaultHotkey, st
+		}
+	}
 	return s.hk.status
 }
 
@@ -336,7 +360,7 @@ func (s *Service) registerLocked(combo string) HotkeyStatus {
 // ClipEvent is what the page receives after a hotkey press.
 type ClipEvent struct {
 	Seq    int64  `json:"seq"`
-	Status string `json:"status"` // item | not_item | empty | error
+	Status string `json:"status"` // item | not_item | empty | not_copied | error
 	Text   string `json:"text,omitempty"`
 	At     string `json:"at"`
 	Error  string `json:"error,omitempty"`
@@ -380,7 +404,9 @@ func (s *Service) PushClip(text string, readErr error) int {
 	h.init()
 	h.seq++
 	ev := ClipEvent{Seq: h.seq, At: s.cfg.Now().UTC().Format(time.RFC3339)}
-	if readErr != nil {
+	if errors.Is(readErr, ErrNotCopied) {
+		ev.Status = "not_copied"
+	} else if readErr != nil {
 		ev.Status, ev.Error = "error", readErr.Error()
 	} else {
 		ev.Status = ClassifyClip(text)
@@ -500,6 +526,8 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		Overlay      *bool             `json:"overlay"`
 		TradeAuto    *bool             `json:"tradeAuto"`
 		Colors       map[string]string `json:"colors"`
+		UI           *string           `json:"ui"`
+		AutoCopy     *bool             `json:"autoCopy"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
 		reply(400, map[string]any{"error": "bad_request"})
@@ -528,6 +556,16 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.TradeAuto != nil {
 		next.TradeAuto = *in.TradeAuto
+	}
+	if in.AutoCopy != nil {
+		next.AutoCopy = in.AutoCopy
+	}
+	if in.UI != nil {
+		if *in.UI != "new" && *in.UI != "old" {
+			reply(400, map[string]any{"error": "bad_ui"})
+			return
+		}
+		next.UI = *in.UI
 	}
 	if in.UpdateURL != nil {
 		u := strings.TrimSpace(*in.UpdateURL)

@@ -47,7 +47,11 @@ func main() {
 	if *ninja == "" {
 		*ninja = cfg.NinjaBase
 	}
-	s := service.New(service.Config{DataRoot: *data, Page: b, Version: *ver, Build: "dev", NinjaBase: *ninja, RepoeBase: *repoe, TradeBase: *trade, TradeGap: *gap, UserAgent: ua, Token: *token, OwnerHash: *ownerHash, HostGap: *gap, PriceTTL: *ttl, TestHooks: *hooks,
+	var readClip func() (string, error)
+	if *hooks { // browser tests: the "clipboard" is a file
+		readClip = func() (string, error) { b, _ := os.ReadFile(filepath.Join(*data, "clip.txt")); return string(b), nil }
+	}
+	s := service.New(service.Config{ReadClipboard: readClip, DataRoot: *data, Page: b, Version: *ver, Build: "dev", NinjaBase: *ninja, RepoeBase: *repoe, TradeBase: *trade, TradeGap: *gap, UserAgent: ua, Token: *token, OwnerHash: *ownerHash, HostGap: *gap, PriceTTL: *ttl, TestHooks: *hooks,
 		UpdateURL: *upd, UpdateKey: decodeKey(*updKey), UpdateAllowHTTP: *hooks, Installed: *installed,
 		// test hooks: record instead of starting programs / browsers
 		RunInstaller: func(path string, args ...string) error {

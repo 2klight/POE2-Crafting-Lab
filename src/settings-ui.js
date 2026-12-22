@@ -1,6 +1,7 @@
 /* PoE2 Crafting Lab — Settings (hotkey, colour palette, reset) and the clipboard hotkey pipeline.
  * Desktop (Windows launcher): the global hotkey is registered by the app's own process (RegisterHotKey); after a
- * press the service reads the clipboard text and sends it here over /api/events. Browser-only: the same
+ * press the app copies the item in the game (one key press of the player = one copy; can be switched off), reads the
+ * clipboard once and sends the text here over /api/events. Browser-only: the same
  * combination works while this page has focus (the browser cannot register system-wide keys).
  * Settings are stored in localStorage and, in the desktop app, in settings.json (kept across updates).
  */
@@ -12,7 +13,7 @@
   if (!UI) return;
   const S = UI.state, esc = UI.esc, $ = s => document.querySelector(s);
   const KEY = 'pcl-settings-v1';
-  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true, overlay: false, tradeAuto: false, colors: null };
+  const DEFAULTS = { hotkey: 'Alt+G', autoCopy: true, theme: 'workshop', bringToFront: true, overlay: false, tradeAuto: false, colors: null, ui: 'new' };
   const THEMES = [
     { id: 'workshop', name: 'Workshop Green' },
     { id: 'amber', name: 'Dark Amber' },
@@ -21,7 +22,9 @@
   const Pal = PCL.Palette, themeOk = t => t === 'custom' || THEMES.some(x => x.id === t);
   const PARTS = () => ({ accent: _T('Акцент'), bg: _T('Фон'), text: _T('Текст'), good: _T('Успех'), bad: _T('Опасность'), info: _T('Подсказки') });
   const RESERVED = ['Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+Alt+C', 'Alt+F4', 'Ctrl+Alt+Delete', 'Ctrl+Shift+Esc', 'Win+L', 'Win+D', 'Win+R', 'Win+E', 'Win+V', 'Win+Shift+S', 'Alt+Space', 'Alt+Enter'];
-  const read = () => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULTS); } };
+  /** Settings from before 7.2.0 with the old default key move to the new one; a key of the user's own stays (same rule in the service). */
+  const moved = v => (v.autoCopy === undefined && v.hotkey === 'Ctrl+Shift+V' ? Object.assign({}, v, { hotkey: DEFAULTS.hotkey }) : v);
+  const read = () => { try { return Object.assign({}, DEFAULTS, moved(JSON.parse(localStorage.getItem(KEY) || '{}'))); } catch (e) { return Object.assign({}, DEFAULTS); } };
   /** ui.js asks S.autoTrade before every search it would start by itself. */
   const syncTrade = v => { const on = !!v.tradeAuto; if (S.autoTrade === on) return; S.autoTrade = on; if (on && S.rev) UI.recompute(); };
   const write = v => { syncTrade(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: settings.json still keeps them in the desktop app */ } };
@@ -67,6 +70,9 @@
     if (m) m.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--n06').trim() || '#0c1411');
   }
 
+  /** Interface and colours together: both are previewed while the dialog is open and go back on Cancel. */
+  function look(v) { applyTheme(v.theme, v.colors); if (PCL.Skin) PCL.Skin.apply(v.ui); }
+
   // ------------------------------------------------------------------ service
   const svc = () => S.svc;
   async function api(path, body) {
@@ -79,7 +85,7 @@
     try {
       const { ok, j } = await api('/api/settings');
       if (!ok) return;
-      ST.saved = Object.assign({}, ST.saved, j.settings); ST.hotkey = j.hotkey; write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
+      ST.saved = Object.assign({}, ST.saved, j.settings); ST.hotkey = j.hotkey; write(ST.saved); look(ST.saved); renderStatus();
     } catch (e) { /* service unreachable: local settings stay */ }
   }
 
@@ -90,8 +96,8 @@
   }
   function handleClip(ev) {
     if (!ev) return;
-    if (ev.status === 'item') { $('#raw').value = ev.text; report(UI.ingest(ev.text, 'hotkey')); return; }
-    UI.toast({ empty: _T('Буфер обмена пуст — скопируйте предмет в игре (Ctrl+C) и нажмите клавишу снова.'), not_item: _T('В буфере не предмет PoE 2 — наведите на предмет в игре и нажмите Ctrl+C.'),
+    if (ev.status === 'item') { report(UI.take(ev.text, 'hotkey')); return; }
+    UI.toast({ empty: _T('Буфер обмена пуст — скопируйте предмет в игре (Ctrl+C) и нажмите клавишу снова.'), not_copied: _T('Игра ничего не скопировала — наведите курсор на предмет и нажмите клавишу ещё раз.'), not_item: _T('В буфере не предмет PoE 2 — наведите на предмет в игре и нажмите Ctrl+C.'),
       error: _T('Буфер обмена занят — нажмите клавишу ещё раз.') }[ev.status] || _T('Буфер обмена пуст'));
   }
   function startEvents() {
@@ -109,23 +115,31 @@
   });
 
   // ------------------------------------------------------------------ dialog
+  /** true: one key in the game does everything (desktop app, key registered, copying allowed). */
+  const oneKey = () => ST.hotkey.status === 'active' && ST.saved.autoCopy !== false;
   function renderStatus() {
     const el = $('#hkStatusChip'); if (el) { const s = STATUS()[ST.hotkey.status] || STATUS().unsupported; el.className = s[0]; el.textContent = s[1]; el.title = s[2]; }
     const k = $('#hkHeader'); if (k) k.textContent = ST.saved.hotkey;
+    const cp = $('#clipPaste'); if (cp && !UI.compact) cp.title = PCL.I18N.ui('clip.title') + ' · Ctrl+V';
+    const raw = $('#raw'); if (raw) raw.placeholder = oneKey() ? _T('Наведите на предмет в игре и нажмите ') + ST.saved.hotkey + _T('. Или скопируйте его (Ctrl+C) и вставьте в этом окне (Ctrl+V).') : PCL.I18N.ui('item.placeholder');
+    document.dispatchEvent(new CustomEvent('pcl-hotkey'));
   }
   function render() {
     const d = ST.draft, st = STATUS()[ST.hotkey.status] || STATUS().unsupported;
     const err = d.err ? '<p class="errt" id="hkErr">' + esc(ERR()[d.err] || d.err) + '</p>' : '';
     $('#settingsBody').innerHTML =
-      '<section class="setsec"><h3>' + esc(_T('Горячая клавиша сканирования')) + '</h3>' +
-      '<p class="muted">' + esc(_T('Скопируйте предмет в игре (Ctrl+C) и нажмите эту комбинацию: приложение прочитает буфер обмена и пересчитает план.')) + '</p>' +
+      '<section class="setsec"><h3>' + esc(_T('Клавиша для предмета')) + '</h3>' +
+      '<p class="muted">' + esc(svc() && d.autoCopy !== false ? _T('Наведите курсор на предмет в игре и нажмите эту клавишу: приложение само скопирует предмет и покажет план.') : _T('Скопируйте предмет в игре (Ctrl+C) и нажмите эту комбинацию: приложение прочитает буфер обмена и пересчитает план.')) + '</p>' +
       '<div class="hkrow"><span class="muted">' + esc(_T('Сейчас')) + '</span> <kbd id="hkCurrent">' + esc(ST.saved.hotkey) + '</kbd> <span class="' + st[0] + '" id="hkStatus">' + esc(st[1]) + '</span> <span class="muted small">' + esc(st[2]) + '</span></div>' +
       '<div class="hkrow"><span class="muted">' + esc(_T('Новая')) + '</span> <kbd id="hkNew" class="' + (ST.recording ? 'rec' : '') + '">' + esc(ST.recording ? _T('нажмите комбинацию…') : d.hotkey) + '</kbd> ' +
       '<button class="btn mini" id="hkRecord">' + esc(ST.recording ? _T('Отмена записи') : _T('Назначить')) + '</button> <button class="btn mini ghost" id="hkDefault">Reset to Default</button></div>' + err +
+      (svc() ? '<label class="setcheck"><input type="checkbox" id="hkCopy"' + (d.autoCopy !== false ? ' checked' : '') + '> ' + esc(_T('Копировать предмет самому: одно нажатие — одно копирование (Ctrl+Alt+C), только когда игра активна')) + '</label>' : '') +
       '<label class="setcheck"><input type="checkbox" id="hkFront"' + (d.bringToFront ? ' checked' : '') + '> ' + esc(_T('Показывать окно приложения после сканирования')) + '</label>' +
       (svc() ? '<label class="setcheck"><input type="checkbox" id="hkOverlay"' + (d.overlay ? ' checked' : '') + '> ' + esc(_T('Мини-оверлей: после каждого предмета показывать поверх игры маленькое окно со следующим шагом и ценой (✕ — скрыть до следующего предмета)')) + '</label>' : '') +
       (svc() ? '<label class="setcheck"><input type="checkbox" id="tradeAuto"' + (d.tradeAuto ? ' checked' : '') + '> ' + esc(_T('Проверять цены на трейде без нажатия кнопки (приложение будет отправлять больше запросов на сайт игры)')) + '</label>' : '') +
-      '<p class="muted small">' + esc(_T('Ручная вставка Ctrl+V в поле предмета работает всегда. Приложение не читает память игры и не вмешивается в её процесс — только текст из буфера обмена.')) + '</p></section>' +
+      '<p class="muted small">' + esc(_T('Ctrl+V работает в любом месте окна. Приложение не читает память игры и не вмешивается в её процесс — только текст предмета из буфера обмена.')) + '</p></section>' +
+      '<section class="setsec"><h3>' + esc(_T('Интерфейс')) + '</h3><div class="uigrid">' + [['new', _T('Новый'), _T('План цепочкой гнёзд, подробности — по нажатию.')], ['old', _T('Старый'), _T('Прежний вид: шаги списком, все карточки на экране.')]].map(([id, t, p]) =>
+        '<label class="themecard uicard' + (d.ui === id || (id === 'new' && d.ui !== 'old') ? ' on' : '') + '"><input type="radio" name="uimode" value="' + id + '"' + (d.ui === id || (id === 'new' && d.ui !== 'old') ? ' checked' : '') + '><span class="uipre ' + id + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>' + esc(t) + '</b><small>' + esc(p) + '</small></label>').join('') + '</div></section>' +
       '<section class="setsec"><h3>' + esc(_T('Цветовая палитра')) + '</h3><div class="themegrid">' +
       THEMES.map(t => '<label class="themecard' + (d.theme === t.id ? ' on' : '') + '" data-theme-card="' + t.id + '"><input type="radio" name="theme" value="' + t.id + '"' + (d.theme === t.id ? ' checked' : '') + '><span class="swatches" data-theme="' + t.id + '"><i class="sw-bg"></i><i class="sw-panel"></i><i class="sw-line"></i><i class="sw-acc"></i><i class="sw-text"></i></span><b>' + esc(t.name) + '</b>' + (t.id === 'workshop' ? '<small class="muted">' + esc(_T('по умолчанию')) + '</small>' : '') + '</label>').join('') +
       '<label class="themecard' + (d.theme === 'custom' ? ' on' : '') + '" data-theme-card="custom"><input type="radio" name="theme" value="custom"' + (d.theme === 'custom' ? ' checked' : '') + '><span class="swatches own">' + ['bg', 'bad', 'info', 'accent', 'text'].map(k => '<i data-own="' + k + '" style="background:' + Pal.normal(d.colors)[k] + '"></i>').join('') + '</span><b>' + esc(_T('Свои цвета')) + '</b><small class="muted">RGB</small></label>' +
@@ -182,10 +196,12 @@
   function wire() {
     $('#hkRecord').addEventListener('click', () => { ST.recording = !ST.recording; ST.draft.err = null; render(); });
     $('#hkDefault').addEventListener('click', () => { ST.recording = false; ST.draft.hotkey = DEFAULTS.hotkey; ST.draft.err = null; render(); });
+    const hc = $('#hkCopy'); if (hc) hc.addEventListener('change', e => { ST.draft.autoCopy = e.target.checked; render(); });
     $('#hkFront').addEventListener('change', e => { ST.draft.bringToFront = e.target.checked; });
     const ov = $('#hkOverlay'); if (ov) ov.addEventListener('change', e => { ST.draft.overlay = e.target.checked; });
     const ta = $('#tradeAuto'); if (ta) ta.addEventListener('change', e => { ST.draft.tradeAuto = e.target.checked; });
     document.querySelectorAll('#settingsBody input[name="theme"]').forEach(r => r.addEventListener('change', () => { if (r.value === 'custom' && !ST.draft.colors) ST.draft.colors = themeColors(); ST.draft.theme = r.value; applyTheme(r.value, ST.draft.colors); render(); }));
+    document.querySelectorAll('#settingsBody input[name="uimode"]').forEach(x => x.addEventListener('change', () => { ST.draft.ui = x.value; if (PCL.Skin) PCL.Skin.apply(x.value); render(); }));
     wirePal();
     $('#setCancel').addEventListener('click', () => closeDlg(true));
     $('#setSave').addEventListener('click', save);
@@ -198,18 +214,19 @@
     const c = comboOf(e); if (!c) return; // a lone modifier: wait for the key
     ST.recording = false; ST.draft.hotkey = c; ST.draft.err = validate(c) || null; render();
   }
+  const pickSettings = d => ({ hotkey: d.hotkey, autoCopy: d.autoCopy !== false, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null, ui: d.ui === 'old' ? 'old' : 'new' });
   async function save() {
     const d = ST.draft;
     const v = validate(d.hotkey);
     if (v) { d.err = v; render(); return; }
     if (svc()) {
       try {
-        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null });
+        const r = await api('/api/settings', pickSettings(d));
         if (!r.ok) { d.err = r.j.error || 'not_registered'; if (r.j.hotkey) ST.hotkey = r.j.hotkey; render(); renderStatus(); return; }
         ST.saved = Object.assign({}, ST.saved, r.j.settings); ST.hotkey = r.j.hotkey;
-      } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null }; }
-    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
-    write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
+      } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = pickSettings(d); }
+    } else { ST.saved = pickSettings(d); ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
+    write(ST.saved); look(ST.saved); renderStatus();
     closeDlg(false);
     UI.toast(_T('Настройки сохранены') + ' · ' + ST.saved.hotkey + ' · ' + (STATUS()[ST.hotkey.status] || STATUS().unsupported)[1]);
   }
@@ -217,7 +234,7 @@
     if (!confirm(_T('Сбросить все настройки (клавиша, палитра) к значениям по умолчанию?'))) return;
     if (svc()) { try { const r = await api('/api/settings/reset', {}); if (r.ok) { ST.saved = Object.assign({}, DEFAULTS, r.j.settings); ST.hotkey = r.j.hotkey; } } catch (e) { /* local reset below */ } }
     if (!svc()) { ST.saved = Object.assign({}, DEFAULTS); ST.hotkey = { combo: DEFAULTS.hotkey, status: 'unsupported', global: false }; }
-    write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
+    write(ST.saved); look(ST.saved); renderStatus();
     ST.draft = Object.assign({ err: null }, ST.saved); render();
     UI.toast(_T('Настройки сброшены'));
   }
@@ -229,23 +246,22 @@
   }
   function closeDlg(revert) {
     ST.recording = false;
-    if (revert) applyTheme(ST.saved.theme, ST.saved.colors);
+    if (revert) look(ST.saved);
     const dlg = $('#settingsDlg'); if (dlg.open) dlg.close();
   }
 
   // the overlay window follows a new palette at once
-  window.addEventListener('storage', e => { if (e.key === KEY && !(($('#settingsDlg') || {}).open)) { ST.saved = read(); syncTrade(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); } });
+  window.addEventListener('storage', e => { if (e.key === KEY && !(($('#settingsDlg') || {}).open)) { ST.saved = read(); syncTrade(ST.saved); look(ST.saved); } });
+  if (PCL.I18N && PCL.I18N.onChange) PCL.I18N.onChange(renderStatus);
   function init() {
-    applyTheme(ST.saved.theme, ST.saved.colors);
+    look(ST.saved);
     const b = $('#settingsBtn'); if (b) b.addEventListener('click', openDlg);
     const dlg = $('#settingsDlg');
     document.addEventListener('keydown', onRecordKey, true); // the record button is re-rendered, so focus may leave the dialog
-    if (dlg) { dlg.addEventListener('cancel', () => { ST.recording = false; applyTheme(ST.saved.theme, ST.saved.colors); }); $('#setClose').addEventListener('click', () => closeDlg(true)); }
+    if (dlg) { dlg.addEventListener('cancel', () => { ST.recording = false; look(ST.saved); }); $('#setClose').addEventListener('click', () => closeDlg(true)); }
     renderStatus();
     loadService().then(startEvents);
-    // the clipboard button shows the configured combination
-    const cp = $('#clipPaste'); if (cp) cp.title = cp.title + ' · ' + ST.saved.hotkey;
   }
   init();
-  PCL.Settings = { applyTheme, validate, comboOf, state: ST, THEMES, DEFAULTS, open: openDlg, handleClip };
+  PCL.Settings = { applyTheme, validate, comboOf, state: ST, THEMES, DEFAULTS, open: openDlg, handleClip, oneKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

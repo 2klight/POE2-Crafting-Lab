@@ -25,7 +25,8 @@ const UNEXPECTED = "Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Legg
 const browser = await playwright.chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
 const page = await ctx.newPage();
-await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+// this suite reads the classic layout; the new one has its own suite, e2e-skin.mjs
+await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); if (!localStorage.getItem('pcl-settings-v1')) localStorage.setItem('pcl-settings-v1', '{"ui":"old"}'); } catch (e) { /* ignore */ } });
 const consoleErrors = [], pageErrors = [], netFailures = [];
 page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 page.on('pageerror', e => pageErrors.push(e.message));

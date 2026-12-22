@@ -28,7 +28,8 @@ const BROKEN = 'Item Class: Boots\nRarity: Rare\nX\nFaithful Leggings\n--------\
 
 const browser = await playwright.chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
-await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+// this suite reads the classic layout; the new one has its own suite, e2e-skin.mjs
+await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); if (!localStorage.getItem('pcl-settings-v1')) localStorage.setItem('pcl-settings-v1', '{"ui":"old"}'); } catch (e) { /* ignore */ } });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 await page.goto(pathToFileURL(file).href); await page.evaluate(() => localStorage.clear()); await page.reload();
 const paste = t => page.evaluate(x => { const ta = document.querySelector('#raw'); const dt = new DataTransfer(); dt.setData('text/plain', x); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
