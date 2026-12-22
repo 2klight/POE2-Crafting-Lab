@@ -113,7 +113,7 @@
       let w = weightOf(profile, m.side, m.category);
       const fam = pool && m.family ? pool.families.find(f => f.id === m.family) : null;
       // 6.1.0: a mod buyers pay for (upper half of the tiers this item level can roll) is value even when the plan never aims at it
-      const tv = Data.tradeValue(item.itemClass, m.lines), nT = fam ? fam.tiers.filter(t => !ilvl || t.ilvl <= ilvl) : [], tIdx = m.tier ? nT.findIndex(t => t.tier === m.tier) : -1;
+      const tv = Data.tradeValue(item.itemClass, m.lines, profile && profile.baseKind), nT = fam ? fam.tiers.filter(t => !ilvl || t.ilvl <= ilvl) : [], tIdx = m.tier ? nT.findIndex(t => t.tier === m.tier) : -1;
       const valued = tv > w && tIdx >= 0 && tIdx < Math.max(1, Math.ceil(nT.length / 2));
       if (valued) w = tv;
       const best = fam ? bestTier(fam, ilvl) : null;

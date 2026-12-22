@@ -58,6 +58,9 @@
     return out;
   }
 
+  // 6.2.1: "(Local)" variants exist for a weapon's own damage / speed / crit and for the defence of armour. Attack Speed on gloves
+  // or a quiver is a character stat: the local one finds nothing there (the user's trade check returned 0 listings).
+  const localFor = (cls, key) => WEAPON_CLASS.test(cls || '') || /^(Staves|Wands|Sceptres)$/.test(cls || '') ? true : ARMOUR_CLASS.test(cls || '') ? LOCAL_DEFENCE.test(key) && !/resist|also applies|deflection/.test(key) : false;
   function pickStat(cands, mod, weaponOrArmour) {
     // explicit ids also match fractured / desecrated / crafted mods on the site:
     // a fractured T1 must not exclude the same mod rolled normally on other listings
@@ -182,7 +185,7 @@
           continue;
         }
         const cands = index.byText.get(key);
-        const st = cands ? pickStat(cands, m, wa) : null;
+        const st = cands ? pickStat(cands, m, wa && localFor(cls, key)) : null;
         if (!st) { skipped.push(line); continue; }
         if (used.some(u => u.id === st.id)) continue;
         const min = m.exact ? exactMin(lineValues(line), key) : (minFor(lineValues(line), key) === null ? null : scaled(exactMin(lineValues(line), key)));
@@ -207,7 +210,7 @@
       if (g.all) { // every candidate is needed (hybrid mods): each of their lines is a required filter at its own value
         const req = [];
         for (const op of g.options) for (const ln of op.lines || [op.line]) {
-          const key = normText(ln), cands = index.byText.get(key), st = cands ? pickStat(cands, { side: g.side }, wa) : null;
+          const key = normText(ln), cands = index.byText.get(key), st = cands ? pickStat(cands, { side: g.side }, wa && localFor(cls, key)) : null;
           if (!st) { req.length = 0; break; }
           const min = exactMin(lineValues(ln), key);
           req.push(Object.assign({ id: st.id, disabled: false }, min !== null ? { value: { min } } : {}));
@@ -231,7 +234,7 @@
       const gf = [];
       for (const op of g.options) {
         const key = normText(op.line), cands = index.byText.get(key);
-        const st = cands ? pickStat(cands, { side: g.side }, wa) : null;
+        const st = cands ? pickStat(cands, { side: g.side }, wa && localFor(cls, key)) : null;
         if (!st || gf.some(x => x.id === st.id) || used.some(u => u.id === st.id)) continue;
         const min = exactMin(lineValues(op.line), key);
         gf.push(Object.assign({ id: st.id, disabled: false }, min !== null ? { value: { min } } : {}));

@@ -229,3 +229,8 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 100 | "+% to Maximum Resistance" counted as the resistance itself | Category `max_res`. V62-M-1 |
 | 101 | "+1 Charm Slot" was valued at 90; a 1.0 trade table lists such belts at 1 Chaos | Removed from `TRADE_VALUE` |
 | 102 | Guide claims were never checked against prices | `classvalue.js`: profile item vs the same item + mod, on the user's click; the result corrects the weights. V62-V-1…4, VALUE-CLASS 1–2 |
+| 103 | Trade check: "×4.6 confirmed" for a middle Life on an Energy Shield chest would have made Life valuable again (user report 22 Dec) | Claims are ranked (`rel`), tied to the item kind and to the tested roll; Life / damage weights are never raised by it. V62-V-3 |
+| 104 | "×10" of 0.1 Chaos counted as proof | `MIN_GAIN` → verdict "cheap", no effect. V62-V-3 |
+| 105 | The check stopped at the first long limit and started over | Waits with a countdown, saves every claim, resumes. V62-V-5 |
+| 106 | Attack Speed on gloves / quivers was searched as the weapon's local stat → 0 listings, also in the normal price check | `localFor`. V62-V-6 |
+| 107 | Helmet Essence: Opulence by the guide, but the trade pays twice as much for a resistance | Weights re-tuned to the measured prices. V62-E-1 |

@@ -24,7 +24,7 @@ test('V611-E-1 no Essence of the Body on any armour base type; Prefixes stay ope
   assert.ok(essence(ev(M('Body Armours', 'Slipstrike Vest', ['105% increased Evasion Rating', '+42% to Fire Resistance']), { purpose: 'life' })).every(x => x.category === 'life'));
 }, true);
 test('V611-T-1 targets: three defence Prefixes on a body armour and on an Energy Shield base; Life keeps one random slot elsewhere', () => {
-  assert.equal(cats(ev(M('Body Armours', 'Slipstrike Vest', ['+42% to Fire Resistance'])), 'Prefix'), 'defence,defence,defence');
+  assert.equal(cats(ev(M('Body Armours', 'Slipstrike Vest', ['+42% to Fire Resistance'])), 'Prefix'), 'spirit,defence,defence'); // 6.2.1: Spirit is the dearest Prefix of a body armour
   assert.equal(cats(ev(M('Helmets', 'Ancestral Tiara', ['+42% to Fire Resistance'])), 'Prefix'), 'defence,defence,defence');
   assert.equal(cats(ev(M('Helmets', 'Freebooter Cap', ['+42% to Fire Resistance'])), 'Prefix'), 'defence,defence,life');
   assert.equal(cats(ev(M('Boots', 'Sekhema Sandals', ['+42% to Fire Resistance'])), 'Prefix'), 'speed,defence,defence');

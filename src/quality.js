@@ -82,10 +82,11 @@
     }
     // 6.1.1: armour sells by its finished defence, and a flat Life Prefix takes the place of a defence one. Without an explicit
     // purpose the base decides: Energy Shield only → Life is not a goal; Armour / Evasion → defence first, Life after it.
-    const kind = g === 'armour' && Data.defenceKind ? Data.defenceKind(pool) : null;
+    const kind = g === 'armour' && Data.defenceKind ? Data.defenceKind(pool) : null; p.baseKind = kind;
     if (kind && p.purpose === 'unknown' && p.prefix.defence !== undefined) {
       p.defenceKind = kind; p.prefix.defence = Math.max(p.prefix.defence, 90);
-      if (p.prefix.life !== undefined) p.prefix.life = kind.esOnly ? 30 : p.itemClass === 'Body Armours' ? 60 : Math.min(p.prefix.life, 70);
+      // 6.2.1: on Energy Shield boots Life sells (×11 on the trade), on an Energy Shield chest or helmet it is the weakest Prefix
+      if (p.prefix.life !== undefined) p.prefix.life = kind.esOnly ? (p.itemClass === 'Boots' ? 60 : 30) : p.itemClass === 'Body Armours' ? 60 : Math.min(p.prefix.life, 70);
       // how many Prefixes the defence takes: all of them on a body armour or an Energy Shield base; on the rest one stays for
       // a Life roll (a random one — never the Essence), on boots next to Movement Speed
       p.defenceSlots = p.itemClass === 'Body Armours' || kind.esOnly ? 3 : p.itemClass === 'Boots' ? 1 : 2;
@@ -100,9 +101,12 @@
       p.reject = f => { const t = (f.text || []).join(' / '); return style === 'attack' ? ELE_INC.test(t) : FLAT_ATTACK.test(t); };
     } else if (p.itemClass === 'Rings') p.reject = f => ELE_INC.test((f.text || []).join(' / ')); // no style yet: attack damage has the most buyers
     // the user's own trade check (classvalue.js) corrects the guides: a mod buyers do not pay for stops being a goal
-    for (const e of (Data.marketProofFor ? Data.marketProofFor(p.itemClass) : [])) {
-      const w = e.category && p[e.side === 'Prefix' ? 'prefix' : 'suffix']; if (!w || /^res_/.test(e.category)) continue;
-      const cur = w[e.category] || 0; w[e.category] = e.ratio < 1.15 ? Math.min(cur, 30) : e.ratio >= 2 ? Math.max(cur, 85) : e.ratio >= 1.5 ? Math.max(cur, 70) : cur;
+    for (const e of (Data.marketProofFor ? Data.marketProofFor(p.itemClass, kind) : [])) {
+      const w = e.category && p[e.side === 'Prefix' ? 'prefix' : 'suffix']; if (!w || w[e.category] === undefined && e.rel < 0.7) continue;
+      // resistances stay the backbone, damage and skill levels depend on the buyer, a middle Life roll never becomes a goal by a T1 price
+      if (/^(res|life|damage|skill_level|defence|speed)$|^res_/.test(e.category)) continue;
+      const cur = w[e.category] || 0, belowRes = e.side === 'Suffix' && e.resRel && e.rel < e.resRel;
+      w[e.category] = e.rel < 0.4 ? Math.min(cur, 45) : e.rel >= 0.7 && !belowRes ? Math.max(cur, 80) : belowRes ? Math.min(cur, 65) : cur; // a Suffix above the resistances only if the trade says so
     }
     // Magic Find: Rarity of Items found becomes a main Suffix where the class can roll it (Essence of Opulence classes)
     if (purpose === 'mf' && /^(Boots|Gloves|Helmets|Rings|Amulets)$/.test(itemClass || '')) p.suffix.rarity = 95;

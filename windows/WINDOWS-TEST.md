@@ -154,3 +154,11 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 3. "Перевірити всі види" can be stopped; finished types stay. "Скопіювати звіт" puts plain text on the clipboard.
 4. After the check paste a helmet: if Rarity is "не підтверджено", the Essence is a resistance, not Opulence.
 5. Paste a Magic talisman and a Magic trap: both get a plan.
+
+## 6.2.1 — the check compares mods with each other (manual)
+
+1. "Що цінується" → "Продовжити: лишилося видів N": finished types from 6.2.0 stay, types with a new mod ("+25% захисту") or a new base are checked. Stop it in the middle and start again — it goes on from the same mod.
+2. When the site asks to wait, the note counts down and the check continues by itself.
+3. "Рукавиці · атака": Attack Speed has listings (6.2.0 always found 0).
+4. Paste a Magic Energy Shield helmet with one resistance: the Essence is a missing resistance, not Opulence.
+5. Paste a body armour with "+130 to maximum Life" after the check: Life is still REPLACE. "+240 to maximum Life" on Evasion is KEEP.

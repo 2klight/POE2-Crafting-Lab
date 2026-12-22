@@ -60,6 +60,9 @@
     // the base with the kept mods and the best planned defence Prefixes at the low end of a good tier, 20% quality.
     const base = an.profile && an.profile.defenceKind && Data.ITEM_BASES[item.baseType], st = base && base.base_stats;
     let properties = null, defence = null;
+    // Spirit on a body armour is the jackpot of the third Prefix (15–20 Divine more on the trade), not its usual result: the finished
+    // price is taken with a defence mod there, so that the profit is not counted on a rare hit (6.2.1)
+    if (st && item.itemClass === 'Body Armours' && need['Prefix|spirit']) { need['Prefix|defence'] = (need['Prefix|defence'] || 0) + need['Prefix|spirit']; delete need['Prefix|spirit']; }
     if (st && need['Prefix|defence']) {
       let lines = keep.flatMap(m => m.lines || []); const sum = v => v ? Object.values(v).reduce((a, x) => a + x, 0) : 0;
       const cands = an.pool.families.filter(f => f.side === 'Prefix' && f.category === 'defence' && !keptFamilies.has(f.id)).map(f => { const t = goodTier(f, item.itemLevel); return t && t.ranges.length >= f.text.length ? f.text.map((tx, i) => tx.replace('#', t.ranges[i][0])) : null; }).filter(Boolean);

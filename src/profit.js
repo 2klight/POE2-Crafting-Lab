@@ -60,7 +60,7 @@
    */
   function defencePotential(an) {
     const item = an.item, pf = an.profile, base = pf && pf.defenceKind && Data.ITEM_BASES[item.baseType], st = base && base.base_stats; if (!st || !an.pool) return null;
-    const slots = (an.target.Prefix || []).filter(t => t.category === 'defence').length; if (!slots || an.target.Prefix.some(t => t.category === 'life')) return null; // a plan with a Life goal does not compare the two
+    const slots = (an.target.Prefix || []).filter(t => t.category === 'defence' || (t.category === 'spirit' && item.itemClass === 'Body Armours')).length; // the ceiling itself is still three defence mods if (!slots || an.target.Prefix.some(t => t.category === 'life')) return null; // a plan with a Life goal does not compare the two
     const keys = Data.DEFENCE_KEYS.filter(([k]) => st[k]), mods = [];
     for (const f of an.pool.families) {
       if (f.side !== 'Prefix' || f.category !== 'defence') continue;
@@ -185,6 +185,11 @@
       const strict = sd ? sd.best.concat(sd.good).filter(r => !r.conditional && !r.offType) : [];
       if (sd && sd.best.length) ids = sd.best.map(r => r.family); else if (strict.length) ids = strict.map(r => r.family); // never a narrow "while … / if you've …" mod while a plain one exists
     }
+    // 6.2.1: on a body armour the third Prefix is Spirit or one more defence mod — either is a hit
+    if (ids === step.odds.targetFamilies && an.item.itemClass === 'Body Armours' && an.profile && an.profile.defenceKind) {
+      const has = c => ids.some(id => { const f = an.pool.families.find(x => x.id === id); return f && f.category === c; });
+      if (has('spirit') !== has('defence')) ids = ids.concat(an.pool.families.filter(f => f.side === 'Prefix' && f.category === (has('spirit') ? 'defence' : 'spirit')).map(f => f.id));
+    }
     // elemental lines are not a hit on a weapon that already lives off physical damage
     const phys = an.build !== 'attack_ele' && keyOf(an.item.itemClass) === WEAPON_KEY && an.item.mods.some(m => /Physical Damage/.test((m.lines || []).join(' ')));
     const left = an.item.mods.filter((m, i) => !m.unrevealed && !m.marker && !(step.marked && step.marked.has(i))), onFam = new Set(left.map(m => m.family).filter(Boolean)), onGroup = new Set(left.map(m => m.group).filter(Boolean));
@@ -204,7 +209,7 @@
       rows.push({ family: id, side: f.side, category: f.category, tier: t.tier, line: fill(f.text.join(' / '), t.ranges || []), weight: (prof && prof[f.category]) || 0, hybrid: f.text.length > 1 });
     }
     if (!rows.length) return null;
-    if (ids === step.odds.targetFamilies) rows.sort((a, b) => (a.hybrid ? 1 : 0) - (b.hybrid ? 1 : 0) || b.weight - a.weight);
+    if (step.kind !== 'desecrate' && step.kind !== 'reveal' && step.kind !== 'abyss_replace') rows.sort((a, b) => (a.hybrid ? 1 : 0) - (b.hybrid ? 1 : 0) || b.weight - a.weight);
     const inv = invest(an), used = !!an.item.reforged || an.item.mods.some(m => m.fractured);
     const miss = step.kind === 'reveal' ? _T('Все три варианта слабые — Omen of Abyssal Echoes даёт один повтор, иначе берите самый дорогой из них.')
       : an.item.rarity === 'Magic' && inv && inv.strong.length ? _T('Не страшно: сильный мод остался. Вставьте предмет — план учтёт новый мод.')

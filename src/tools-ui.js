@@ -682,13 +682,15 @@
     const mon = v => v === null || v === undefined ? '—' : (cpd && v >= cpd ? num(v / cpd) + ' Divine' : num(v) + ' Chaos');
     const stale = d.league && valueLeague() && d.league !== valueLeague();
     const cur = S.an && S.an.item ? Data.normalizeClass(S.an.item.itemClass) : null;
+    const left = C.CLASSES.filter(x => { const r = stale ? null : C.judge(x, d.classes[x.id]); return !r || !r.done; }).map(x => x.id);
     if (V.open === null) { const m = C.CLASSES.find(x => x.cls === cur); V.open = m ? m.id : ''; }
-    const VT = { yes: _T('подтверждено'), weak: _T('слабо'), no: _T('не подтверждено'), few: _T('мало лотов') };
+    const VT = { yes: _T('подтверждено'), weak: _T('слабо'), no: _T('не подтверждено'), few: _T('мало лотов'), cheap: _T('дёшево в обоих случаях') };
     const li = a => a.map(x => '<li>' + esc(x) + '</li>').join('');
     const card = c0 => {
-      const r = stale ? null : d.classes[c0.id], done = r ? c0.claims.filter(x => r.claims[x.id]) : [], ok = done.filter(x => r.claims[x.id].verdict === 'yes').length, bad = done.filter(x => r.claims[x.id].verdict === 'no').length;
-      const state = V.run === c0.id ? _T('идёт проверка…') : r ? _T('подтверждено ') + ok + _T(' из ') + done.length + (bad ? _T(', нет: ') + bad : '') : c0.unproven ? _T('без цен в гайдах') : _T('трейд не проверен');
-      const rows = r ? c0.claims.map(x => { const y = r.claims[x.id]; return y ? '<tr><td>' + (/^[+]/.test(LL(x.label)) ? '' : '+ ') + esc(LL(x.label)) + '</td><td class="r">' + esc(mon(y.chaos)) + '</td><td class="r">' + (y.ratio === null ? '—' : '×' + num(y.ratio)) + '</td><td class="r">' + y.total + '</td><td class="vv ' + y.verdict + '">' + esc(VT[y.verdict]) + '</td></tr>' : ''; }).join('') : '';
+      const r = stale ? null : C.judge(c0, d.classes[c0.id]), done = r ? c0.claims.filter(x => r.claims[x.id]) : [], ok = done.filter(x => r.claims[x.id].verdict === 'yes').length, bad = done.filter(x => r.claims[x.id].verdict === 'no').length;
+      const state = V.run === c0.id ? _T('идёт проверка…') : r ? _T('подтверждено ') + ok + _T(' из ') + done.length + (bad ? _T(', нет: ') + bad : '') + (r.done ? '' : _T(' · не закончено')) : c0.unproven ? _T('без цен в гайдах') : _T('трейд не проверен');
+      // dearest first: the order itself is the answer to "which mod do I want"
+      const rows = r ? c0.claims.slice().sort((a, b) => ((r.claims[b.id] || {}).chaos || 0) - ((r.claims[a.id] || {}).chaos || 0)).map(x => { const y = r.claims[x.id]; return y ? '<tr><td>' + (/^[+]/.test(LL(x.label)) ? '' : '+ ') + esc(LL(x.label)) + '</td><td class="r">' + esc(mon(y.chaos)) + '</td><td class="r">' + (y.ratio === null ? '—' : '×' + num(y.ratio)) + '</td><td class="r">' + y.total + '</td><td class="vv ' + y.verdict + '">' + esc(VT[y.verdict]) + '</td></tr>' : ''; }).join('') : '';
       return '<details class="vcls" data-v="' + esc(c0.id) + '"' + (V.open === c0.id ? ' open' : '') + '><summary><b>' + esc(LL(c0.name)) + '</b><span>' + esc(LL(c0.core)[0]) + '</span><em class="' + (r ? (bad > ok ? 'no' : ok ? 'yes' : '') : '') + '">' + esc(state) + '</em></summary>' +
         '<div class="vbody"><div class="vcols"><section><h4>' + esc(_T('Основа цены')) + '</h4><ul>' + li(LL(c0.core)) + '</ul></section><section><h4>' + esc(_T('Поднимает цену')) + '</h4><ul>' + li(LL(c0.plus)) + '</ul></section><section><h4>' + esc(_T('Не платят')) + '</h4><ul>' + li(LL(c0.minus)) + '</ul></section></div>' +
         '<p class="vrare"><b>Magic → Rare.</b> ' + esc(LL(c0.rare)) + '</p>' +
@@ -698,13 +700,13 @@
         c0.guides.map(g => { const x = root.PCL.Guides.GUIDES.find(y => y.id === g); return x ? '<a class="btn mini ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + '</a>' : ''; }).join('') +
         (c0.page ? '<a class="btn mini ghost" href="' + esc(c0.page) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Шаги по орбам (RankedBoost)')) + '</a>' : '') + '</div></div></details>';
     };
-    el.innerHTML = '<p class="muted">' + esc(_T('За что платят на каждом виде предмета: сначала гайды, потом проверка вашим трейдом. Проверка сравнивает цену предмета без мода и с ним. Подтверждённые и опровергнутые моды сразу меняют оценку и план.')) + '</p>' +
-      '<div class="pcbtns vtop">' + (V.run ? '<button class="btn" data-vstop="1">' + esc(_T('Остановить')) + '</button>' : '<button class="btn primary" data-vall="1"' + (avail ? '' : ' disabled') + '>' + esc(_T('Проверить все виды')) + '</button>') +
+    el.innerHTML = '<p class="muted">' + esc(_T('За что платят на каждом виде предмета: сначала гайды, потом проверка вашим трейдом. Проверка сравнивает цену предмета без мода и с ним. Моды сортируются от самого дорогого: любой мод сужает поиск и поднимает цену, поэтому важно место, а не сам множитель.')) + '</p>' +
+      '<div class="pcbtns vtop">' + (V.run ? '<button class="btn" data-vstop="1">' + esc(_T('Остановить')) + '</button>' : '<button class="btn primary" data-vall="1"' + (avail ? '' : ' disabled') + '>' + esc(left.length && left.length < C.CLASSES.length ? _T('Продолжить: осталось видов ') + left.length : _T('Проверить все виды')) + '</button>') +
       (Object.keys(d.classes).length ? '<button class="btn ghost" data-vcopy="1">' + esc(_T('Скопировать отчёт')) + '</button>' : '') + '<span class="muted small" id="vNote">' + esc(V.note || (avail ? _T('Сайт ограничивает частоту запросов: полная проверка идёт долго, её можно остановить.') : _T('Проверка на трейде работает в приложении для Windows (EXE).'))) + '</span></div>' +
       (stale ? '<p class="muted small">' + esc(_T('Прошлая проверка была в другой лиге и не учитывается: ') + d.league) + '</p>' : '') + '<div class="vlist">' + C.CLASSES.map(card).join('') + '</div>';
     el.querySelectorAll('details.vcls').forEach(x => x.addEventListener('toggle', () => { if (x.open) V.open = x.dataset.v; else if (V.open === x.dataset.v) V.open = ''; }));
     el.querySelectorAll('[data-vrun]').forEach(b => b.addEventListener('click', () => runValue([b.dataset.vrun])));
-    const all = el.querySelector('[data-vall]'); if (all) all.addEventListener('click', () => runValue(C.CLASSES.map(x => x.id)));
+    const all = el.querySelector('[data-vall]'); if (all) all.addEventListener('click', () => runValue(left.length ? left : C.CLASSES.map(x => x.id)));
     const stop = el.querySelector('[data-vstop]'); if (stop) stop.addEventListener('click', () => { V.stop = true; stop.disabled = true; });
     const cp = el.querySelector('[data-vcopy]'); if (cp) cp.addEventListener('click', () => { const t = C.report(C.load(localStorage), en ? 'en' : 'uk'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => UI.toast(_T('Отчёт скопирован.'))).catch(() => UI.toast(_T('Не удалось скопировать.'))); });
   }
@@ -718,9 +720,11 @@
         const c0 = C.CLASSES.find(x => x.id === ids[i]); V.run = c0.id; if (ids.length === 1) V.open = c0.id; again();
         const head = (ids.length > 1 ? (i + 1) + '/' + ids.length + ' · ' : '') + LL(c0.name);
         let res;
-        try { res = await C.run(c0, { check, cancelled: () => V.stop, onStep: (d0, cl, wait) => note(head + (cl ? ': ' + LL(cl.label) : '') + (wait ? _T(' · трейд просит подождать, с: ') + wait : '')) }); }
+        const store = r => { const d = C.load(localStorage); if (league && d.league !== league) { d.league = league; d.classes = {}; } d.classes[c0.id] = r; C.save(localStorage, d); };
+        const d0 = C.load(localStorage), have = ids.length > 1 && (!d0.league || d0.league === league) ? d0.classes[c0.id] : null; // one type on its own is always measured anew
+        try { res = await C.run(c0, { check, have, onPart: store, cancelled: () => V.stop, onStep: (d0, cl, wait) => note(head + (cl ? ': ' + LL(cl.label) : '') + (wait ? _T(' · трейд просит подождать, с: ') + wait : '')) }); }
         catch (e) { if (e.code === 'cancelled') break; if (e.code === 'rate_limited' || e.code === 'no-service') throw e; continue; } // one class failed: go on with the next
-        const d = C.load(localStorage); if (league && d.league !== league) { d.league = league; d.classes = {}; } d.classes[c0.id] = res; C.save(localStorage, d);
+        store(res);
         C.apply(localStorage, league); V.changed = true;
       }
       note(V.stop ? _T('Остановлено. Готовые результаты сохранены.') : _T('Проверка закончена.'));

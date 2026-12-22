@@ -42,8 +42,8 @@ const memory = () => { const m = {}; return { getItem: k => (k in m ? m[k] : nul
     r = t('Gloves', 'Polished Bracers', ['Adds 27 to 41 Fire damage to Attacks']); assert.equal(r[0], 'attack'); assert.equal(ess(r[2]), null); // no Essence gives attack mods on gloves → Regal
     assert.equal(t('Gloves', 'Sirenscale Gloves', ['95% increased Energy Shield', '+42% to Fire Resistance'])[0], undefined);
   }, true);
-  test('V62-E-1 the Essence is chosen by value: T1 Rarity on a helmet, a resistance once Rarity is there, a new resistance on belts and rings', () => {
-    assert.equal(ess(Engine.evaluate(M('Helmets', 'Ancestral Tiara', ['95% increased Energy Shield', '+42% to Fire Resistance']))).name, 'Greater Essence of Opulence');
+  test('V62-E-1 the Essence is chosen by value: a resistance on a helmet (6.2.1: the trade pays more for it than for Rarity), a new resistance on belts and rings', () => {
+    assert.equal(ess(Engine.evaluate(M('Helmets', 'Ancestral Tiara', ['95% increased Energy Shield', '+42% to Fire Resistance']))).category, 'res_cold');
     assert.match(ess(Engine.evaluate(M('Helmets', 'Ancestral Tiara', ['95% increased Energy Shield', '17% increased Rarity of Items found']))).category, /^res_/);
     for (const [c, b] of [['Belts', 'Heavy Belt'], ['Rings', 'Gold Ring']]) { const e = ess(Engine.evaluate(M(c, b, ['+42% to Fire Resistance']))); assert.match(e.category, /^res_(cold|lightning)$/, c); assert.equal(e.grade, 'greater'); }
   }, true);
@@ -64,28 +64,45 @@ const memory = () => { const m = {}; return { getItem: k => (k in m ? m[k] : nul
     }
   });
   await at('V62-V-2 trade check: compares with the profile item, waits when asked, thin samples prove nothing', async () => {
-    const d = CV.CLASSES.find(x => x.id === 'helmet'); let waits = 0, first = true; const price = { base: 100, rarity: 180, crit: 120, minion: 105, res: 300 };
-    const check = async (spec, key) => { const id = key.split('|')[2]; if (id === 'rarity' && first) { first = false; throw Object.assign(new Error('x'), { code: 'rate_limited', retryAfter: 5 }); } assert.equal(spec.mods.length, id === 'base' ? 1 : 2); return { chaos: price[id], total: 9, sample: id === 'res' ? 2 : 9 }; };
+    const d = CV.CLASSES.find(x => x.id === 'helmet'); let waits = 0, first = true; const price = { base: 100, rarity: 180, crit: 120, minion: 105, res: 300, def: 110 };
+    const check = async (spec, key) => { const id = key.split('|')[2]; if (id === 'rarity' && first) { first = false; throw Object.assign(new Error('x'), { code: 'rate_limited', retryAfter: 5 }); } assert.equal(spec.mods.length, id === 'base' || id === 'def' ? 1 : 2); return { chaos: price[id], total: 9, sample: id === 'res' ? 2 : 9 }; };
     const r = await CV.run(d, { check, sleep: async ms => { waits += ms; } });
-    assert.equal(waits, 5500); assert.deepEqual(Object.keys(r.claims).map(k => k + ':' + r.claims[k].verdict), ['rarity:yes', 'crit:weak', 'minion:no', 'res:few']); assert.equal(r.claims.rarity.ratio, 1.8);
-    const lost = await CV.run(d, { check: async (s, k) => ({ chaos: 100, total: 9, sample: 9, skipped: /crit/.test(k) ? [d.claims[1].line] : [] }), sleep: async () => {} }); assert.equal(lost.claims.crit.verdict, 'few'); assert.equal(lost.claims.rarity.verdict, 'no'); // a stat the site does not know proves nothing
+    assert.equal(waits, 5000); assert.deepEqual(['rarity', 'crit', 'minion', 'res'].map(k => k + ':' + r.claims[k].verdict), ['rarity:yes', 'crit:weak', 'minion:no', 'res:few']); assert.equal(r.claims.rarity.ratio, 1.8); assert.equal(r.claims.rarity.rel, 1);
+    const lost = await CV.run(d, { check: async (s, k) => ({ chaos: 100, total: 9, sample: 9, skipped: /crit/.test(k) ? [d.claims.find(x => x.id === 'crit').line] : [] }), sleep: async () => {} }); assert.equal(lost.claims.crit.verdict, 'few'); assert.equal(lost.claims.rarity.verdict, 'no'); // a stat the site does not know proves nothing
     await assert.rejects(CV.run(d, { check, sleep: async () => {}, cancelled: () => true }), /cancelled/);
   });
-  await at('V62-V-3 the measured result moves the plan: Rarity that nobody pays for loses the Essence; another league or old data is ignored', async () => {
-    const st = memory(), item = () => Engine.evaluate(M('Helmets', 'Ancestral Tiara', ['95% increased Energy Shield', '+42% to Fire Resistance']));
-    const rec = ratio => ({ league: 'L', classes: { helmet: { at: Date.now(), base: { chaos: 100, total: 9, sample: 9 }, claims: { rarity: { chaos: 100 * ratio, total: 9, sample: 9, ratio, verdict: CV.verdictOf(ratio, 9, 9) } } } } });
-    CV.save(st, rec(1.05)); CV.apply(st, 'L'); assert.match(ess(item()).category, /^res_/); assert.equal(Data.tradeValue('Helmets', ['17% increased Rarity of Items found']), 0);
-    CV.apply(st, 'Other'); assert.equal(ess(item()).category, 'rarity');
-    CV.save(st, rec(3)); CV.apply(st, 'L'); assert.equal(ess(item()).category, 'rarity');
-    const old = rec(1.05); old.classes.helmet.at -= 20 * 864e5; CV.save(st, old); assert.deepEqual(CV.apply(st, 'L'), {});
-    assert.match(CV.report(rec(3), 'en'), /T1 Rarity: 300 Chaos \(9\) ×3 — confirmed/); Data.setMarketProof({});
+  // the user's own report of 22 Dec 2026 (Conquerors of Wraeclast), stored by 6.2.0
+  const REPORT = () => { const R = { body_es: [6, { spirit: 413.5, life: 27.6, res: 110.3 }], body_ev: [7, { spirit: 551.3, life: 137.8, res: 55.1 }], helmet: [16, { rarity: 27.6, crit: 90, minion: 110.3, res: 55.1 }], gloves: [0.1, { dmg2: 1, aspd: null, skill: 10, res: 0.1, rarity: 0.1 }], boots: [5, { ms: 27.6, life: 55.1, rarity: 27.6, res: 40 }], belt: [0.9, { life: 8, res: 27.6, str: 3 }] };
+    const d = { league: 'L', classes: {} }; for (const [k, [b, cl]] of Object.entries(R)) { d.classes[k] = { at: Date.now(), base: { chaos: b, total: 999, sample: 5 }, claims: {} }; for (const [i, x] of Object.entries(cl)) d.classes[k].claims[i] = { chaos: x, total: x === null ? 0 : 300, sample: x === null ? 0 : 5 }; } return d; };
+  await at('V62-V-3 the user\'s report moves the plan the right way: mods are ranked, a middle Life never becomes valuable by a T1 price, noise proves nothing', async () => {
+    const st = memory(); CV.save(st, REPORT()); CV.apply(st, 'L');
+    const q = (c, b, m) => { const an = ev(I(c, 'Rare', b, m)); return an.quality[an.quality.length - 1].rec; };
+    assert.equal(q('Body Armours', 'Vile Robe', ['105% increased Energy Shield', '+42% to Cold Resistance', '+130 to maximum Life']), 'REPLACE');
+    assert.equal(q('Body Armours', 'Slipstrike Vest', ['105% increased Evasion Rating', '+42% to Cold Resistance', '+130 to maximum Life']), 'REPLACE');
+    assert.equal(q('Body Armours', 'Slipstrike Vest', ['105% increased Evasion Rating', '+42% to Cold Resistance', '+240 to maximum Life']), 'KEEP');
+    for (const [c, b, m] of [['Helmets', 'Ancestral Tiara', '95% increased Energy Shield'], ['Boots', 'Sekhema Sandals', '35% increased Movement Speed'], ['Body Armours', 'Vile Robe', '105% increased Energy Shield']]) assert.match(ess(Engine.evaluate(M(c, b, [m, '+42% to Fire Resistance']))).category, /^res_/, c);
+    assert.equal(Data.tradeValue('Helmets', ['17% increased Rarity of Items found'], { esOnly: true }), 0); assert.ok(Data.tradeValue('Helmets', ['+2 to Level of all Minion Skills'], { esOnly: true }) >= 90);
+    const j = (id, r) => CV.judge(CV.CLASSES.find(x => x.id === id), r || REPORT().classes[id]);
+    assert.equal(j('gloves'), null); assert.equal(j('belt').claims.str.verdict, 'cheap'); assert.equal(j('belt').claims.res.rel, 1); assert.equal(j('helmet').claims.rarity.verdict, 'weak'); assert.equal(j('body_es').claims.life.verdict, 'weak'); assert.equal(j('body_es').done, false); // no "+25% defence" yet
+    assert.deepEqual(CV.apply(st, 'Other'), {}); const old = REPORT(); for (const c of Object.values(old.classes)) c.at -= 20 * 864e5; CV.save(st, old); assert.deepEqual(CV.apply(st, 'L'), {});
+    const rep = CV.report(REPORT(), 'en'); assert.match(rep, /T1 Spirit: 413\.5 Chaos \(300\) ×68\.92 — confirmed/); assert.ok(!/\+ \+/.test(rep)); assert.match(rep, /Not checked yet: .*Ring · attack/); Data.setMarketProof({});
   }, true);
+  await at('V62-V-5 an interrupted check goes on: finished mods are not searched again', async () => {
+    const d = CV.CLASSES.find(x => x.id === 'belt'); let part = null, asked = []; const mk = stop => async (s, k) => { const id = k.split('|')[2]; if (id === stop) throw Object.assign(new Error('x'), { code: 'cancelled' }); asked.push(id); return { chaos: id === 'base' ? 10 : 40, total: 9, sample: 9 }; };
+    await assert.rejects(CV.run(d, { check: mk('str'), onPart: r => { part = JSON.parse(JSON.stringify(r)); }, sleep: async () => {} })); assert.deepEqual(Object.keys(part.claims), ['life', 'res']); assert.equal(CV.judge(d, part).done, false);
+    asked = []; const r = await CV.run(d, { check: mk(null), have: part, sleep: async () => {} }); assert.deepEqual(asked, ['str']); assert.equal(r.done, true);
+  });
+  test('V62-V-6 Attack Speed on gloves and quivers is the character stat, on weapons the local one; defence of armour stays local', () => {
+    const idx = PCL.PriceCheck.statIndex({ result: [{ id: 'explicit', entries: [{ id: 'explicit.as', text: '#% increased Attack Speed' }, { id: 'explicit.as_l', text: '#% increased Attack Speed (Local)' }, { id: 'explicit.es', text: '#% increased Energy Shield' }, { id: 'explicit.es_l', text: '#% increased Energy Shield (Local)' }] }] });
+    const id = (cls, l) => PCL.PriceCheck.buildQuery({ itemClass: cls, baseType: 'X', mods: [{ lines: [l], side: null }] }, idx, {}).used[0].id;
+    assert.equal(id('Gloves', '15% increased Attack Speed'), 'explicit.as'); assert.equal(id('Quivers', '15% increased Attack Speed'), 'explicit.as'); assert.equal(id('Bows', '18% increased Attack Speed'), 'explicit.as_l'); assert.equal(id('Helmets', '90% increased Energy Shield'), 'explicit.es_l');
+  });
   test('V62-V-4 a class search uses the category filter and falls back to the base name', () => {
     const idx = PCL.PriceCheck.statIndex({ result: [{ id: 'explicit', entries: [{ id: 'explicit.cold', text: '+#% to Cold Resistance' }, { id: 'explicit.rar', text: '#% increased Rarity of Items found' }] }] });
-    const d = CV.CLASSES.find(x => x.id === 'helmet'), s = CV.specOf(d, d.claims[0]);
+    const d = CV.CLASSES.find(x => x.id === 'helmet'), s = CV.specOf(d, d.claims.find(x => x.id === 'rarity')), f = CV.specOf(d, d.claims.find(x => x.id === 'def'));
     const a = PCL.PriceCheck.buildQuery(s, idx, {}).query.query, b = PCL.PriceCheck.buildQuery(s, idx, { noCategory: true }).query.query;
     assert.equal(a.filters.type_filters.filters.category.option, 'armour.helmet'); assert.ok(!a.type); assert.equal(b.type, 'Ancestral Tiara'); assert.ok(!b.filters.type_filters.filters.category);
-    assert.equal(a.filters.equipment_filters.filters.es.min, 432);
+    assert.equal(a.filters.equipment_filters.filters.es.min, 432); assert.equal(PCL.PriceCheck.buildQuery(f, idx, {}).query.query.filters.equipment_filters.filters.es.min, 540);
   });
   console.log(passed + '/' + total + ' v6.2 checks passed'); if (failed) process.exit(1);
 })();

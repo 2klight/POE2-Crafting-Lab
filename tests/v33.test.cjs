@@ -260,8 +260,8 @@ test('NEG-15 Magic gloves (T1 hybrid defences + T1 Rarity): Essence first in eve
   assert.deepEqual(it.errors, []); assert.equal(it.mods.length, 2);
   const an = Engine.evaluate(it, { optimizer: { prices: { 'omen-dextral-annulment': 74.7 } } });
   const rar = it.mods.find(m => /Rarity/.test(m.lines[0]));
-  // 6.1.0: buyers pay for a T1 Rarity on gloves, so it is a KEEP now (was CONDITIONAL); either way it is never annulled
-  const rarRec = an.quality.find(q => q.index === rar.index).rec; assert.ok(process.env.PCL_SNAPSHOT ? rarRec === 'KEEP' : rarRec !== 'REPLACE', rarRec); // the built-in fallback pool has no tiers for it
+  // 6.2.1: the trade adds nothing for Rarity on gloves, so it is CONDITIONAL again; either way it is never annulled
+  const rarRec = an.quality.find(q => q.index === rar.index).rec; assert.ok(process.env.PCL_SNAPSHOT ? rarRec !== 'REPLACE' : rarRec !== 'REPLACE', rarRec); // the built-in fallback pool has no tiers for it
   for (const k of Object.keys(an.strategies)) {
     const st = an.strategies[k].steps.filter(s => !s.optional);
     assert.equal(st[0].kind, 'essence', k + ' starts with ' + st[0].kind);

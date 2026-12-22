@@ -417,21 +417,21 @@
   const ARMOUR_SUFFIX = { res_fire: 90, res_cold: 90, res_lightning: 90, res_chaos: 45, attribute: 35, regen: 25, defence_utility: 25, stun: 20, ailment: 20, utility: 15, rarity: 15 };
   const PROFILES = {
     Boots:          { label: 'Boots', prefix: { speed: 100, life: 75, defence: 60, mana: 10 }, suffix: ARMOUR_SUFFIX },
-    'Body Armours': { label: 'Body Armour', prefix: { life: 85, defence: 80, spirit: 70, mana: 10 }, suffix: ARMOUR_SUFFIX },
-    // 6.2.0: a helmet sells by defence, then Critical Hit Chance, Rarity, resistances and minion levels (Guides Factory, ES helmets 1.0)
-    Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { rarity: 80, crit: 60 }) },
+    'Body Armours': { label: 'Body Armour', prefix: { spirit: 95, life: 85, defence: 80, mana: 10 }, suffix: ARMOUR_SUFFIX },
+    // 6.2.1, measured on the trade (22 Dec 2026): on a 432+ ES helmet +2 Minion ×6.9, Critical Hit Chance ×5.6, a second resistance ×3.4, Rarity only ×1.7
+    Helmets:        { label: 'Helmet', prefix: { life: 85, defence: 75, mana: 15 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { rarity: 45, crit: 80 }) },
     Gloves:         { label: 'Gloves', prefix: { life: 80, defence: 70, damage: 40, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { speed_attack: 40 }) },
-    Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, block: 55, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { max_res: 85 }) },
+    Shields:        { label: 'Shield', prefix: { life: 85, defence: 80, block: 55, mana: 10 }, suffix: Object.assign({}, ARMOUR_SUFFIX, { max_res: 60 }) },
     // 6.2.0: flat attack damage is what a ring sells for (unstoppablepoe.com 1.0: three T1 damage mods 49 Divine, Life + three resistances about 1)
     Rings:          { label: 'Ring', prefix: { damage: 85, life: 70, mana: 35 }, suffix: { res_fire: 80, res_cold: 80, res_lightning: 80, res_all: 80, attribute: 35, res_chaos: 50, speed_attack: 40, speed_cast: 50, rarity: 60 } },
     Amulets:        { label: 'Amulet', prefix: { spirit: 90, life: 65, defence: 55, damage: 45, mana: 35 }, suffix: { skill_level: 100, crit: 85, res_all: 80, res_fire: 75, res_cold: 75, res_lightning: 75, attribute: 35, res_chaos: 45, speed_cast: 40, rarity: 45 } },
-    Belts:          { label: 'Belt', prefix: { life: 85, defence: 45, mana: 20 }, suffix: { res_fire: 85, res_cold: 85, res_lightning: 85, attribute: 30, res_chaos: 45, stun: 25 } },
+    Belts:          { label: 'Belt', prefix: { life: 75, defence: 45, mana: 20 }, suffix: { res_fire: 90, res_cold: 90, res_lightning: 90, attribute: 35, res_chaos: 45, stun: 25 } },
     // skill_level (+# to Level of all Attack Skills — Perfect Essence of Battle) is the top attack-weapon suffix; it only becomes a target where the class has that Essence.
     Weapons:        { label: 'Weapon', prefix: { damage: 100, mana: 10 }, suffix: { skill_level: 100, speed_attack: 90, crit: 80, speed_cast: 60, attribute: 25 } },
     // 1.0: "+# to Level of all Spell Skills" on wands / staves / foci / sceptres is a PREFIX (reference 1.0 + imported pool).
     Casters:        { label: 'Caster weapon', prefix: { skill_level: 100, damage: 90, spirit: 70, defence: 60, mana: 30 }, suffix: { speed_cast: 85, crit: 70, attribute: 25, mana: 20 } },
     // 6.2.0: a focus and a sceptre are not wands — their own pools (Energy Shield, resistances; minion levels, Spirit, allies)
-    Foci:           { label: 'Focus', prefix: { skill_level: 100, defence: 80, damage: 70, mana: 35 }, suffix: { speed_cast: 85, crit: 75, res_fire: 50, res_cold: 50, res_lightning: 50, res_chaos: 30, mana_regen: 20, attribute: 25 } },
+    Foci:           { label: 'Focus', prefix: { skill_level: 100, defence: 80, damage: 70, mana: 35 }, suffix: { speed_cast: 65, crit: 65, res_fire: 50, res_cold: 50, res_lightning: 50, res_chaos: 30, mana_regen: 20, attribute: 25 } },
     Sceptres:       { label: 'Sceptre', prefix: { skill_level: 100, spirit: 95, skill_mech: 60, mana: 30 }, suffix: { life: 60, res_all: 55, speed_attack: 50, speed_cast: 50, crit: 50, skill_mech: 40, attribute: 25, mana_regen: 20 } },
     Jewels:         { label: 'Jewel', prefix: {}, suffix: {}, note: _T('Профиль Jewel требует ручной настройки: пул Jewel не загружен.') }
   };
@@ -442,22 +442,29 @@
    * (fracture bases: T1 ES + T1 crit helmets), bugfree.gg (+2 Minion helmets), the user's rules (Rarity on gloves).
    */
   const TRADE_VALUE = {
-    Helmets: [[/to Level of all .*Skills/, 95], [/increased Critical Hit Chance/, 75], [/increased Rarity of Items found/, 60]],
-    Gloves: [[/to Level of all .*Skills/, 95], [/increased Critical Hit Chance|Critical Damage Bonus/, 75], [/increased Attack Speed/, 75], [/^Adds # to # .*to Attacks/, 65], [/increased Rarity of Items found/, 65]],
-    Boots: [[/increased Rarity of Items found/, 55]],
+    Helmets: [[/to Level of all .*Skills/, 95], [/increased Critical Hit Chance/, 85]],
+    Gloves: [[/to Level of all .*Skills/, 95], [/increased Critical Hit Chance|Critical Damage Bonus/, 75], [/increased Attack Speed/, 75], [/^Adds # to # .*to Attacks/, 65]], // Rarity and one more resistance: ×1 on the trade
+    Boots: [[/increased Rarity of Items found/, 75]],
     Rings: [[/^Adds # to # .*to Attacks/, 70], [/increased (Fire|Cold|Lightning|Chaos) Damage$/, 65], [/increased Cast Speed/, 65], [/increased Rarity of Items found/, 70]],
     Amulets: [[/to Level of all .*Skills/, 100], [/increased Critical Hit Chance|Critical Damage Bonus/, 75], [/increased Spell Damage/, 65], [/increased Rarity of Items found/, 70]],
     // Belts: "+1 Charm Slot" was here until 6.2.0 — a 1.0 trade table (junhots.com, 19 Dec) lists thousands of such belts at 1 Chaos
     Bows: [[/Surpassing chance to fire an additional Projectile/, 80]], Quivers: [[/Surpassing chance to fire an additional Projectile/, 75], [/increased Damage with Bow Skills/, 80]],
     Sceptres: [[/increased Spirit$/, 95], [/to Level of all Minion Skills/, 100]]
   };
-  const tradeValue = (cls, lines) => { const t = (lines || []).map(x => String(x).replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+#/, '+#')); const r = (TRADE_VALUE[cls] || []).find(([re]) => t.length === 1 && re.test(t[0])), m = t.length === 1 ? marketRatio(cls, t[0]) : null;
-    if (m !== null) return m < 1.15 ? 0 : m >= 1.5 ? Math.max(r ? r[1] : 0, 80) : r ? r[1] : 0; // the user's own trade check beats the guides
-    return r ? r[1] : 0; };
-  /** Measured on the trade by the user's own check (classvalue.js): class → [{ re, category, side, ratio }]. */
+  /** Worth of a mod on this class, 0–100. kind (defenceKind) tells an Energy Shield item from an Evasion / Armour one. */
+  const tradeValue = (cls, lines, kind) => {
+    const t = (lines || []).map(x => String(x).replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+#/, '+#')); if (t.length !== 1) return 0;
+    const r = (TRADE_VALUE[cls] || []).find(([re]) => re.test(t[0])), guide = r ? r[1] : 0, m = marketEntry(cls, t[0], kind);
+    if (!m) return guide;
+    // the user's own trade check beats the guides (6.2.1): ranked against the best mod of the same item, and only for a roll as good as the tested one
+    if (m.rel < 0.5) return 0;
+    const v = parseFloat((String(lines[0]).match(/[\d.]+/) || [])[0]); return v >= m.min ? Math.round(50 + 45 * m.rel) : 0;
+  };
+  /** Measured on the trade by the user's own check (classvalue.js): class → [{ re, category, side, kind, min, rel }], rel 0…1. */
   let marketProof = {};
   const setMarketProof = p => { marketProof = p || {}; };
-  const marketRatio = (cls, tpl) => { const e = (marketProof[cls] || []).find(x => x.re.test(tpl)); return e ? e.ratio : null; };
+  const kindFits = (e, kind) => !e.kind || (kind ? (e.kind === 'es') === !!kind.esOnly : false);
+  const marketEntry = (cls, tpl, kind) => (marketProof[cls] || []).find(x => x.re.test(tpl) && kindFits(x, kind)) || null;
   // Approximate maximum defences of a slot at 20% quality on ordinary bases (Mobalytics pricing guide): the closer, the dearer.
   const DEFENCE_MAX = { 'Body Armours': { es: 1100, ev: 2700, ar: 3400 }, Helmets: { es: 620, ev: 1700, ar: 1900 }, Boots: { es: 480, ev: 1400, ar: 1450 }, Gloves: { es: 380, ev: 1100, ar: 1100 } };
   /** What the base defends with, read from its own Prefix pool: { es, ev, ar, esOnly } or null (jewellery, no pool). */
@@ -536,7 +543,7 @@
     ORB_TIERS,
     orbTiers(base) { return (ORB_TIERS[base] || [base]).map(id => CURRENCIES.find(c => c.id === id)).filter(Boolean); },
     GAME_VERSION, DATA_SNAPSHOT, SOURCES, CAPACITY, CURRENCIES, OMENS, ESSENCES, ITEM_BASES, POOLS, GENERIC, PROFILES, CATEGORY_LABELS, CRAFTING_RULES,
-    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, setMarketProof, marketProofFor: cls => marketProof[cls] || [], DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
+    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, setMarketProof, marketProofFor: (cls, kind) => (marketProof[cls] || []).filter(e => kindFits(e, kind)), DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
     forgeMaterial(id) { return FORGE_MATERIALS.find(f => f.id === id) || null; },
     forgeFor(itemClass) { const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') && c !== 'Quivers' ? 'Weapons' : c; return FORGE_MATERIALS.filter(f => f.classes.includes(cls)); },
     bone(id) { return BONES.find(b => b.id === id) || null; },
