@@ -26,6 +26,8 @@
   <nav class="toolsnav" id="toolsNav" aria-label="Crafting Tools">
     <button class="tnbtn home on" id="navHome"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></span><span data-i18n="nav.home"></span></button>
     <span class="tnlabel" data-i18n="nav.g.money"></span>
+    <button class="tnbtn" data-tool="home"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span><span data-i18n="nav.t.home"></span></button>
+    <button class="tnbtn" data-tool="today"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-flame"/></svg></span><span data-i18n="nav.t.today"></span></button>
     <button class="tnbtn" data-tool="ledger"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span><span data-i18n="nav.t.ledger"></span></button>
     <button class="tnbtn" data-tool="prices"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-coins"/></svg></span><span data-i18n="nav.t.prices"></span></button>
     <button class="tnbtn" data-tool="value"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg></span><span data-i18n="nav.t.value"></span></button>
@@ -53,6 +55,8 @@
       <div class="ws-panel" data-tool="abyss" id="tool-abyss"></div>
       <div class="ws-panel" data-tool="explorer" id="tool-explorer"></div>
       <div class="ws-panel" data-tool="export" id="tool-export"></div>
+      <div class="ws-panel" data-tool="home" id="tool-home"></div>
+      <div class="ws-panel" data-tool="today" id="tool-today"></div>
       <div class="ws-panel" data-tool="ledger" id="tool-ledger"></div>
       <div class="ws-panel" data-tool="prices" id="tool-prices"></div>
       <div class="ws-panel" data-tool="value" id="tool-value"></div>
@@ -79,13 +83,10 @@
       <details class="card" id="historyCard"><summary><span data-i18n="item.history"></span> <span class="subtle" id="histCount"></span></summary><div class="pad" id="history"></div></details>
     </section>
     <section class="col" id="results">
-      <div class="card" id="welcome"><div class="pad">
-        <div class="sectionlabel" data-i18n="how.title"></div>
-        <p class="muted" data-i18n="how.steps"></p>
-        <p class="muted small" data-i18n="how.weights"></p>
-      </div></div>
+      <div class="card" id="welcome"></div>
       <div id="banner"></div>
       <div class="card hidden actioncard" id="progressCard"><div id="investBox"></div><div id="nextAction"></div><div class="progress" id="progress"></div><div class="card-foot"><span class="subtle" id="progressNote"></span></div><div id="blockers"></div></div>
+      <div class="card hidden" id="recipeCard"></div>
       <div class="card hidden" id="priceCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg>Trade Price</h2><span class="subtle" id="priceNote"></span></div><div class="pcbody" id="priceBody"></div></div>
       <div class="card hidden" id="swapCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-scale"/></svg><span data-i18n="swap.title"></span></h2><span class="subtle" id="swapNote"></span></div><div class="pcbody" id="swapBody"></div></div>
       <div class="card hidden" id="mvCard"><div class="card-head"><h2 class="withico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg>Market Valuation</h2><span class="subtle" id="mvNote"></span></div><div class="pcbody" id="mvBody"></div></div>

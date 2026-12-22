@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,7 +25,28 @@ import (
 const DefaultHotkey = "Ctrl+Shift+V"
 
 // Themes the page offers (CSS palettes); the service only validates the id.
-var Themes = []string{"workshop", "amber", "blue"}
+var Themes = []string{"workshop", "amber", "blue", "custom"}
+
+// ColorKeys are the picked colours of the "custom" theme (7.0.0); the page derives every shade from them.
+var ColorKeys = []string{"accent", "bg", "text", "good", "bad", "info"}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// validColors: exactly the known keys, each "#rrggbb"; nil = none picked yet.
+func validColors(c map[string]string) bool {
+	if c == nil {
+		return true
+	}
+	if len(c) != len(ColorKeys) {
+		return false
+	}
+	for _, k := range ColorKeys {
+		if !hexColor.MatchString(c[k]) {
+			return false
+		}
+	}
+	return true
+}
 
 // ErrHotkeyInUse means another program (or Windows) already owns the combination.
 var ErrHotkeyInUse = errors.New("hotkey already registered")
@@ -170,11 +192,12 @@ func (c Combo) Win32() (mods, vk uint32) {
 
 // Settings persisted in %LOCALAPPDATA%\PoE2 Crafting Lab\settings.json (outside the program folder).
 type Settings struct {
-	Hotkey       string `json:"hotkey"`
-	Theme        string `json:"theme"`
-	BringToFront bool   `json:"bringToFront"`
-	UpdateURL    string `json:"updateURL,omitempty"` // empty = DefaultUpdateURL (release channel of the published app)
-	Overlay      bool   `json:"overlay"`             // the hotkey shows the compact window on top of the game (5.6.0)
+	Hotkey       string            `json:"hotkey"`
+	Theme        string            `json:"theme"`
+	BringToFront bool              `json:"bringToFront"`
+	UpdateURL    string            `json:"updateURL,omitempty"` // empty = DefaultUpdateURL (release channel of the published app)
+	Overlay      bool              `json:"overlay"`             // the hotkey shows the compact window on top of the game (5.6.0)
+	Colors       map[string]string `json:"colors,omitempty"`    // the "custom" theme
 }
 
 // validUpdateURL: empty (default channel) or an https address of a latest.json.
@@ -220,6 +243,9 @@ func (s *Service) loadSettings() Settings {
 	}
 	if validTheme(f.Theme) {
 		st.Theme = f.Theme
+	}
+	if validColors(f.Colors) {
+		st.Colors = f.Colors
 	}
 	st.BringToFront = f.BringToFront
 	st.Overlay = f.Overlay
@@ -465,11 +491,12 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Hotkey       *string `json:"hotkey"`
-		Theme        *string `json:"theme"`
-		BringToFront *bool   `json:"bringToFront"`
-		UpdateURL    *string `json:"updateURL"`
-		Overlay      *bool   `json:"overlay"`
+		Hotkey       *string           `json:"hotkey"`
+		Theme        *string           `json:"theme"`
+		BringToFront *bool             `json:"bringToFront"`
+		UpdateURL    *string           `json:"updateURL"`
+		Overlay      *bool             `json:"overlay"`
+		Colors       map[string]string `json:"colors"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
 		reply(400, map[string]any{"error": "bad_request"})
@@ -482,6 +509,13 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		next.Theme = *in.Theme
+	}
+	if in.Colors != nil {
+		if !validColors(in.Colors) {
+			reply(400, map[string]any{"error": "bad_colors"})
+			return
+		}
+		next.Colors = in.Colors
 	}
 	if in.BringToFront != nil {
 		next.BringToFront = *in.BringToFront

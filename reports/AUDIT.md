@@ -235,3 +235,7 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 106 | Attack Speed on gloves / quivers was searched as the weapon's local stat → 0 listings, also in the normal price check | `localFor`. V62-V-6 |
 | 107 | Helmet Essence: Opulence by the guide, but the trade pays twice as much for a resistance | Weights re-tuned to the measured prices. V62-E-1 |
 | 108 | Any user could start the trade check of all 27 types (several hundred requests) | Only with the owner key file; the app holds its SHA-256. `owner.go`, TestOwnerKey, VALUE-CLASS 3–4 |
+| 109 | A comment swallowed the guard of `defencePotential` (profit.js): plans with a Life goal were compared too | Line restored |
+| 110 | "Invest" (grade A) next to "Sell now" (market) for the same item | Measured prices win: `Profit.signal`. V70-G-1 |
+| 111 | One-mod bases at the plan's default currency lose money at the measured prices | radar.js searches routes; two-mod bases with a buying limit. V70-R-4…7 |
+| 112 | `--g18` was used but never defined | Removed; V70-C-1 compares the tokens of styles.css with palette.js |

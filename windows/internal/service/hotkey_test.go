@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -96,7 +97,7 @@ func TestSettingsHotkeyConflictKeepsPreviousAndPersists(t *testing.T) {
 	}
 	w = post(s, "/api/settings/reset", ``)
 	json.Unmarshal(w.Body.Bytes(), &st)
-	if st.Settings != DefaultSettings() || st.Hotkey.Status != "active" || st.Hotkey.Combo != DefaultHotkey {
+	if !reflect.DeepEqual(st.Settings, DefaultSettings()) || st.Hotkey.Status != "active" || st.Hotkey.Combo != DefaultHotkey {
 		t.Fatalf("reset: %s", w.Body)
 	}
 }
@@ -163,5 +164,27 @@ func TestClipEventsStreamAndPending(t *testing.T) {
 	case <-done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("shutdown waited for the event stream")
+	}
+}
+
+func TestCustomColors(t *testing.T) {
+	ok := map[string]string{"accent": "#c850dc", "bg": "#0c1411", "text": "#e0e4e2", "good": "#89b99a", "bad": "#da7b69", "info": "#92b8d4"}
+	if !validColors(ok) || !validColors(nil) {
+		t.Fatal("a full palette and no palette are both valid")
+	}
+	for name, c := range map[string]map[string]string{"missing": {"accent": "#c850dc"}, "css": {"accent": "red;}", "bg": "#0c1411", "text": "#e0e4e2", "good": "#89b99a", "bad": "#da7b69", "info": "#92b8d4"}} {
+		if validColors(c) {
+			t.Fatalf("%s: must be refused", name)
+		}
+	}
+	dir := t.TempDir()
+	s := New(Config{DataRoot: dir})
+	st := DefaultSettings()
+	st.Theme, st.Colors = "custom", ok
+	if err := s.saveSettings(st); err != nil {
+		t.Fatal(err)
+	}
+	if got := New(Config{DataRoot: dir}).loadSettings(); got.Theme != "custom" || got.Colors["accent"] != "#c850dc" {
+		t.Fatalf("not kept across a restart: %+v", got)
 	}
 }

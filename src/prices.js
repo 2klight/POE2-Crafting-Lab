@@ -15,7 +15,7 @@
 
   // Types the docs list for PoE 2. The ones a crafting plan uses are loaded first; the rest on demand in the Monitor.
   const TYPES = ['Currency', 'Ritual', 'Essences', 'Abyss', 'Forgemarks', 'Fragments', 'SoulCores', 'Runes', 'Idols', 'UncutGems', 'LineageSupportGems', 'Expedition', 'Delirium', 'Breach', 'Verisium'];
-  const CRAFT_TYPES = ['Currency', 'Ritual', 'Essences', 'Abyss', 'Forgemarks', 'Breach'];
+  const CRAFT_TYPES = ['Currency', 'Ritual', 'Essences', 'Abyss', 'Forgemarks', 'Breach', 'Runes'];
   const TYPE_LABEL = { Ritual: 'Omens', Abyss: 'Abyssal Bones', Delirium: 'Liquid Emotions', Breach: 'Catalysts', LineageSupportGems: 'Lineage Gems', Forgemarks: 'Forgemarks & Bloodmarks', UncutGems: 'Uncut Gems', SoulCores: 'Soul Cores' };
   const STALE_AFTER_MS = 2 * 3600e3; // poe.ninja refreshes PoE 2 roughly hourly: two missed refreshes = stale
   const REFRESH_MS = 15 * 60e3;      // the page never asks more often; the service additionally caches 10 min per URL

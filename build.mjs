@@ -8,8 +8,8 @@ import vm from 'node:vm';
 const here = dirname(fileURLToPath(import.meta.url));
 const src = f => readFileSync(join(here, 'src', f), 'utf8');
 // The imported data snapshot (scripts/import-poe2-data.mjs) is embedded before data.js when present.
-const CORE = ['icons.js', 'i18n-dict.js', 'i18n.js'].concat(existsSync(join(here, 'src', 'data-snapshot.js')) ? ['data-snapshot.js'] : []).concat(['data.js', 'knowledge.js', 'parser.js', 'state.js', 'catalyst.js', 'emulator.js', 'calc.js', 'omens.js', 'odds.js', 'quality.js', 'validator.js', 'engine.js', 'advisor.js', 'prices.js', 'pricecheck.js', 'feedback.js', 'valuation.js', 'swaptest.js', 'profit.js', 'classvalue.js', 'importer-core.js', 'dbupdate.js', 'tools.js', 'optimizer.js', 'methods.js', 'guides.js']);
-const MODULES = CORE.concat(['ui.js', 'tools-ui.js', 'settings-ui.js', 'tutorial.js']);
+const CORE = ['icons.js', 'i18n-dict.js', 'i18n.js'].concat(existsSync(join(here, 'src', 'data-snapshot.js')) ? ['data-snapshot.js'] : []).concat(['data.js', 'knowledge.js', 'parser.js', 'state.js', 'catalyst.js', 'emulator.js', 'calc.js', 'omens.js', 'odds.js', 'quality.js', 'validator.js', 'engine.js', 'advisor.js', 'prices.js', 'pricecheck.js', 'feedback.js', 'valuation.js', 'swaptest.js', 'profit.js', 'classvalue.js', 'data-trade.js', 'radar.js', 'palette.js', 'importer-core.js', 'dbupdate.js', 'tools.js', 'optimizer.js', 'methods.js', 'guides.js']);
+const MODULES = CORE.concat(['ui.js', 'tools-ui.js', 'home-ui.js', 'settings-ui.js', 'tutorial.js']);
 
 // 1. Syntax-check every module before bundling.
 for (const m of MODULES) {
@@ -30,7 +30,7 @@ const buildId = crypto.createHash('sha1').update(MODULES.map(m => src(m)).join('
 const BUILD = { appVersion: pkg.version, buildId, buildDate: new Date().toISOString().slice(0, 10), releaseNotes: pkg.releaseNotes || null };
 const core = '/* ---- build info ---- */\n(function (r) { (r.PCL = r.PCL || {}).BUILD = ' + JSON.stringify(BUILD) + '; })(typeof globalThis !== \'undefined\' ? globalThis : this);\n' + CORE.map(m => '/* ---- ' + m + ' ---- */\n' + src(m)).join('\n');
 const ui = src('ui.js');
-const toolsUi = src('tools-ui.js');
+const toolsUi = src('tools-ui.js') + '\n/* ---- home-ui.js ---- */\n' + src('home-ui.js');
 const settingsUi = src('settings-ui.js') + '\n/* ---- tutorial.js ---- */\n' + src('tutorial.js');
 for (const [n, js] of [['core', core], ['ui', ui], ['tools-ui', toolsUi], ['settings-ui', settingsUi]]) if (/<\/script/i.test(js)) { console.error('Bundle ' + n + ' contains </script — would break inline script'); process.exit(1); }
 let html = src('index.html');

@@ -15,7 +15,7 @@ const DICT = globalThis.PCL.I18N_DICT;
 let passed = 0, failed = 0, skipped = 0;
 const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { if (e && e.skip) { skipped++; console.log('SKIP ' + n + ' — ' + e.message); return; } failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
 const CY = /[А-Яа-яЁёІіЇїЄєҐґ]/, RU_ONLY = /[ыэъёЫЭЪЁ]/;
-const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'profit.js', 'pricecheck.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'tools.js', 'ui.js', 'settings-ui.js', 'tutorial.js'];
+const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'profit.js', 'pricecheck.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'home-ui.js', 'tools.js', 'ui.js', 'settings-ui.js', 'tutorial.js'];
 
 function literals(file) {
   if (!acorn) throw Object.assign(new Error('acorn is not installed (npm install, or PCL_ACORN_DIR=<node_modules>)'), { skip: true });
@@ -42,7 +42,7 @@ test('Every named UI key used by the interface exists (index.html, ui.js, tools-
   const used = new Set();
   const html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
   for (const m of html.matchAll(/data-i18n(?:-ph|-aria|-title)?="([^"]+)"/g)) used.add(m[1]);
-  for (const f of ['ui.js', 'tools-ui.js']) for (const m of fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/\b(?:U|ui)\('([a-z][\w.-]+)'/g)) used.add(m[1]);
+  for (const f of ['ui.js', 'tools-ui.js', 'home-ui.js']) for (const m of fs.readFileSync(path.join(SRC, f), 'utf8').matchAll(/\b(?:U|ui)\('([a-z][\w.-]+)'/g)) used.add(m[1]);
   const dyn = /^g\.(cat|m|level|labels|trust|fresh)\./; // built from data at runtime, checked below
   assert.deepEqual([...used].filter(k => !I18N.UI[k] && !dyn.test(k)), []);
   for (const c of Guides.CATEGORIES) assert.ok(I18N.UI['g.cat.' + c], c);

@@ -35,11 +35,11 @@
   }
 
   function statIndex(json) {
-    const byText = new Map(), pseudo = new Set();
+    const byText = new Map(), pseudo = new Set(), empty = {};
     const groups = (json && json.result) || [];
     for (const g of groups) {
       const gid = String(g.id || '').toLowerCase();
-      if (gid === 'pseudo') { for (const e of g.entries || []) if (e && e.id) pseudo.add(e.id); continue; } // sums only, never a line match
+      if (gid === 'pseudo') { for (const e of g.entries || []) if (e && e.id) { pseudo.add(e.id); const m = /^#?\s*Empty (Prefix|Suffix) Modifiers?$/i.exec(e.text || ''); if (m) empty[m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()] = e.id; } continue; } // sums only, never a line match
       if (SKIP_GROUPS.has(gid)) continue;
       for (const e of g.entries || []) {
         if (!e || !e.id || !e.text) continue;
@@ -49,7 +49,7 @@
         byText.get(key).push({ id: e.id, group: gid, local });
       }
     }
-    return { byText, pseudo, size: byText.size };
+    return { byText, pseudo, empty, size: byText.size };
   }
 
   function currencyNames(json) {
@@ -278,7 +278,11 @@
     }
     const equipment = {};
     for (const k of Object.keys(eq)) equipment[k] = { min: Math.floor(eq[k] * share) };
-    const filtersObj = { type_filters: { filters: { rarity: { option: 'nonunique' } } } };
+    const filtersObj = { type_filters: { filters: { rarity: { option: item.rarityOption || 'nonunique' } } } };
+    // 7.0.0, crafting bases: item level, a free slot on the other side (when the site lists that pseudo stat) and a price limit in one currency
+    if (item.ilvlMin) filtersObj.type_filters.filters.ilvl = { min: item.ilvlMin };
+    if (item.emptySide && index.empty && index.empty[item.emptySide]) { let g = stats.find(x => x.type === 'and'); if (!g) { g = { type: 'and', filters: [] }; stats.unshift(g); } g.filters.push({ id: index.empty[item.emptySide], disabled: false, value: { min: 1 } }); }
+    if (item.maxPrice && item.maxPrice.amount > 0) filtersObj.trade_filters = { filters: { price: { option: item.maxPrice.currency, max: item.maxPrice.amount } } };
     if (Object.keys(equipment).length) filtersObj.equipment_filters = { filters: equipment };
     const EQ_LABEL = { ar: 'Броня', ev: 'Уклонение', es: 'Энергощит', pdps: 'Физ. DPS', edps: 'Стихийный DPS' };
     const q = eq._q || { now: 0, factor: 1 }, raw = eq._raw || {};
@@ -418,7 +422,15 @@
       p.catch(() => memo.delete(key)); // errors are not remembered: the next action may try again
       return p;
     }
-    return { available: !!token, check, _state: () => ({ stats: !!stats, leagues: !!leagues }) };
+    /** Address of a search on the trade site, without searching: only the stat and league lists are read (cached for a day). */
+    async function link(item, ctx) {
+      if (!stats) stats = statIndex(await call('/api/trade/stats'));
+      if (!leagues) leagues = await call('/api/trade/leagues');
+      const league = chooseLeague(leagues, ctx && ctx.ninjaLeague); if (!league) throw Object.assign(new Error('no league'), { code: 'no-league' });
+      const q = buildQuery(item, stats, { status: 'securable' }); if (!q.used.length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
+      return { url: manualUrl(league, q.query), skipped: q.skipped, league };
+    }
+    return { available: !!token, check, link, _state: () => ({ stats: !!stats, leagues: !!leagues }) };
   }
 
   /** Lines of the worst mods (Quality factors.junk): they add no value, so the search leaves them out (5.8.0). */

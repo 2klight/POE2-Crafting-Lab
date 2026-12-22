@@ -1,0 +1,62 @@
+{
+ "core": {
+  "items": [],
+  "rates": {
+   "chaos": 20
+  },
+  "primary": "divine",
+  "secondary": "chaos"
+ },
+ "lines": [
+  {
+   "id": "greater-iron-rune",
+   "primaryValue": 0.02,
+   "volumePrimaryValue": 100,
+   "maxVolumeCurrency": "chaos",
+   "maxVolumeRate": 0.4,
+   "sparkline": {
+    "totalChange": 2.0,
+    "data": [
+     null,
+     0,
+     1,
+     1.5,
+     2
+    ]
+   }
+  },
+  {
+   "id": "artificers-orb",
+   "primaryValue": 0.012,
+   "volumePrimaryValue": 100,
+   "maxVolumeCurrency": "chaos",
+   "maxVolumeRate": 0.24,
+   "sparkline": {
+    "totalChange": 2.0,
+    "data": [
+     null,
+     0,
+     1,
+     1.5,
+     2
+    ]
+   }
+  }
+ ],
+ "items": [
+  {
+   "id": "greater-iron-rune",
+   "name": "Greater Iron Rune",
+   "image": "https://assets.poe.ninja/test/greater-iron-rune.png",
+   "category": "Runes",
+   "detailsId": "greater-iron-rune"
+  },
+  {
+   "id": "artificers-orb",
+   "name": "Artificer's Orb",
+   "image": "https://assets.poe.ninja/test/artificers-orb.png",
+   "category": "Runes",
+   "detailsId": "artificers-orb"
+  }
+ ]
+}

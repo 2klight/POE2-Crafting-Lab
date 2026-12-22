@@ -167,3 +167,13 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 
 1. Without `owner.key` in `%LOCALAPPDATA%\PoE2 Crafting Lab`: "Що цінується" has no "Перевірити всі види"; the button inside one type works.
 2. Copy `owner.key` there and reopen the app: "Перевірити всі види" / "Продовжити" is back. Earlier results are kept.
+
+## 7.0.0 — what to craft today, start screen, own colours (manual, live trade)
+
+1. Start without an item (or "Огляд"): week profit, unfinished crafts, best crafts, price moves.
+2. "Що крафтити сьогодні" → "Маршрут": steps and chances. "Знайти базу" opens the default browser: Magic, item level 82, the mods, a price limit in Chaos. If the trade site shows an error about the search, send the address.
+3. Buy the base, copy it, paste it: the card "Маршрут із рейтингу" names the next step and moves on after every paste.
+4. "Що цінується" → one type → check: the report has a new line "Магічна база: … Chaos"; the ranking then shows the profit per try instead of the limit.
+5. Item card: every mod says "робить ціну" / "нейтральний" / "сміття"; the bar sums them up.
+6. Overlay: Крафтити (green), Продати (orange), Кинути (red). After the market valuation in the main window the word can change.
+7. Settings → "Свої кольори": move R, G, B — the app repaints at once; Save; restart — the colours stay, the overlay has them too. Cancel brings the old colours back.

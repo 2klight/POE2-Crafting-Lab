@@ -60,7 +60,8 @@
    */
   function defencePotential(an) {
     const item = an.item, pf = an.profile, base = pf && pf.defenceKind && Data.ITEM_BASES[item.baseType], st = base && base.base_stats; if (!st || !an.pool) return null;
-    const slots = (an.target.Prefix || []).filter(t => t.category === 'defence' || (t.category === 'spirit' && item.itemClass === 'Body Armours')).length; // the ceiling itself is still three defence mods if (!slots || an.target.Prefix.some(t => t.category === 'life')) return null; // a plan with a Life goal does not compare the two
+    const slots = (an.target.Prefix || []).filter(t => t.category === 'defence' || (t.category === 'spirit' && item.itemClass === 'Body Armours')).length; // the ceiling itself is still three defence mods
+    if (!slots || an.target.Prefix.some(t => t.category === 'life')) return null; // a plan with a Life goal does not compare the two
     const keys = Data.DEFENCE_KEYS.filter(([k]) => st[k]), mods = [];
     for (const f of an.pool.families) {
       if (f.side !== 'Prefix' || f.category !== 'defence') continue;
@@ -231,6 +232,28 @@
     return { steps, pass, cap, profit, passes: cap !== null && pass > 0 ? Math.max(0, Math.floor(cap / pass)) : null, roi: profit !== null && now + pass > 0 ? profit / (now + pass) : null };
   }
 
+  /**
+   * One word for the overlay (7.0.0): craft / sell / drop. Measured prices win over the grade.
+   * m: { now, target, pass } in Chaos from the market valuation, any may be missing.
+   */
+  function signal(an, m) {
+    if (!an || !an.item) return null;
+    const it = an.item, fl = it.flags || {}, S = (code, why) => ({ code, why });
+    if (it.rarity === 'Unique') return null;
+    if (an.revealOnly || (it.mods || []).some(x => x.unrevealed)) return S('craft', _T('Сначала откройте мод у Well of Souls'));
+    if (fl.corrupted || fl.mirrored || fl.sanctified) return S('sell', _T('Предмет закрыт для крафта'));
+    const v = invest(an); if (!v) return null;
+    const has = x => typeof x === 'number' && isFinite(x);
+    if (m && has(m.now) && has(m.target) && has(m.pass) && v.code !== 'sell') return m.target - m.now > m.pass ? S('craft', _T('Рынок: крафт окупается')) : S('sell', _T('Рынок: крафт не окупится'));
+    return S({ stop: 'drop', sell: 'sell', enough: 'sell' }[v.code] || 'craft', v.title);
+  }
+  /** What a mod does for the price: 'price' makes it, 'junk' lowers it, 'plain' neither. */
+  function worth(an) {
+    const r = rate(an), out = {}; for (const x of r.strong) out[x.index] = 'price'; for (const x of r.junk) out[x.index] = 'junk';
+    for (const m of an.item.mods || []) if (!out[m.index]) out[m.index] = m.unrevealed || m.marker ? 'pending' : 'plain';
+    return out;
+  }
+
   // ------------------------------------------------------------------ journal
   const LKEY = 'pcl-ledger-v1', MAX = 500;
   const load = st => { try { const d = JSON.parse(st.getItem(LKEY) || '{}'); return { v: 1, crafts: Array.isArray(d.crafts) ? d.crafts : [], hits: d.hits && typeof d.hits === 'object' ? d.hits : {} }; } catch (e) { return { v: 1, crafts: [], hits: {} }; } };
@@ -247,7 +270,13 @@
     }
     return c;
   }
-  function settle(d, id, patch) { const c = d.crafts.find(x => x.id === id); if (c) Object.assign(c, patch); return c || null; }
+  function settle(d, id, patch) { const c = d.crafts.find(x => x.id === id); if (c) { if (patch.status && patch.status !== c.status) c.doneAt = patch.status === 'open' ? 0 : Date.now(); Object.assign(c, patch); } return c || null; }
+  /** Real profit of the last n days, day by day (7.0.0). Crafts closed before 7.0.0 have no closing time: their last known time is used. */
+  function recent(d, n, now) {
+    const t0 = new Date(now || Date.now()); t0.setHours(0, 0, 0, 0); const from = t0.getTime() - (n - 1) * 864e5, days = new Array(n).fill(0); let count = 0;
+    for (const c of d.crafts) { const p = profitOf(c), at = c.doneAt || c.at || 0; if (p === null || at < from) continue; const i = Math.min(n - 1, Math.floor((at - from) / 864e5)); days[i] += p; count += 1; }
+    return { days, count, profit: days.reduce((a, x) => a + x, 0) };
+  }
   const profitOf = c => c.status === 'open' ? null : (c.status === 'sold' ? (typeof c.sell === 'number' ? c.sell : null) : 0) === null ? null : (c.status === 'sold' ? c.sell : 0) - c.spent - (c.buy || 0);
   function summary(d) {
     const done = d.crafts.filter(c => profitOf(c) !== null), by = {};
@@ -257,9 +286,9 @@
     return { done: done.length, open: open.length, atWork: open.reduce((t, c) => t + c.spent + (c.buy || 0), 0), profit, put, wins, roi: put > 0 ? profit / put : null, classes: Object.values(by).sort((a, b) => b.profit - a.profit),
       hits: Object.entries(d.hits).map(([kind, h]) => ({ kind, tries: h.tries, hits: h.hits, rate: h.tries ? h.hits / h.tries : null })).sort((a, b) => b.tries - a.tries) };
   }
-  const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary };
+  const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary, recent };
 
-  const Profit = { invest, rate, synergy, defenceShare, defencePotential, checkpoint, payback, economics, Ledger };
+  const Profit = { invest, rate, synergy, defenceShare, defencePotential, checkpoint, payback, economics, signal, worth, Ledger };
   PCL.Profit = Profit;
   if (typeof module !== 'undefined' && module.exports) module.exports = Profit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

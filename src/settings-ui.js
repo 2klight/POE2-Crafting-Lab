@@ -12,12 +12,14 @@
   if (!UI) return;
   const S = UI.state, esc = UI.esc, $ = s => document.querySelector(s);
   const KEY = 'pcl-settings-v1';
-  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true, overlay: false };
+  const DEFAULTS = { hotkey: 'Ctrl+Shift+V', theme: 'workshop', bringToFront: true, overlay: false, colors: null };
   const THEMES = [
     { id: 'workshop', name: 'Workshop Green' },
     { id: 'amber', name: 'Dark Amber' },
     { id: 'blue', name: 'Dark Blue' }
   ];
+  const Pal = PCL.Palette, themeOk = t => t === 'custom' || THEMES.some(x => x.id === t);
+  const PARTS = () => ({ accent: _T('Акцент'), bg: _T('Фон'), text: _T('Текст'), good: _T('Успех'), bad: _T('Опасность'), info: _T('Подсказки') });
   const RESERVED = ['Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+Alt+C', 'Alt+F4', 'Ctrl+Alt+Delete', 'Ctrl+Shift+Esc', 'Win+L', 'Win+D', 'Win+R', 'Win+E', 'Win+V', 'Win+Shift+S', 'Alt+Space', 'Alt+Enter'];
   const read = () => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULTS); } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage off: settings.json still keeps them in the desktop app */ } };
@@ -53,9 +55,12 @@
     not_registered: ['warnpill', 'Not Registered', _T('Windows не зарегистрировал комбинацию')], unsupported: ['mutedpill', 'Not Registered', _T('глобальная клавиша — только в desktop-версии; здесь работает, пока окно приложения активно')] });
 
   // ------------------------------------------------------------------ theme
-  function applyTheme(t) {
-    const id = THEMES.some(x => x.id === t) ? t : 'workshop';
-    if (id === 'workshop') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', id);
+  function applyTheme(t, colors) {
+    const id = themeOk(t) ? t : 'workshop', el = document.documentElement;
+    for (const k of ST.own || []) el.style.removeProperty(k);
+    ST.own = []; el.style.colorScheme = '';
+    if (id === 'workshop') el.removeAttribute('data-theme'); else el.setAttribute('data-theme', id);
+    if (id === 'custom') { const c = Pal.normal(colors), tk = Pal.tokens(c); ST.own = Object.keys(tk); for (const k of ST.own) el.style.setProperty(k, tk[k]); el.style.colorScheme = Pal.isLight(c) ? 'light' : 'dark'; }
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--n06').trim() || '#0c1411');
   }
@@ -72,7 +77,7 @@
     try {
       const { ok, j } = await api('/api/settings');
       if (!ok) return;
-      ST.saved = Object.assign({}, ST.saved, j.settings); ST.hotkey = j.hotkey; write(ST.saved); applyTheme(ST.saved.theme); renderStatus();
+      ST.saved = Object.assign({}, ST.saved, j.settings); ST.hotkey = j.hotkey; write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
     } catch (e) { /* service unreachable: local settings stay */ }
   }
 
@@ -120,16 +125,64 @@
       '<p class="muted small">' + esc(_T('Ручная вставка Ctrl+V в поле предмета работает всегда. Приложение не читает память игры и не вмешивается в её процесс — только текст из буфера обмена.')) + '</p></section>' +
       '<section class="setsec"><h3>' + esc(_T('Цветовая палитра')) + '</h3><div class="themegrid">' +
       THEMES.map(t => '<label class="themecard' + (d.theme === t.id ? ' on' : '') + '" data-theme-card="' + t.id + '"><input type="radio" name="theme" value="' + t.id + '"' + (d.theme === t.id ? ' checked' : '') + '><span class="swatches" data-theme="' + t.id + '"><i class="sw-bg"></i><i class="sw-panel"></i><i class="sw-line"></i><i class="sw-acc"></i><i class="sw-text"></i></span><b>' + esc(t.name) + '</b>' + (t.id === 'workshop' ? '<small class="muted">' + esc(_T('по умолчанию')) + '</small>' : '') + '</label>').join('') +
-      '</div></section>' +
+      '<label class="themecard' + (d.theme === 'custom' ? ' on' : '') + '" data-theme-card="custom"><input type="radio" name="theme" value="custom"' + (d.theme === 'custom' ? ' checked' : '') + '><span class="swatches own">' + ['bg', 'bad', 'info', 'accent', 'text'].map(k => '<i data-own="' + k + '" style="background:' + Pal.normal(d.colors)[k] + '"></i>').join('') + '</span><b>' + esc(_T('Свои цвета')) + '</b><small class="muted">RGB</small></label>' +
+      '</div>' + (d.theme === 'custom' ? palHTML(d) : '') + '</section>' +
       '<div class="setfoot"><button class="btn primary" id="setSave">Save</button><button class="btn ghost" id="setCancel">Cancel</button><span class="grow"></span><button class="btn ghost" id="setResetAll">Reset Settings</button></div>';
     wire();
   }
+  // ------------------------------------------------------------------ own colours: six swatches, three channels
+  function palHTML(d) {
+    const c = Pal.normal(d.colors), P = PARTS(), on = ST.part = ST.part || 'accent';
+    return '<div class="palbox"><div class="palparts" role="tablist">' + Pal.KEYS.map(k => '<button type="button" role="tab" class="palpart' + (k === on ? ' on' : '') + '" aria-selected="' + (k === on) + '" data-part="' + k + '"><i style="background:' + c[k] + '"></i><b>' + esc(P[k]) + '</b><span>' + c[k].toUpperCase() + '</span></button>').join('') + '</div>' +
+      '<div class="paledit"><label class="palnow" title="' + esc(_T('Открыть палитру системы')) + '"><input type="color" id="palPick" value="' + c[on] + '" aria-label="' + esc(_T('Открыть палитру системы')) + '"><i></i></label><div class="palch">' +
+      ['R', 'G', 'B'].map((n, i) => '<label class="palrow"><b>' + n + '</b><input type="range" min="0" max="255" data-ch="' + i + '" value="' + Pal.rgb(c[on])[i] + '" aria-label="' + n + '"><input type="number" min="0" max="255" data-num="' + i + '" value="' + Pal.rgb(c[on])[i] + '" aria-label="' + n + '"></label>').join('') +
+      '</div><label class="palhex"><span>HEX</span><input type="text" id="palHex" maxlength="7" spellcheck="false" value="' + c[on].toUpperCase() + '"></label></div>' +
+      '<div class="palread" id="palRead"></div>' +
+      '<div class="palpre"><span>' + esc(_T('Начать с готовой:')) + '</span>' + Pal.PRESETS.map(p => '<button type="button" class="palp" data-pre="' + p.id + '" title="' + esc(p.name) + '" aria-label="' + esc(p.name) + '"><i style="background:' + p.c.bg + '"></i><i style="background:' + p.c.accent + '"></i><i style="background:' + p.c.text + '"></i></button>').join('') +
+      '<button type="button" class="btn mini" id="palRnd">' + esc(_T('Случайная')) + '</button><span class="grow"></span><button type="button" class="btn mini ghost" id="palCopy">' + esc(_T('Копировать код')) + '</button><button type="button" class="btn mini ghost" id="palPaste">' + esc(_T('Вставить код')) + '</button></div>' +
+      '<div class="palcode hidden" id="palCodeBox"><input type="text" id="palCode" spellcheck="false" placeholder="PCL-…"><button type="button" class="btn mini" id="palCodeOk">' + esc(_T('Применить')) + '</button></div></div>';
+  }
+  /** Repaints the controls in place: a re-render would drop the slider the user is dragging. */
+  function syncPal() {
+    const d = ST.draft, c = d.colors = Pal.normal(d.colors), k = ST.part, v = Pal.rgb(c[k]), box = $('.palbox'); if (!box) return;
+    applyTheme('custom', c);
+    box.querySelectorAll('[data-part]').forEach(b => { const x = b.dataset.part; b.classList.toggle('on', x === k); b.setAttribute('aria-selected', String(x === k)); b.querySelector('i').style.background = c[x]; b.querySelector('span').textContent = c[x].toUpperCase(); });
+    document.querySelectorAll('[data-own]').forEach(i => { i.style.background = c[i.dataset.own]; });
+    box.querySelectorAll('[data-ch]').forEach(r => { const i = Number(r.dataset.ch), lo = v.slice(), hi = v.slice(); lo[i] = 0; hi[i] = 255; r.value = v[i]; r.style.setProperty('--from', Pal.hex(lo)); r.style.setProperty('--to', Pal.hex(hi)); r.style.setProperty('--now', c[k]); });
+    box.querySelectorAll('[data-num]').forEach(n => { if (document.activeElement !== n) n.value = v[Number(n.dataset.num)]; });
+    if (document.activeElement !== $('#palHex')) $('#palHex').value = c[k].toUpperCase();
+    $('#palPick').value = c[k]; box.querySelector('.palnow i').style.background = c[k];
+    const P = PARTS(), bad = Pal.problems(c);
+    $('#palRead').className = 'palread' + (bad.length ? ' warn' : '');
+    $('#palRead').innerHTML = bad.length ? '<span>' + esc(_T('Плохо видно на этом фоне: ') + bad.map(x => P[x.key]).join(', ') + '.') + '</span><button type="button" class="btn mini" id="palFix">' + esc(_T('Исправить')) + '</button>' : '<span>' + esc(_T('Всё читается. Контраст текста с фоном ') + Pal.contrast(c.text, c.bg).toFixed(1) + ' : 1.') + '</span>';
+    const f = $('#palFix'); if (f) f.addEventListener('click', () => { ST.draft.colors = Pal.fix(ST.draft.colors); syncPal(); });
+  }
+  function wirePal() {
+    const box = $('.palbox'); if (!box) return;
+    const set = hex => { ST.draft.colors = Object.assign(Pal.normal(ST.draft.colors), { [ST.part]: hex }); syncPal(); };
+    const ch = (i, val) => { const v = Pal.rgb(Pal.normal(ST.draft.colors)[ST.part]); v[i] = Math.max(0, Math.min(255, Number(val) || 0)); set(Pal.hex(v)); };
+    box.querySelectorAll('[data-part]').forEach(b => b.addEventListener('click', () => { ST.part = b.dataset.part; syncPal(); }));
+    box.querySelectorAll('[data-ch]').forEach(r => r.addEventListener('input', () => ch(Number(r.dataset.ch), r.value)));
+    box.querySelectorAll('[data-num]').forEach(n => n.addEventListener('input', () => ch(Number(n.dataset.num), n.value)));
+    $('#palPick').addEventListener('input', e => set(e.target.value));
+    $('#palHex').addEventListener('input', e => { const t = e.target.value.trim(), h = t[0] === '#' ? t : '#' + t; if (Pal.isHex(h)) set(h.toLowerCase()); });
+    box.querySelectorAll('[data-pre]').forEach(b => b.addEventListener('click', () => { ST.draft.colors = Object.assign({}, Pal.PRESETS.find(p => p.id === b.dataset.pre).c); syncPal(); }));
+    $('#palRnd').addEventListener('click', () => { ST.draft.colors = Pal.random(); syncPal(); });
+    $('#palCopy').addEventListener('click', () => { const t = Pal.code(ST.draft.colors); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => UI.toast(_T('Код палитры скопирован: ') + t)).catch(() => UI.toast(t)); else UI.toast(t); });
+    $('#palPaste').addEventListener('click', () => { $('#palCodeBox').classList.toggle('hidden'); $('#palCode').focus(); });
+    const ok = () => { const c = Pal.parse($('#palCode').value); if (!c) { UI.toast(_T('Это не код палитры.')); return; } ST.draft.colors = c; $('#palCodeBox').classList.add('hidden'); syncPal(); };
+    $('#palCodeOk').addEventListener('click', ok); $('#palCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    syncPal();
+  }
+  /** The first own palette starts from the theme that is on. */
+  function themeColors() { const g = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim(); return Pal.normal({ accent: g('--a60'), bg: g('--n06'), text: g('--n88'), good: g('--g64'), bad: g('--r64'), info: g('--b70') }); }
   function wire() {
     $('#hkRecord').addEventListener('click', () => { ST.recording = !ST.recording; ST.draft.err = null; render(); });
     $('#hkDefault').addEventListener('click', () => { ST.recording = false; ST.draft.hotkey = DEFAULTS.hotkey; ST.draft.err = null; render(); });
     $('#hkFront').addEventListener('change', e => { ST.draft.bringToFront = e.target.checked; });
     const ov = $('#hkOverlay'); if (ov) ov.addEventListener('change', e => { ST.draft.overlay = e.target.checked; });
-    document.querySelectorAll('#settingsBody input[name="theme"]').forEach(r => r.addEventListener('change', () => { ST.draft.theme = r.value; applyTheme(r.value); render(); }));
+    document.querySelectorAll('#settingsBody input[name="theme"]').forEach(r => r.addEventListener('change', () => { if (r.value === 'custom' && !ST.draft.colors) ST.draft.colors = themeColors(); ST.draft.theme = r.value; applyTheme(r.value, ST.draft.colors); render(); }));
+    wirePal();
     $('#setCancel').addEventListener('click', () => closeDlg(true));
     $('#setSave').addEventListener('click', save);
     $('#setResetAll').addEventListener('click', resetAll);
@@ -147,12 +200,12 @@
     if (v) { d.err = v; render(); return; }
     if (svc()) {
       try {
-        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay });
+        const r = await api('/api/settings', { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, colors: d.colors || null });
         if (!r.ok) { d.err = r.j.error || 'not_registered'; if (r.j.hotkey) ST.hotkey = r.j.hotkey; render(); renderStatus(); return; }
         ST.saved = Object.assign({}, ST.saved, r.j.settings); ST.hotkey = r.j.hotkey;
-      } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront }; }
-    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
-    write(ST.saved); applyTheme(ST.saved.theme); renderStatus();
+      } catch (e) { d.err = _T('Сервис приложения не отвечает — настройки сохранены только в этом окне.'); ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, colors: d.colors || null }; }
+    } else { ST.saved = { hotkey: d.hotkey, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, colors: d.colors || null }; ST.hotkey = { combo: d.hotkey, status: 'unsupported', global: false }; }
+    write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
     closeDlg(false);
     UI.toast(_T('Настройки сохранены') + ' · ' + ST.saved.hotkey + ' · ' + (STATUS()[ST.hotkey.status] || STATUS().unsupported)[1]);
   }
@@ -160,7 +213,7 @@
     if (!confirm(_T('Сбросить все настройки (клавиша, палитра) к значениям по умолчанию?'))) return;
     if (svc()) { try { const r = await api('/api/settings/reset', {}); if (r.ok) { ST.saved = Object.assign({}, DEFAULTS, r.j.settings); ST.hotkey = r.j.hotkey; } } catch (e) { /* local reset below */ } }
     if (!svc()) { ST.saved = Object.assign({}, DEFAULTS); ST.hotkey = { combo: DEFAULTS.hotkey, status: 'unsupported', global: false }; }
-    write(ST.saved); applyTheme(ST.saved.theme); renderStatus();
+    write(ST.saved); applyTheme(ST.saved.theme, ST.saved.colors); renderStatus();
     ST.draft = Object.assign({ err: null }, ST.saved); render();
     UI.toast(_T('Настройки сброшены'));
   }
@@ -172,16 +225,18 @@
   }
   function closeDlg(revert) {
     ST.recording = false;
-    if (revert) applyTheme(ST.saved.theme);
+    if (revert) applyTheme(ST.saved.theme, ST.saved.colors);
     const dlg = $('#settingsDlg'); if (dlg.open) dlg.close();
   }
 
+  // the overlay window follows a new palette at once
+  window.addEventListener('storage', e => { if (e.key === KEY && !(($('#settingsDlg') || {}).open)) { ST.saved = read(); applyTheme(ST.saved.theme, ST.saved.colors); } });
   function init() {
-    applyTheme(ST.saved.theme);
+    applyTheme(ST.saved.theme, ST.saved.colors);
     const b = $('#settingsBtn'); if (b) b.addEventListener('click', openDlg);
     const dlg = $('#settingsDlg');
     document.addEventListener('keydown', onRecordKey, true); // the record button is re-rendered, so focus may leave the dialog
-    if (dlg) { dlg.addEventListener('cancel', () => { ST.recording = false; applyTheme(ST.saved.theme); }); $('#setClose').addEventListener('click', () => closeDlg(true)); }
+    if (dlg) { dlg.addEventListener('cancel', () => { ST.recording = false; applyTheme(ST.saved.theme, ST.saved.colors); }); $('#setClose').addEventListener('click', () => closeDlg(true)); }
     renderStatus();
     loadService().then(startEvents);
     // the clipboard button shows the configured combination

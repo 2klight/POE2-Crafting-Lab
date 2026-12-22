@@ -148,6 +148,8 @@
     render();
   }
 
+  /** Opens an earlier state of an item from the history or the start screen. */
+  function openRevision(id) { const r = store.select(id); if (!r) return false; $('#raw').value = r.raw; S.diff = null; S.session = Emulator.createSession(r.item); S.emuLog = []; cancelJob(); analyze(r, store.beginRun(), true); toast(_T('Открыта ревизия #') + r.seq); return true; }
   function recompute() { if (!S.rev) return; const runId = store.beginRun(); analyze(S.rev, runId, true); }
 
   // ------------------------------------------------------------------ RENDER (all panels from S.rev / S.an)
@@ -173,6 +175,8 @@
     ];
     if (item.quality !== null) fields.push(['Quality', item.quality + '%', 'verified']);
     if (item.sockets) fields.push([_T('Сокеты'), item.sockets, 'verified']);
+    const wm = an.quality && an.mods ? PCL.Profit.worth(an) : {}, WL = { price: _T('делает цену'), plain: _T('нейтральный'), junk: _T('мусор'), pending: _T('не открыт') };
+    const wn = k => item.mods.filter(m => wm[m.index] === k).length, sumW = item.mods.length && Object.keys(wm).length ? '<div class="wsum"><div class="wbar" aria-hidden="true">' + ['price', 'plain', 'junk', 'pending'].map(k => wn(k) ? '<i class="w-' + k + '" style="flex:' + wn(k) + '"></i>' : '').join('') + '</div><p>' + [['price', _T('делают цену: ')], ['plain', _T('нейтральных: ')], ['junk', _T('мусора: ')]].filter(([k]) => wn(k)).map(([k, t]) => '<span class="w-' + k + '">' + esc(t) + '<b>' + wn(k) + '</b></span>').join('') + '</p></div>' : '';
     const mods = item.mods.length ? item.mods.map(m => {
       const a = an.mods.find(x => x.index === m.index); const v = a ? a.verdict : 'unknown';
       const label = S.labels[modKey(m)] || '';
@@ -182,9 +186,9 @@
       const tierTxt = m.marker === 'forgemark' || m.marker === 'bloodmark' ? 'Reforge' : m.unrevealed ? 'Reveal' : m.tier ? 'T' + m.tier + (a && a.bestTierAtIlvl ? (a.isBestAvailable ? ' · max' : ' · max T' + a.bestTierAtIlvl) : '') : 'T?';
       const flags = [m.crafted && 'crafted', m.fractured && 'fractured', m.bloodforged && 'bloodforged', m.desecrated && (m.unrevealed ? 'unrevealed desecrated' : 'desecrated')].filter(Boolean).join(', ');
       const st = m.marker === 'upgrade' ? 'marker' : m.marker ? 'marker' : m.bloodforged ? 'blood' : m.fractured ? 'frac' : m.crafted ? 'craft' : m.desecrated ? 'desec' : '';
-      return '<div class="modrow ' + st + '" data-state="' + st + '">' + (st ? '<span class="stbadge ' + st + '">' + esc(m.marker === 'upgrade' ? 'UPGRADE' : m.marker === 'bloodmark' ? 'BLOODMARK' : m.marker === 'forgemark' ? 'FORGEMARK' : { blood: 'BLOOD', frac: 'FRAC', craft: 'CRAFT', desec: 'DESEC' }[st]) + '</span>' : '') + '<span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext v-' + esc(q && q.factors && q.factors.strongTier && q.rec !== 'REPLACE' && (v === 'low' || v === 'bad') ? 'filler' : v) + '">' + esc(m.lines.join(' / ')) +
+      return '<div class="modrow ' + st + ' w-' + (wm[m.index] || 'plain') + '" data-state="' + st + '" data-worth="' + (wm[m.index] || '') + '">' + (st ? '<span class="stbadge ' + st + '">' + esc(m.marker === 'upgrade' ? 'UPGRADE' : m.marker === 'bloodmark' ? 'BLOODMARK' : m.marker === 'forgemark' ? 'FORGEMARK' : { blood: 'BLOOD', frac: 'FRAC', craft: 'CRAFT', desec: 'DESEC' }[st]) + '</span>' : '') + '<span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext v-' + esc(q && q.factors && q.factors.strongTier && q.rec !== 'REPLACE' && (v === 'low' || v === 'bad') ? 'filler' : v) + '">' + esc(m.lines.join(' / ')) +
         '<small>' + esc([m.affixName, q && q.factors && q.factors.strongTier && (v === 'low' || v === 'filler' || v === 'bad') && q.rec !== 'REPLACE' ? _T('сильный тир, вне профиля класса') : Advisor.verdictText(v), flags, m.sideConfidence !== 'verified' ? _T('сторона: ') + m.sideConfidence : null].filter(Boolean).join(' · ')) + (m.issues.length ? ' · <span class="errt">' + esc(m.issues.join(' ')) + '</span>' : '') + '</small></span>' +
-        '<span class="modside"><span class="tierchip">' + esc(tierTxt) + '</span>' + qb + (m.unrevealed || m.marker ? '' : '<select class="modGoal" data-key="' + esc(modKey(m)) + _T('" aria-label="Рекомендация для мода"><option value="">Авто') + (q && q.auto ? ' (' + esc(q.auto) + ')' : '') + '</option>' + ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'].map(o => '<option value="' + o + '"' + (Quality.normOverride(label) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>') + '</span>' + qr + '</div>';
+        '<span class="modside">' + (wm[m.index] ? '<span class="worth">' + esc(WL[wm[m.index]]) + '</span>' : '') + '<span class="tierchip">' + esc(tierTxt) + '</span>' + qb + (m.unrevealed || m.marker ? '' : '<select class="modGoal" data-key="' + esc(modKey(m)) + _T('" aria-label="Рекомендация для мода"><option value="">Авто') + (q && q.auto ? ' (' + esc(q.auto) + ')' : '') + '</option>' + ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'].map(o => '<option value="' + o + '"' + (Quality.normOverride(label) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>') + '</span>' + qr + '</div>';
     }).join('') : _T('<p class="muted">Явных модов нет.</p>');
     const extra = [];
     if (item.implicits.length) extra.push(_T('<div class="sectionlabel">Implicit (не занимают слоты)</div>') + item.implicits.map(t => '<div class="muted implicit">' + esc(t) + '</div>').join(''));
@@ -195,7 +199,7 @@
       '<div class="itemsum">' + esc((c.maxPrefixes !== null ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : c.explicit + ' mods') + (item.flags.corrupted ? ' · Corrupted' : '') + (item.desecration.unrevealed.length ? ' · Unrevealed' : '')) + '</div>' +
       _T('<details class="fieldmore"><summary>Все поля предмета</summary><div class="fieldgrid">') + fields.map(([k, v, cf]) => '<div class="field"><small>' + esc(k) + conf(cf) + '</small><b>' + esc(v) + '</b></div>').join('') + '</div></details>' + msgs +
       _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><label>' + esc(_T('Билд')) + ' <select id="buildSel" class="select mini">' + Object.entries(Quality.BUILDS).map(([k, b]) => '<option value="' + k + '"' + (S.build === k ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</select></label><label class="setcheck inl" title="' + esc(_T('С галочкой план останавливается, когда главные моды билда и 4 полезных мода из 6 на месте; свободные слоты остаются на ваше усмотрение. Без галочки план заполняет все слоты.')) + '"><input type="checkbox" id="stopGoalsChk"' + (S.stopGoals ? ' checked' : '') + '> ' + esc(_T('Останавливаться на целях билда')) + '</label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note + (S.build !== 'auto' && Quality.BUILDS[S.build] ? ' ' + Quality.BUILDS[S.build].note : '')) + '</span></div>' +
-      '<div class="sectionlabel modhead">Explicit Modifiers <button class="btn mini ghost" id="whyToggle" aria-pressed="' + (S.showWhy ? 'true' : 'false') + '">' + esc(S.showWhy ? _T('Скрыть причины') : _T('Почему?')) + '</button></div>' + mods + extra.join('') + '</div>';
+      '<div class="sectionlabel modhead">Explicit Modifiers <button class="btn mini ghost" id="whyToggle" aria-pressed="' + (S.showWhy ? 'true' : 'false') + '">' + esc(S.showWhy ? _T('Скрыть причины') : _T('Почему?')) + '</button></div>' + sumW + mods + extra.join('') + '</div>';
     $('#itemCard').querySelectorAll('.modGoal').forEach(sel => sel.addEventListener('change', e => { const k = e.target.dataset.key; if (e.target.value) S.labels[k] = e.target.value; else delete S.labels[k]; recompute(); }));
     const ps = $('#purpose'); if (ps) ps.addEventListener('change', e => { S.purpose = e.target.value; savePrefs(); recompute(); });
     const bs = $('#buildSel'); if (bs) bs.addEventListener('change', e => { S.build = e.target.value; savePrefs(); recompute(); });
@@ -258,7 +262,9 @@
     const el = $('#investBox'); if (!el) return;
     const v = PCL.Profit.invest(an);
     if (!v) { el.innerHTML = ''; el.className = ''; return; }
-    const book = S.priceClient.book(), ec = economicsOf(an);
+    const book = S.priceClient.book(), ec = economicsOf(an), sg = PCL.Profit.signal(an, marketOf(an));
+    // measured prices win over the grade: the card must not say "invest" next to "sell now"
+    if (sg && sg.code === 'sell' && v.code === 'invest') { v.title = sg.why; v.action = _T('Крафт не добавит цены больше, чем стоит — продайте как есть.'); }
     const cell = (label, val, cls) => '<div class="mny ' + (cls || '') + '"><small>' + esc(label) + '</small><b>' + esc(val) + '</b></div>';
     const cost = ec.cost, spend = cost.marketValue > 0 || cost.complete ? (cost.complete ? '' : '≥ ') + money(cost.marketValue, book) : '—';
     const cells = v.code === 'sell' ? '' : [cell(_T('Затраты по плану'), spend),
@@ -418,6 +424,7 @@
       '<div class="pcbtns"><button class="btn mini ghost" id="mvRun">' + esc(_T('Оценить снова')) + '</button></div>';
     S.mvView = { key, html };
     S.mvNum[key] = { now: now ? now.chaos : null, target: target ? target.chaos : null };
+    if (chan && !S.compact) { try { chan.postMessage({ type: 'market', key, num: S.mvNum[key] }); } catch (e) { /* the overlay keeps its own answer */ } }
     if (S.an && S.an.item.fingerprint === fp) { $('#mvBody').innerHTML = html; renderInvest(S.an); renderPlan(S.an); wireIcons($('#planCard')); }
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#mvRun')) runValuation(); });
@@ -1138,7 +1145,7 @@
     document.querySelectorAll('.hsel').forEach(c => c.addEventListener('change', () => { S.compareSel = [...document.querySelectorAll('.hsel:checked')].map(x => x.dataset.id).slice(-2); }));
     document.querySelectorAll('#history button[data-act]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.id, act = b.dataset.act;
-      if (act === 'open') { const r = store.select(id); if (r) { $('#raw').value = r.raw; S.diff = null; S.session = Emulator.createSession(r.item); S.emuLog = []; cancelJob(); analyze(r, store.beginRun(), true); toast(_T('Открыта ревизия #') + r.seq); } }
+      if (act === 'open') openRevision(id);
       if (act === 'emu') { const r = store.get(id); if (r) { store.itemOf(r); S.session = Emulator.createSession(r.item); S.emuLog = [{ ok: true, text: _T('Загружена ревизия #') + r.seq + _T(' в эмулятор') }]; $('#emuCard').open = true; renderEmu(); } }
       if (act === 'del') { store.remove(id); if (!store.current()) location.reload(); else renderHistory(); }
     }));
@@ -1361,6 +1368,8 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
 
   // ------------------------------------------------------------------ COMPACT WINDOW (on top of the game, desktop app)
   S.compact = (() => { try { return new URLSearchParams(location.search).get('view') === 'compact'; } catch (e) { return false; } })();
+  /** Measured prices of this item, when the market valuation has run. */
+  function marketOf(an) { const e = economicsOf(an); return e && e.measured ? { now: e.now, target: e.target, pass: e.pass } : null; }
   function renderCompact(an) {
     const box = $('#compactBox'); if (!box) return;
     const close = '<button class="btn ghost mini iconbtn round cpclose" id="cpClose" title="' + esc(_T('Скрыть до следующего предмета')) + '" aria-label="' + esc(_T('Скрыть до следующего предмета')) + '">✕</button>';
@@ -1370,9 +1379,9 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
     const first = plan && (plan.steps.find(x => !x.optional) || plan.steps.find(x => x.finishing));
     const d = first ? Advisor.describeStep(first, an) : null;
     const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
-    const left = plan ? plan.steps.filter(x => !x.optional).length : 0, iv = PCL.Profit.invest(an), ck = first ? PCL.Profit.checkpoint(first, an) : null;
-    box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' + (iv ? '<div class="cpinvest iv-' + iv.grade + '"><b>' + iv.grade + '</b><span>' + esc(iv.title) + '</span></div>' : '') +
-      (d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + '</p>' : '') + '</div>'
+    const left = plan ? plan.steps.filter(x => !x.optional).length : 0, iv = PCL.Profit.invest(an), sg = PCL.Profit.signal(an, marketOf(an)), ck = first ? PCL.Profit.checkpoint(first, an) : null;
+    box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' + (sg ? '<div class="cpsig sg-' + sg.code + '"><b>' + esc({ craft: _T('Крафтить'), sell: _T('Продать'), drop: _T('Бросить') }[sg.code]) + '</b><span>' + esc(sg.why) + (iv ? ' · ' + iv.grade : '') + '</span></div>' : '') +
+      (sg && sg.code === 'drop' ? '' : d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + '</p>' : '') + '</div>'
         : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
       (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
     wireIcons(box);
@@ -1384,7 +1393,8 @@ $('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · 
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#cpClose')) hideOverlay(); });
   if (chan) chan.onmessage = ev => {
-    const m = ev && ev.data; if (!S.compact || !m || m.type !== 'item' || !m.text) return;
+    const m = ev && ev.data; if (S.compact && m && m.type === 'market' && m.key) { S.mvNum[m.key] = m.num; if (S.an) renderCompact(S.an); return; }
+    if (!S.compact || !m || m.type !== 'item' || !m.text) return;
     if (S.rev && S.rev.raw === m.text.trim()) return; // already shown (the hotkey reaches both windows)
     $('#raw').value = m.text; ingest(m.text, 'sync');
   };
@@ -1414,5 +1424,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, readClipboard, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, readClipboard, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

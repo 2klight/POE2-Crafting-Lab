@@ -19,6 +19,8 @@
   const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.rev ? S.itemValue[S.rev.item.fingerprint] : undefined, optimizerMode: S.optMode, prices: S.optMode === 'cost' ? UI.prices() : null });
 
   const TOOLS = {
+    home: { get title() { return U('nav.t.home'); }, render: () => root.PCL.Home && root.PCL.Home.renderHome(panel('home')) },
+    today: { get title() { return U('nav.t.today'); }, render: () => { if (root.PCL.Home) { root.PCL.Home.renderToday(); root.PCL.Home.run(false); } } },
     ledger: { get title() { return U('nav.t.ledger'); }, render: renderLedger },
     value: { get title() { return U('nav.t.value'); }, render: renderValue },
     prices: { get title() { return U('nav.t.prices'); }, render: renderPrices },
@@ -106,6 +108,7 @@
       'if(d.type==="whatif"){var item=PCL.Emulator.revive(d.item);var an=PCL.Engine.evaluate(item,d.evalOpts);var out=[];for(var i=0;i<d.routes.length;i++){out.push(PCL.Tools.runWhatIf(item,an,d.routes[i],{trials:d.trials,seed:d.seed}));postMessage({job:d.job,progress:{done:i+1,total:d.routes.length}});}postMessage({job:d.job,done:true,result:out});}' +
       'else if(d.type==="batch-init"){W.item=PCL.Emulator.revive(d.item);var an2=PCL.Engine.evaluate(W.item,d.evalOpts);var st=d.state||PCL.Tools.batchState(PCL.Tools.batchConfig(W.item,an2,d.strategy,d.opts));postMessage({job:d.job,init:true,state:st});}' +
       'else if(d.type==="batch-chunk"){var s2=PCL.Tools.batchRun(W.item,d.state,d.count,function(p){postMessage({job:d.job,progress:p});});postMessage({job:d.job,chunk:true,state:s2});}' +
+      'else if(d.type==="radar"){var o={book:PCL.Prices.createBook(d.league,d.sets),manual:d.manual,own:d.own,league:d.league,basePrices:d.basePrices};PCL.ClassValue.CLASSES.forEach(function(c){postMessage({job:d.job,row:PCL.Radar.evaluate(c,o)});});postMessage({job:d.job,done:true});}' +
       '}catch(err){postMessage({job:d.job,error:String(err&&err.message||err)});}};';
   }
   let srcUrl = null;
@@ -1027,5 +1030,5 @@
   }
   S.hooks.push(onMainRender);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  root.PCL.ToolsUI = { open, close, state: T };
+  root.PCL.ToolsUI = { open, close, makeWorker, state: T };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

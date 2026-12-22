@@ -138,10 +138,10 @@
   async function run(d, o) {
     const sleep = o.sleep || (ms => new Promise(r => setTimeout(r, ms)));
     const stop = () => { if (o.cancelled && o.cancelled()) throw Object.assign(new Error('cancelled'), { code: 'cancelled' }); };
-    const ask = async (claim) => {
+    const ask = async (claim, spec, k) => {
       for (let tries = 0; tries < 60; tries++) { // a limit is not a failure: wait as long as the site asks, the user can stop any time
         stop();
-        try { return await o.check(specOf(d, claim), 'cv|' + d.id + '|' + (claim ? claim.id : 'base')); }
+        try { return await o.check(spec || specOf(d, claim), 'cv|' + d.id + '|' + (spec ? 'start' + k : claim ? claim.id : 'base')); }
         catch (e) {
           if (e.code !== 'rate_limited') throw e;
           let s = Math.min(1800, Math.max(2, Number(e.retryAfter) || 30));
@@ -163,13 +163,21 @@
       delete r.skipped; delete r.noEquip;
       out.claims[cl.id] = r; if (o.onPart) o.onPart(out);
     }
+    // 7.0.0: what the crafting bases cost (radar.js) — the Magic item a player buys, one search per kind of base
+    const R = PCL.Radar; out.starts = Object.assign({}, old && o.have.starts);
+    for (let k = 0; R && k < R.startsOf(d).length; k++) {
+      if (out.starts[k] && out.starts[k].chaos !== null) continue; const spec = R.startSpec(d, k); if (!spec) { out.starts[k] = { chaos: null, total: 0, sample: 0, error: 'no-base' }; continue; }
+      let r; try { r = await ask(null, spec, k); } catch (e) { if (e.code === 'cancelled' || e.code === 'rate_limited') { if (o.onPart) o.onPart(out); throw e; } r = { chaos: null, total: 0, sample: 0, error: e.code || 'error' }; }
+      if ((r.skipped || []).length) r = { chaos: null, total: 0, sample: 0, error: 'no-stat' }; delete r.skipped; delete r.noEquip;
+      out.starts[k] = r; if (o.onPart) o.onPart(out);
+    }
     return judge(d, out);
   }
   const usable = (d, r) => !!(r && r.base && (r.rev || 1) === (d.rev || 1));
   /** Ratios, verdicts and the rank of every claim — always from the stored prices, so that records of 6.2.0 are read by the new rules. */
   function judge(d, r) {
     if (!usable(d, r)) return null;
-    const out = { at: r.at, rev: d.rev || 1, base: r.base, claims: {} }; let top = 0;
+    const out = { at: r.at, rev: d.rev || 1, base: r.base, claims: {}, starts: r.starts || {} }; let top = 0;
     for (const cl of d.claims) {
       const x = r.claims[cl.id]; if (!x) continue;
       const ratio = r.base.chaos > 0 && x.chaos > 0 ? Math.round(x.chaos / r.base.chaos * 100) / 100 : null, verdict = verdictOf(ratio, r.base.sample || 0, x.sample || 0, ratio === null ? undefined : x.chaos - r.base.chaos);
@@ -177,7 +185,7 @@
     }
     for (const x of Object.values(out.claims)) if (x.verdict !== 'few' && x.verdict !== 'cheap') x.rel = top > 0 ? Math.round(Math.max(0, Math.log(x.ratio)) / top * 100) / 100 : r.base.chaos >= MIN_GAIN ? 0 : null;
     for (const x of Object.values(out.claims)) if (x.verdict === 'yes' && x.rel !== null && x.rel < 0.4) x.verdict = 'weak'; // paid for, but far less than the best mod of this item
-    out.done = d.claims.every(cl => out.claims[cl.id]);
+    out.done = d.claims.every(cl => out.claims[cl.id]) && (!PCL.Radar || PCL.Radar.startsOf(d).every((_, k) => out.starts[k]));
     return out;
   }
   const load = st => { try { const d = JSON.parse(st.getItem(KEY)); return d && d.classes ? d : { league: null, classes: {} }; } catch (e) { return { league: null, classes: {} }; } };
@@ -203,7 +211,7 @@
     const T = o => (lang === 'en' ? o.en : o.uk), V = { yes: L('підтверджено', 'confirmed'), weak: L('слабо', 'weak'), no: L('не підтверджено', 'not confirmed'), few: L('мало лотів', 'too few listings'), cheap: L('дешево в обох випадках', 'cheap either way') };
     const L0 = ['PoE2 Crafting Lab · ' + (lang === 'en' ? 'trade check of the guides' : 'перевірка гайдів на трейді') + ' · ' + (d.league || '—')];
     const left = [];
-    for (const c0 of CLASSES) { const r = judge(c0, d.classes[c0.id]); if (!r || !r.done) left.push(T(c0.name)); if (!r) continue; L0.push('', T(c0.name) + ' · ' + T(c0.profileLabel) + ' · ' + (r.base.chaos === null ? '—' : r.base.chaos + ' Chaos') + ' (' + r.base.total + ')'); for (const cl of c0.claims) { const x = r.claims[cl.id]; if (x) L0.push('  ' + (/^[+]/.test(T(cl.label)) ? '' : '+ ') + T(cl.label) + ': ' + (x.chaos === null ? '—' : x.chaos + ' Chaos') + ' (' + x.total + ')' + (x.ratio === null ? '' : ' ×' + x.ratio) + ' — ' + T(V[x.verdict])); } }
+    for (const c0 of CLASSES) { const r = judge(c0, d.classes[c0.id]); if (!r || !r.done) left.push(T(c0.name)); if (!r) continue; L0.push('', T(c0.name) + ' · ' + T(c0.profileLabel) + ' · ' + (r.base.chaos === null ? '—' : r.base.chaos + ' Chaos') + ' (' + r.base.total + ')'); for (const cl of c0.claims) { const x = r.claims[cl.id]; if (x) L0.push('  ' + (/^[+]/.test(T(cl.label)) ? '' : '+ ') + T(cl.label) + ': ' + (x.chaos === null ? '—' : x.chaos + ' Chaos') + ' (' + x.total + ')' + (x.ratio === null ? '' : ' ×' + x.ratio) + ' — ' + T(V[x.verdict])); } if (PCL.Radar) PCL.Radar.startsOf(c0).forEach((l, k) => { const x = r.starts[k]; if (x && x.chaos !== null) L0.push('  ' + (lang === 'en' ? 'Magic base: ' : 'Магічна база: ') + l.join(' + ') + ': ' + x.chaos + ' Chaos (' + x.total + ')'); }); }
     if (left.length) L0.push('', (lang === 'en' ? 'Not checked yet: ' : 'Ще не перевірено: ') + left.join(', '));
     return L0.join('\n');
   }
