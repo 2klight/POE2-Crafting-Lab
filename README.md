@@ -1,40 +1,55 @@
 # PoE2 Crafting Lab
 
-Помічник крафту **Path of Exile 2** для Windows 10/11: вставляєте предмет (Ctrl+C у грі → гаряча клавіша) — застосунок показує покроковий план крафту під ваш білд, ризики, ціни валют (poe.ninja), оцінку предмета на офіційному трейді (Market Valuation) і компактне вікно з наступним кроком поверх гри.
-Неофіційний фан-інструмент, не пов'язаний із Grinding Gear Games.
+**English** · [Українська](README.uk.md)
 
-## Завантажити
+**Copy a Path of Exile 2 item, press a hotkey, get the next crafting step.** A free Windows app that turns your item into a step-by-step plan: what to use, what it costs in Chaos, what counts as a hit and when to stop.
 
-Покрокова інструкція з картинками: **[docs/INSTALL.md](https://github.com/2klight/POE2-Crafting-Lab/blob/main/docs/INSTALL.md)**.
+### [⬇ Download for Windows 10/11](https://github.com/2klight/POE2-Crafting-Lab/releases/latest/download/PoE2-Crafting-Lab-Setup.exe)
 
-👉 **[Остання версія](https://github.com/2klight/POE2-Crafting-Lab/releases/latest)** → файл **PoE2-Crafting-Lab-Setup.exe**
+[All files and release notes](https://github.com/2klight/POE2-Crafting-Lab/releases/latest) · [Install guide](docs/INSTALL.md#english-short) · [Report wrong advice](https://github.com/2klight/POE2-Crafting-Lab/issues/new/choose)
 
-1. Запустіть `PoE2-Crafting-Lab-Setup.exe` → «Так». Права адміністратора не потрібні.
-2. Windows може показати «Windows захистив ваш ПК» (файл не підписаний сертифікатом Microsoft) → **Докладніше → Усе одно запустити**.
-3. Ярлик «PoE2 Crafting Lab» з'явиться в меню «Пуск» і на робочому столі.
+![Demo: an item is pasted, the app shows whether it is worth crafting, the next step and its cost](docs/img/demo.gif)
 
-## Що вміє
+## What it does
 
-- План крафту для вставленого предмета: кроки, вартість, шанси, коли зупинитися.
-- «Що крафтити сьогодні»: яку Magic-базу купити, за яку ціну і як закінчити (оцінка за цінами трейду й poe.ninja).
-- Ціна готового предмета на трейді, журнал із реальним прибутком, гайди.
-- Міні-оверлей поверх гри з відповіддю одним словом і власна палітра кольорів.
+- **Step-by-step plan for your item.** Each step shows the currency, the price of one attempt, the mods that count as a hit, an estimated chance and what to do on a miss.
+- **A clear verdict.** Items are graded A to D, so you know whether to craft, sell or leave them alone.
+- **An overlay with the next step.** A small window on top of the game (windowed or borderless mode).
+- **What to craft today.** Compares crafting routes by the price of the base, the currency and the finished item.
+- **Current mechanics.** Essences, Omens, Abyss bones and the Well of Souls, Catalysts, Varric's Reforging Bench.
+- **Guides, a mod database and a craft journal** that counts your real profit.
 
-## Оновлення
+| The plan | The overlay |
+|---|---|
+| ![Crafting plan for a pair of boots](docs/img/plan-en.png) | ![Small overlay with the next step](docs/img/overlay-en.png) |
 
-Встановлена програма сама перевіряє нові версії. Коли вийде нова — у шапці з'явиться кнопка **«Оновити до …»**: програма завантажить інсталятор, перевірить цифровий підпис релізу й контрольну суму, встановить і перезавантажить вікно. Ваші дані (історія предметів, налаштування) зберігаються.
-Портативну копію (`PoE2-Crafting-Lab-Portable.exe`) оновлюють вручну.
+## How to use it
+
+1. Hover an item in game and press **Ctrl+Alt+C**.
+2. Press the app hotkey, **Ctrl+Shift+V** by default.
+3. Do the step, copy the item again, and the plan is rebuilt.
+
+## Before you install
+
+- **Windows may show a SmartScreen warning.** The installer is not signed with a paid Microsoft certificate. Choose *More info → Run anyway*, or check the file against `SHA256SUMS.txt` in the release first.
+- **It does not touch the game.** It doesn't read game memory, change game files or press keys for you. It reads the clipboard only when you press the hotkey or the paste button.
+- **No account needed.** It never asks for your Path of Exile login, cookies or POESESSID.
+- **What it connects to:** poe.ninja for currency prices, RePoE for game data, the official trade site for item prices, and GitHub for updates.
+- **Chances are estimates.** GGG does not publish mod weights, so the app uses community measurements and shows a range.
+
+## Found bad advice?
+
+That is the most useful thing you can send. Click **Advice is wrong** in the app or [open an issue](https://github.com/2klight/POE2-Crafting-Lab/issues/new/choose) and paste the item text.
+
+If the app saved you some currency, a ⭐ helps other players find it.
+
+## Development
+
+- Web app: `src/` (engine, UI, translations). `node build.mjs` builds the single page `dist/poe2-crafting-lab.html`.
+- Windows: `windows/` (Go): launcher, local service, updater, installer. `cd windows && bash build.sh` (needs Go and llvm-rc).
+- Tests: `npm test`, `npm run test:real-data`, `npm run test:e2e` (Playwright), `npm run test:go`.
+- Third-party assets: Lucide icons (ISC), Fira Sans and IBM Plex Mono (SIL OFL 1.1), see `licenses/`.
 
 ---
 
-**English.** Path of Exile 2 crafting assistant for Windows 10/11. Download **PoE2-Crafting-Lab-Setup.exe** from the [latest release](https://github.com/2klight/POE2-Crafting-Lab/releases/latest). The installed app updates itself: an "Update to …" button appears when a new version is out; the installer's release signature and checksum are verified before it runs. Unofficial fan tool, not affiliated with Grinding Gear Games.
-
----
-
-## Для розробки / Development
-
-- Веб-застосунок: `src/` (ядро, UI, i18n), збірка однофайлової сторінки — `node build.mjs` → `dist/poe2-crafting-lab.html`.
-- Windows: `windows/` (Go): лаунчер, локальний сервіс (ціни poe.ninja, оновлення бази RePoE, прайс-чек трейду, автооновлення), інсталятор. Збірка — `cd windows && bash build.sh` (потрібні Go і llvm-rc).
-- Тести: `npm test`, `npm run test:real-data`, `npm run test:e2e` (Playwright), `npm run test:go`.
-- Реліз і підпис оновлень: `release/RELEASING.md`, `windows/cmd/pcl-release`. Приватний ключ підпису в репозиторій не потрапляє.
-- Сторонні ресурси: іконки Lucide (ISC), шрифти Fira Sans та IBM Plex Mono (SIL OFL 1.1) — `licenses/`.
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
