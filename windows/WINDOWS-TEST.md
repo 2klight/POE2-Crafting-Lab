@@ -177,3 +177,10 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 5. Item card: every mod says "робить ціну" / "нейтральний" / "сміття"; the bar sums them up.
 6. Overlay: Крафтити (green), Продати (orange), Кинути (red). After the market valuation in the main window the word can change.
 7. Settings → "Свої кольори": move R, G, B — the app repaints at once; Save; restart — the colours stay, the overlay has them too. Cancel brings the old colours back.
+
+## 7.0.1 — real base prices in the ranking (manual, live trade)
+
+1. Open "Що крафтити сьогодні": a blue line shows which base is being checked; "Зупинити" stops it. Prices are kept for 12 hours.
+2. Boots with 35% MS and a T1 resistance: if the trade asks about 90 Chaos, the craft is under "Зараз невигідно" with that price.
+3. "Докладно": buy / make it yourself / the limit. "Пошук" opens the measured search; the price there must match.
+4. "Уточнити ціни": new prices of strong finished items; the profit is recalculated.

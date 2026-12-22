@@ -1,7 +1,9 @@
 /*
  * "What to craft today" (7.0.0): which bought Magic base is worth finishing, by which route, and what the base may cost.
  *
- *   start    a Magic base with one or two key mods of a top tier (STARTS) — the thing the player buys;
+ *   start    a Magic base with one or two key mods of a top tier (STARTS): bought, or rolled by the player on white bases (makeOf);
+ *   base     its REAL price: a trade search, or the cost of making it, whichever is lower. A craft whose base has no known price is never
+ *            recommended (7.0.1: 7.0.0 showed only the limit, and boots with an 8.6 limit were on sale for 90);
  *   route    how it becomes Rare (Essence or Regal), which Exalted Orbs fill it, whether the last slot is desecrated. The search tries
  *            the choices one factor at a time and keeps the most profitable route;
  *   outcome  every route is played on the real mod pool with the COMMUNITY weights of odds.js. A finished item is priced by the dearest
@@ -16,17 +18,18 @@
   const PCL = root.PCL = root.PCL || {};
   const { Data, Parser, Engine, Prices, PriceCheck: PC, ClassValue: CV, Odds } = PCL;
   const ILVL = 82, MAX_AGE = 14 * 864e5, RUNS = 8000, TRY = 2500;
-  const PHYS = '165% increased Physical Damage', RES = '+42% to Fire Resistance';
+  const PHYS = '165% increased Physical Damage', RES = '+42% to Fire Resistance', RES2 = '+37% to Fire Resistance', BUY_AGE = 12 * 3600e3;
   const STARTS = {
-    body_es: [['105% increased Energy Shield'], ['105% increased Energy Shield', RES], ['+58 to Spirit']], body_ev: [['105% increased Evasion Rating'], ['105% increased Evasion Rating', RES], ['+58 to Spirit']],
-    helmet: [['95% increased Energy Shield'], ['95% increased Energy Shield', RES], ['95% increased Energy Shield', '+2 to Level of all Minion Skills']],
+    body_es: [['105% increased Energy Shield'], ['105% increased Energy Shield', RES], ['+58 to Spirit'], ['95% increased Energy Shield', RES2]], body_ev: [['105% increased Evasion Rating'], ['105% increased Evasion Rating', RES], ['+58 to Spirit'], ['95% increased Evasion Rating', RES2]],
+    helmet: [['95% increased Energy Shield'], ['95% increased Energy Shield', RES], ['95% increased Energy Shield', '+2 to Level of all Minion Skills'], ['85% increased Energy Shield', RES2]],
     gloves: [['Adds 25 to 40 Fire damage to Attacks'], ['Adds 25 to 40 Fire damage to Attacks', '+2 to Level of all Melee Skills']],
-    boots: [['35% increased Movement Speed'], ['35% increased Movement Speed', RES]], shield: [['+150 to maximum Life'], ['+150 to maximum Life', RES]],
-    focus: [['+1 to Level of all Spell Skills']], belt: [[RES], ['+150 to maximum Life', RES]], ring_attack: [['Adds 25 to 40 Fire damage to Attacks'], ['Adds 25 to 40 Fire damage to Attacks', RES]],
+    boots: [['35% increased Movement Speed'], ['35% increased Movement Speed', RES], ['30% increased Movement Speed', RES2]], shield: [['+150 to maximum Life'], ['+150 to maximum Life', RES]],
+    focus: [['+1 to Level of all Spell Skills']], belt: [[RES], ['+150 to maximum Life', RES], ['+130 to maximum Life', RES2]], ring_attack: [['Adds 25 to 40 Fire damage to Attacks'], ['Adds 25 to 40 Fire damage to Attacks', RES]],
     ring_caster: [['36% increased Cold Damage'], ['36% increased Cold Damage', '19% increased Cast Speed']], amulet: [['+3 to Level of all Projectile Skills'], ['+3 to Level of all Projectile Skills', '+48 to Spirit']],
     quiver: [['Adds 13 to 24 Physical Damage to Attacks']], wand: [['+3 to Level of all Spell Skills']], staff: [['+4 to Level of all Spell Skills']], sceptre: [['+4 to Level of all Minion Skills']]
   };
   const startsOf = d => STARTS[d.id] || [[PHYS]];
+  const startKeys = d => startsOf(d).map((_, i) => i).concat('w');
   const startText = (d, lines) => 'Item Class: ' + d.cls + '\nRarity: Magic\n' + d.base + '\n--------\nItem Level: ' + ILVL + '\n--------\n' + lines.join('\n');
   const parsed = new Map();
   /** The start item and its pool, or null when a line is not a mod of this base. */
@@ -37,6 +40,8 @@
   }
   /** The trade search for a start item: Magic, item level, its mods at the low end of their tiers, the other side free. */
   function startSpec(d, k, maxPrice) {
+    const own = /^(Rings|Amulets|Belts|Quivers)$/.test(d.cls) ? d.tradeCategory : null, cls = d.cls === 'Shields' ? 'Tower Shields' : d.cls;
+    if (k === 'w') return { itemClass: cls, tradeCategory: own, baseType: d.base, rarity: 'Normal', rarityOption: 'normal', craftBase: true, ilvlMin: ILVL, maxPrice: maxPrice || null, flags: {}, properties: [], mods: [] };
     const p = itemOf(d, k); if (!p) return null;
     const mods = p.item.mods.map((m, i) => {
       const f = p.pool.families.find(x => x.id === m.family), t = f && f.tiers.find(x => x.tier === m.tier); let n = 0;
@@ -44,18 +49,21 @@
       return { index: i, lines, text: lines.join(' / '), side: m.side, exact: true };
     });
     const free = mods.length > 1 ? null : mods[0].side === 'Prefix' ? 'Suffix' : 'Prefix';
-    return { itemClass: d.cls === 'Shields' ? 'Tower Shields' : d.cls, tradeCategory: /^(Rings|Amulets|Belts|Quivers)$/.test(d.cls) ? d.tradeCategory : null, baseType: d.base, rarity: 'Magic', rarityOption: 'magic', ilvlMin: ILVL, emptySide: free, maxPrice: maxPrice || null, flags: {}, properties: [], mods };
+    return { itemClass: d.cls === 'Shields' ? 'Tower Shields' : d.cls, tradeCategory: /^(Rings|Amulets|Belts|Quivers)$/.test(d.cls) ? d.tradeCategory : null, baseType: d.base, rarity: 'Magic', rarityOption: 'magic', craftBase: true, ilvlMin: ILVL, emptySide: free, maxPrice: maxPrice || null, flags: {}, properties: [], mods };
   }
 
   // ------------------------------------------------------------------ measured prices
+  /** The built-in prices of one type as a stored trade check. */
+  function packRecord(d, league) {
+    const P = PCL.TradePack, c = P && (!league || P.league === league) && P.classes[d.id]; if (!c) return null;
+    const x = a => ({ chaos: a[0], total: a[1], sample: Math.min(10, a[1]) }), rec = { at: Date.parse(P.at), rev: d.rev || 1, base: x(c.base), claims: {}, combos: {}, starts: {} };
+    for (const g of ['claims', 'combos', 'starts']) for (const k in c[g] || {}) rec[g][k] = x(c[g][k]); return rec;
+  }
   /** { r (judged), source: 'own' | 'pack', at } or null. */
   function pricesOf(d, own, league, now) {
     const t = now || Date.now();
     if (own && (!league || !own.league || own.league === league)) { const r0 = own.classes[d.id], r = r0 && t - r0.at < MAX_AGE ? CV.judge(d, r0) : null; if (r && r.base.chaos !== null && r.base.sample >= 3) return { r, source: 'own', at: r.at }; }
-    const P = PCL.TradePack, c = P && (!league || P.league === league) && P.classes[d.id]; if (!c) return null;
-    const x = a => ({ chaos: a[0], total: a[1], sample: Math.min(10, a[1]) }), rec = { at: Date.parse(P.at), rev: d.rev || 1, base: x(c.base), claims: {} };
-    for (const k in c.claims) rec.claims[k] = x(c.claims[k]);
-    return { r: CV.judge(d, rec), source: 'pack', at: rec.at };
+    const rec = packRecord(d, league); return rec ? { r: CV.judge(d, rec), source: 'pack', at: rec.at } : null;
   }
 
   // ------------------------------------------------------------------ an item as numbers
@@ -118,6 +126,29 @@
   }
   /** Iron Runes count in the trade site's defence search: +18% per socket of armour, as in the app's own final step. */
   const RUNE = { orb: 'artificer_s_orb', rune: 'greater_iron_rune', inc: 18 }, socketsOf = cls => (cls === 'Body Armours' ? 2 : /^(Helmets|Gloves|Boots|Shields)$/.test(cls) ? 1 : 0);
+  /**
+   * Rolling the start item on white bases: Transmutation until a wanted mod lands, then Augmentation for the other one; a miss is thrown away.
+   * → [{ bases, currency, t, a }] for every pair of orbs, the worse end of the undocumented weights; the price of a white base comes later.
+   */
+  function makeOf(d, k, price) {
+    const p = itemOf(d, k), want = p.item.mods.map(m => ({ f: p.pool.families.find(x => x.id === m.family), tier: m.tier, side: m.side })), out = [];
+    const total = (min, hi, only, not) => p.pool.families.reduce((s, f) => (only && f.side !== only) || (not && (f === not || (f.group && f.group === not.group))) ? s : s + f.tiers.reduce((a, t, i) => a + (t.ilvl <= ILVL && t.ilvl >= min ? Odds.weight(f, i, d.cls)[hi] : 0), 0), 0);
+    const hit = (w, min, hi) => w.f.tiers.reduce((a, t, i) => a + (t.ilvl <= ILVL && t.ilvl >= min && t.tier <= w.tier ? Odds.weight(w.f, i, d.cls)[hi] : 0), 0);
+    if (/^(Wands|Staves|Sceptres|Foci)$/.test(d.cls)) return out;
+    for (const t of ['transmute', 'greater-transmute', 'perfect-transmute']) {
+      const T = price(t), mt = lvl(t); if (T === null) continue;
+      for (const a of want.length > 1 ? ['augment', 'greater-augment', 'perfect-augment'] : [null]) {
+        const A = a ? price(a) : 0, ma = a ? lvl(a) : 0; if (A === null) continue; let bases = 0, currency = 0;
+        for (const hi of [0, 1]) {
+          const all = total(mt, hi); if (!all) { bases = Infinity; break; } const q = want.map(w => hit(w, mt, hi) / all); let ok = q[0], cost = T;
+          if (a) { const second = (x, y) => { const n = total(ma, hi, x.side, y.f); return n ? hit(x, ma, hi) / n : 0; }; ok = q[0] * second(want[1], want[0]) + q[1] * second(want[0], want[1]); cost += (q[0] + q[1]) * A; }
+          if (!(ok > 0)) { bases = Infinity; break; } if (1 / ok > bases) { bases = 1 / ok; currency = cost / ok; }
+        }
+        if (isFinite(bases)) out.push({ bases, currency, t, a });
+      }
+    }
+    return out;
+  }
   const isRegal = id => RG.includes(id);
   /** The route as countable components — for the cost and for the text. */
   function partsOf(r, k, d) {
@@ -181,7 +212,7 @@
   }
 
   /**
-   * One item type. o: { book, manual, own (stored trade check), league, now, basePrices: { 'helmet|0': Chaos } }.
+   * One item type. o: { book, manual, own (stored trade check), league, now, live, basePrices } — see settle().
    * state: ok · no-price (not checked on the trade) · no-currency (no poe.ninja prices) · no-odds (caster weapons: nobody measured Prefix weights) · no-plan.
    */
   function evaluate(d, o) {
@@ -190,6 +221,8 @@
     out.source = m.source; out.at = m.at; out.normal = m.r.base.chaos;
     const tiers = [{ id: 'base', label: d.profileLabel, chaos: m.r.base.chaos, need: compile(d, null) }];
     for (const cl of d.claims) { const x = m.r.claims[cl.id]; if (x && x.chaos > m.r.base.chaos && x.sample >= 3) tiers.push({ id: cl.id, label: cl.label, chaos: x.chaos, need: compile(d, cl) }); }
+    for (const cb of d.combos || []) { const x = m.r.combos && m.r.combos[cb.id]; if (x && x.chaos > m.r.base.chaos && x.sample >= 3) tiers.push({ id: cb.id, label: cb.label, chaos: x.chaos, need: compile(d, cb) }); }
+    out.full = (d.combos || []).every(cb => m.r.combos && m.r.combos[cb.id]);
     tiers.sort((a, b) => b.chaos - a.chaos); if (tiers[0].id !== 'base') out.best = { label: tiers[0].label, chaos: tiers[0].chaos };
     if (/^(Wands|Staves|Sceptres|Foci)$/.test(d.cls)) { out.state = 'no-odds'; return out; }
     const memo = new Map(), price = id => { if (!memo.has(id)) { const r = Data.currency(id) || Data.omen(id) || Data.essence(id) || Data.bone(id), u = r && o.book && o.book.sets.length ? Prices.unitPrice(o.book, { id, name: r.name, type: 'currency', qty: 1 }, o.manual) : null; memo.set(id, u ? u.chaos : null); } return memo.get(id); };
@@ -198,22 +231,38 @@
       const p = itemOf(d, k); if (!p) return;
       const M = model(d, p, tiers), route = search(M, k, price); if (!route) return;
       const a = play(M, k, route, price, RUNS, 9, false), b = play(M, k, route, price, RUNS, 9, true), low = a.net <= b.net ? a : b, high = low === a ? b : a;
-      const key = d.id + '|' + k, typed = o.basePrices && o.basePrices[key], meas = m.r.starts && m.r.starts[k], base = typed && typeof typed.chaos === 'number' ? typed.chaos : meas && meas.chaos !== null && meas.sample >= 3 ? meas.chaos : null;
-      out.options.push({ k, lines, route, noRune: !route.rune && socketsOf(d.cls) > 0, parts: partsOf(route, k, d), cost: low.cost, ev: { lo: low.ev, hi: high.ev }, limit: Math.max(0, low.net), base, baseFrom: typed ? 'typed' : base !== null ? 'trade' : null,
-        profit: { lo: low.net - (base || 0), hi: high.net - (base || 0), beforeBase: base === null }, pays: low.nets.filter(z => z > (base || 0)).length / RUNS,
+      out.options.push({ k, lines, route, noRune: !route.rune && socketsOf(d.cls) > 0, parts: partsOf(route, k, d), cost: low.cost, ev: { lo: low.ev, hi: high.ev }, net: { lo: low.net, hi: high.net }, limit: Math.max(0, low.net), make: makeOf(d, k, price),
         outcomes: tiers.map((t, i) => ({ label: t.label, chaos: t.chaos, share: low.hit[i] })).concat([{ label: null, chaos: 0, share: low.hit[tiers.length] }]) });
     });
     if (!out.options.length) { out.state = 'no-plan'; return out; }
-    for (const q of out.options) q.risk = q.limit <= 0 ? 'loss' : q.pays >= 0.5 ? 'low' : q.pays >= 0.2 ? 'mid' : 'high';
-    const mid = q => q.profit.lo + q.profit.hi, known = out.options.filter(q => q.base !== null).sort((a, b) => mid(b) - mid(a)), simple = out.options.filter(q => q.limit > 0);
-    // a known base price decides; else the base that leaves the most room, else the best of the bad
-    out.pick = known.length && known[0].profit.lo > 0 ? known[0].k : simple.length ? simple.sort((a, b) => b.limit - a.limit)[0].k : out.options.slice().sort((a, b) => mid(b) - mid(a))[0].k;
-    return out;
+    out.starts = {}; const fresh = (o.now || Date.now()) - m.at < 3 * 864e5; for (const k of startKeys(d)) { const x = fresh && m.r.starts && m.r.starts[k]; if (x && !x.error) out.starts[k] = { chaos: x.chaos, total: x.total, at: m.at, url: x.url || null }; }
+    return settle(out, o);
+  }
+  /**
+   * Puts real base prices into a calculated row — no new simulation. o: { live: { 'boots|1': { chaos, total, at, url } }, basePrices, now }.
+   * status: 'pays' — profit even at the lower estimate · 'check' — a base may be cheap enough, its price is not known · 'loss'.
+   */
+  function settle(r, o) {
+    const now = o.now || Date.now(), at = k => { const x = o.live && o.live[r.id + '|' + k]; return x && now - x.at < BUY_AGE ? x : r.starts[k] || null; }, white = at('w');
+    r.white = white;
+    for (const q of r.options) {
+      const typed = o.basePrices && o.basePrices[r.id + '|' + q.k], buy = at(q.k); q.buy = buy; q.own = null;
+      if (white && white.chaos !== null) for (const v of q.make) { const c = v.bases * white.chaos + v.currency; if (!q.own || c < q.own.chaos) q.own = { chaos: c, bases: v.bases, currency: v.currency, t: v.t, a: v.a }; }
+      const list = typed && typeof typed.chaos === 'number' ? [['typed', typed.chaos]] : [buy && buy.chaos !== null ? ['buy', buy.chaos] : null, q.own ? ['make', q.own.chaos] : null].filter(Boolean).sort((a, b) => a[1] - b[1]);
+      q.base = list.length ? list[0][1] : null; q.baseFrom = list.length ? list[0][0] : null;
+      q.open = !(typed && typeof typed.chaos === 'number') && !buy && q.limit >= 0.1; // the market was not asked yet, and it could still be cheap enough
+      q.profit = { lo: q.net.lo - (q.base || 0), hi: q.net.hi - (q.base || 0), beforeBase: q.base === null };
+      q.pays = q.outcomes.filter(x => x.chaos > q.cost + (q.base || 0)).reduce((a, x) => a + x.share, 0);
+      q.risk = q.limit <= 0 || (q.base !== null && q.profit.lo <= 0) ? 'loss' : q.pays >= 0.5 ? 'low' : q.pays >= 0.2 ? 'mid' : 'high';
+    }
+    const mid = q => q.profit.lo + q.profit.hi, win = r.options.filter(q => q.base !== null && q.profit.lo > 0).sort((a, b) => mid(b) - mid(a)), open = r.options.filter(q => q.open).sort((a, b) => b.limit - a.limit), known = r.options.filter(q => q.base !== null && q.limit > 0).sort((a, b) => mid(b) - mid(a));
+    const q = win[0] || open[0] || known[0] || r.options.slice().sort((a, b) => b.net.hi - a.net.hi)[0]; r.pick = q.k; r.status = win[0] ? 'pays' : open[0] ? 'check' : 'loss';
+    return r;
   }
   const picked = r => r.options.find(q => q.k === r.pick) || null;
-  const score = r => { const q = picked(r); return q ? (q.limit > 0 ? 1e6 : 0) + (q.profit.beforeBase ? q.limit / 2 : (q.profit.lo + q.profit.hi) / 2) : r.state === 'no-price' ? -2e6 : -1e6; }; // an unknown base price: half of the room is assumed to go to the seller — for the order only
+  const score = r => { const q = r.options && r.options.length ? picked(r) : null; if (!q) return r.state === 'no-price' ? -3e6 : -2e6; return r.status === 'pays' ? 2e6 + (q.profit.lo + q.profit.hi) / 2 : r.status === 'check' ? 1e6 + q.limit : q.base !== null ? q.profit.hi : -1e6 + q.net.hi; };
   const order = rows => rows.slice().sort((a, b) => score(b) - score(a));
   function rank(o, onRow) { const rows = []; for (const d of CV.CLASSES) { rows.push(evaluate(d, o)); if (onRow) onRow(rows.length, CV.CLASSES.length); } return order(rows); }
-  PCL.Radar = { STARTS, ILVL, startsOf, startText, itemOf, startSpec, pricesOf, compile, model, play, search, partsOf, choices, evaluate, picked, order, rank };
+  PCL.Radar = { STARTS, ILVL, startsOf, startKeys, makeOf, settle, packRecord, startText, itemOf, startSpec, pricesOf, compile, model, play, search, partsOf, choices, evaluate, picked, order, rank };
   if (typeof module !== 'undefined' && module.exports) module.exports = PCL.Radar;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

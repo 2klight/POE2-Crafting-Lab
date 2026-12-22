@@ -281,6 +281,7 @@
     const filtersObj = { type_filters: { filters: { rarity: { option: item.rarityOption || 'nonunique' } } } };
     // 7.0.0, crafting bases: item level, a free slot on the other side (when the site lists that pseudo stat) and a price limit in one currency
     if (item.ilvlMin) filtersObj.type_filters.filters.ilvl = { min: item.ilvlMin };
+    if (item.craftBase && !o.noMisc) filtersObj.misc_filters = { filters: { corrupted: { option: 'false' } } }; // a corrupted base cannot be crafted
     if (item.emptySide && index.empty && index.empty[item.emptySide]) { let g = stats.find(x => x.type === 'and'); if (!g) { g = { type: 'and', filters: [] }; stats.unshift(g); } g.filters.push({ id: index.empty[item.emptySide], disabled: false, value: { min: 1 } }); }
     if (item.maxPrice && item.maxPrice.amount > 0) filtersObj.trade_filters = { filters: { price: { option: item.maxPrice.currency, max: item.maxPrice.amount } } };
     if (Object.keys(equipment).length) filtersObj.equipment_filters = { filters: equipment };
@@ -380,7 +381,7 @@
       if (!res.ok) throw Object.assign(new Error((json && (json.message || json.error)) || 'HTTP ' + res.status), { code: res.status === 429 ? 'rate_limited' : 'http', status: res.status, retryAfter: json && json.retryAfter, upstream: json && json.status });
       return json;
     }
-    let equipOK = true, sumsOK = true; // set false once the trade site refuses equipment filters / Weighted Sum groups
+    let equipOK = true, sumsOK = true, miscOK = true; // set false once the trade site refuses equipment filters / Weighted Sum groups
     async function check(item, ctx) {
       const key = (ctx.fingerprint || '') + '|' + (ctx.ninjaLeague || '');
       if (!ctx.force && memo.has(key)) return memo.get(key);
@@ -391,9 +392,9 @@
         const league = chooseLeague(leagues, ctx.ninjaLeague);
         if (!league) throw Object.assign(new Error('no league'), { code: 'no-league' });
         let status = 'securable'; // PoE 2 trade: instant buyout listings (asking prices you can actually buy at)
-        const qo = { status, junk: ctx.junk || null, equipment: equipOK, legacy: !sumsOK };
+        const qo = { status, junk: ctx.junk || null, equipment: equipOK, legacy: !sumsOK, noMisc: !miscOK };
         let q = buildQuery(item, stats, qo);
-        if (!q.used.length && !q.groupsUsed.length && !Object.keys(q.equipment || {}).length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
+        if (!item.craftBase && !q.used.length && !q.groupsUsed.length && !Object.keys(q.equipment || {}).length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
         const post = async body => {
           try { return await call('/api/trade/price', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league, query: body.query, fetch: 10 }) }); }
           catch (e) { e.searchUrl = manualUrl(league, body.query); throw e; }
@@ -405,7 +406,8 @@
           try { r = await post(q); }
           catch (e) {
             if (e.code !== 'http' || tries >= 2 || !(e.upstream === 400 || /invalid|unknown|option|filter|query|complex/i.test(e.message || ''))) throw e; // only a refused query is retried
-            if (item.tradeCategory && !qo.noCategory) qo.noCategory = true;
+            if (item.craftBase && !qo.noMisc) { miscOK = false; qo.noMisc = true; }
+            else if (item.tradeCategory && !qo.noCategory) qo.noCategory = true;
             else if (/status/i.test(e.message) && qo.status !== 'online') qo.status = status = 'online';
             else if (Object.keys(q.equipment || {}).length) { equipOK = false; qo.equipment = false; }
             else if ((q.buckets || []).length && !qo.legacy) { sumsOK = false; qo.legacy = true; }
@@ -427,7 +429,7 @@
       if (!stats) stats = statIndex(await call('/api/trade/stats'));
       if (!leagues) leagues = await call('/api/trade/leagues');
       const league = chooseLeague(leagues, ctx && ctx.ninjaLeague); if (!league) throw Object.assign(new Error('no league'), { code: 'no-league' });
-      const q = buildQuery(item, stats, { status: 'securable' }); if (!q.used.length) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
+      const q = buildQuery(item, stats, { status: 'securable', noMisc: !miscOK }); if ((item.mods || []).length && (!q.used.length || q.skipped.length)) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
       return { url: manualUrl(league, q.query), skipped: q.skipped, league };
     }
     return { available: !!token, check, link, _state: () => ({ stats: !!stats, leagues: !!leagues }) };

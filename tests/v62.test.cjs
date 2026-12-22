@@ -90,7 +90,7 @@ const memory = () => { const m = {}; return { getItem: k => (k in m ? m[k] : nul
   await at('V62-V-5 an interrupted check goes on: finished mods are not searched again', async () => {
     const d = CV.CLASSES.find(x => x.id === 'belt'); let part = null, asked = []; const mk = stop => async (s, k) => { const id = k.split('|')[2]; if (id === stop) throw Object.assign(new Error('x'), { code: 'cancelled' }); asked.push(id); return { chaos: id === 'base' ? 10 : 40, total: 9, sample: 9 }; };
     await assert.rejects(CV.run(d, { check: mk('str'), onPart: r => { part = JSON.parse(JSON.stringify(r)); }, sleep: async () => {} })); assert.deepEqual(Object.keys(part.claims), ['life', 'res']); assert.equal(CV.judge(d, part).done, false);
-    asked = []; const r = await CV.run(d, { check: mk(null), have: part, sleep: async () => {} }); assert.deepEqual(asked, ['str']); assert.equal(r.done, true);
+    asked = []; const r = await CV.run(d, { check: mk(null), have: part, sleep: async () => {} }); assert.deepEqual(asked, ['str', 'life+res', 'life+res+res3']); assert.equal(r.done, true);
   });
   test('V62-V-6 Attack Speed on gloves and quivers is the character stat, on weapons the local one; defence of armour stays local', () => {
     const idx = PCL.PriceCheck.statIndex({ result: [{ id: 'explicit', entries: [{ id: 'explicit.as', text: '#% increased Attack Speed' }, { id: 'explicit.as_l', text: '#% increased Attack Speed (Local)' }, { id: 'explicit.es', text: '#% increased Energy Shield' }, { id: 'explicit.es_l', text: '#% increased Energy Shield (Local)' }] }] });

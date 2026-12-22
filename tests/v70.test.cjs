@@ -31,14 +31,36 @@ test('V70-R-3 a missing price is never 0: no trade prices, no currency prices, c
   const x = ev('belt', { book: Prices.createBook('T', {}) }); assert.equal(x.state, 'no-currency'); assert.equal(x.pick, null);
   const own = { league: L, classes: { wand: { at: NOW - 864e5, base: { chaos: 10, total: 50, sample: 9 }, claims: {} } } }; assert.equal(ev('wand', { own }).state, 'no-odds');
 });
-test('V70-R-4 the ranking adds up: chances sum to 1, the limit is the lower estimate, the same input gives the same answer', () => {
+test('V70-R-4 the calculation adds up: chances sum to 1, the limit is the lower estimate, the same input gives the same answer', () => {
   const a = ev('belt'), b = ev('belt', {}); assert.deepEqual(a, b); assert.equal(a.state, 'ok');
-  for (const q of a.options) { assert.ok(Math.abs(q.outcomes.reduce((t, x) => t + x.share, 0) - 1) < 1e-9); assert.ok(q.profit.lo <= q.profit.hi + 1e-9); assert.ok(Math.abs(q.limit - Math.max(0, q.profit.lo)) < 1e-9); assert.equal(q.profit.beforeBase, true); assert.ok(q.cost > 0); }
-  assert.equal(Radar.picked(a).limit, Math.max(...a.options.map(q => q.limit)));
+  for (const q of a.options) { assert.ok(Math.abs(q.outcomes.reduce((t, x) => t + x.share, 0) - 1) < 1e-9); assert.ok(q.net.lo <= q.net.hi + 1e-9); assert.ok(Math.abs(q.limit - Math.max(0, q.net.lo)) < 1e-9); }
 }, true);
-test('V70-R-5 a typed base price turns the limit into a profit', () => {
-  const free = ev('belt'), k = free.pick, q0 = Radar.picked(free), r = ev('belt', { basePrices: { ['belt|' + k]: { chaos: 0.5 } } }), q = r.options.find(x => x.k === k);
-  assert.equal(q.base, 0.5); assert.equal(q.baseFrom, 'typed'); assert.ok(Math.abs(q.profit.lo - (q0.profit.lo - 0.5)) < 1e-9); assert.equal(q.limit, q0.limit); assert.ok(q.pays <= q0.pays);
+const live = o => { const out = {}; for (const [k, v] of Object.entries(o)) out[k] = { chaos: v, total: 9, at: NOW }; return { now: NOW, live: out }; };
+test('V701-B-1 a base without a known price is never recommended; a dear one is a loss, whatever the limit says', () => {
+  const r = JSON.parse(JSON.stringify(ev('boots'))), q = k => r.options.find(x => x.k === k); assert.ok(q(1).limit > 1);
+  Radar.settle(r, { now: NOW }); assert.equal(r.status, 'check'); assert.equal(Radar.picked(r).base, null);
+  const all = {}; r.options.forEach(x => { all['boots|' + x.k] = 90; }); Radar.settle(r, live(all)); assert.equal(r.status, 'loss'); assert.equal(Radar.picked(r).base, 90); assert.ok(Radar.picked(r).profit.hi < 0); // the user's case: limit 8.6, real price 90
+  Radar.settle(r, live(Object.assign(all, { 'boots|1': 1 }))); assert.equal(r.status, 'pays'); assert.equal(r.pick, 1); assert.ok(Math.abs(Radar.picked(r).profit.lo - (q(1).limit - 1)) < 1e-9);
+  const old = live({ 'boots|1': 1 }); old.live['boots|1'].at = NOW - 13 * 3600e3; Radar.settle(r, old); assert.equal(r.status, 'check'); // yesterday's price is no price
+}, true);
+test('V701-B-2 nothing for sale is not "free": the base stays unknown unless it can be made', () => {
+  const r = JSON.parse(JSON.stringify(ev('boots'))), l = { now: NOW, live: {} }; r.options.forEach(x => { l.live['boots|' + x.k] = { chaos: null, total: 0, at: NOW }; }); Radar.settle(r, l);
+  assert.notEqual(r.status, 'pays'); assert.ok(r.options.every(x => x.base === null && !x.open)); assert.equal(r.status, 'loss');
+}, true);
+test('V701-B-3 rolling the base on white items: two mods cost far more than one, the cheaper way is taken, a typed price wins', () => {
+  const r = JSON.parse(JSON.stringify(ev('boots'))); Radar.settle(r, live({ 'boots|w': 0.1, 'boots|1': 90 })); const one = r.options[0], two = r.options[1];
+  assert.ok(one.own.chaos > 0 && two.own.chaos > one.own.chaos * 5, one.own.chaos + ' ' + two.own.chaos); assert.equal(two.baseFrom, two.own.chaos < 90 ? 'make' : 'buy'); assert.equal(two.base, Math.min(90, two.own.chaos)); assert.equal(one.baseFrom, 'make');
+  Radar.settle(r, Object.assign(live({ 'boots|1': 90 }), { basePrices: { 'boots|1': { chaos: 2 } } })); assert.equal(r.options[1].base, 2); assert.equal(r.options[1].baseFrom, 'typed');
+}, true);
+test('V701-B-4 order: crafts that pay first, unknown bases next, losses last', () => {
+  const mk = (id, f) => { const r = JSON.parse(JSON.stringify(ev(id))); Radar.settle(r, f); return r; }, all = v => { const x = {}; for (let k = 0; k < 5; k++) { x['boots|' + k] = v; x['belt|' + k] = v; } return x; };
+  const o = Radar.order([mk('belt', live(all(90))), { id: 'bow', state: 'no-price', options: [] }, mk('boots', live(all(0.1)))]); assert.deepEqual(o.map(r => r.id), ['boots', 'belt', 'bow']); assert.equal(o[0].status, 'pays'); assert.equal(o[1].status, 'loss');
+}, true);
+test('V701-C-1 strong finished items: several claims in one search, their price reaches the ranking', () => {
+  const d = D('boots'), cb = d.combos.find(x => x.id === 'ms+life+res'), sp = CV.specOf(d, cb); assert.deepEqual(sp.mods.map(m => m.text), ['35% increased Movement Speed', '+60% to Fire Resistance', '+110 to maximum Life', '+38% to Lightning Resistance']);
+  for (const x of CV.CLASSES) { assert.ok(x.combos.length >= 1, x.id); for (const y of x.combos) assert.ok(y.all.every(Boolean) && !/undefined/.test(y.label.uk), x.id + ' ' + y.id); }
+  const rec = Radar.packRecord(d, L); rec.at = NOW - 36e5; rec.combos[cb.id] = { chaos: 400, total: 20, sample: 9 }; rec.combos['ms+res'] = { chaos: 120, total: 90, sample: 9 };
+  const a = ev('boots'), b = ev('boots', { own: { league: L, classes: { boots: rec } } }); assert.equal(a.full, false); assert.equal(b.full, true); assert.equal(b.best.chaos, 400); assert.ok(b.options[1].limit > a.options[1].limit * 1.5, a.options[1].limit + ' → ' + b.options[1].limit);
 }, true);
 test('V70-R-6 a finished item is priced only by searches it satisfies; more increased defence helps', () => {
   const d = D('helmet'), p = Radar.itemOf(d, 0), M = Radar.model(d, p, [{ id: 'base', chaos: 16, need: Radar.compile(d, null) }]), x = new Float64Array(M.n);
@@ -47,7 +69,7 @@ test('V70-R-6 a finished item is priced only by searches it satisfies; more incr
 }, true);
 test('V70-R-7 cheaper currency never makes a craft worse', () => {
   const half = JSON.parse(JSON.stringify(sets)); for (const s of Object.values(half)) for (const i of s.items) if (i.id !== 'divine' && i.chaos !== null) i.chaos /= 2;
-  const a = Radar.picked(ev('belt')).limit, b = Radar.picked(ev('belt', { book: Prices.createBook('T', half) })).limit; assert.ok(b >= a - 0.15, a + ' → ' + b);
+  const a = ev('belt').options[1].limit, b = ev('belt', { book: Prices.createBook('T', half) }).options[1].limit; assert.ok(b >= a - 0.15, a + ' → ' + b);
 }, true);
 test('V70-S-1 the base search: Magic, item level 82, low end of the tier, free other side, price limit in one currency', () => {
   const idx = PC.statIndex({ result: [{ id: 'pseudo', entries: [{ id: 'pseudo.empty_s', text: '# Empty Suffix Modifiers' }, { id: 'pseudo.empty_p', text: '# Empty Prefix Modifiers' }] }, { id: 'explicit', entries: [{ id: 'explicit.es', text: '#% increased Energy Shield' }, { id: 'explicit.es_l', text: '#% increased Energy Shield (Local)' }] }] });
@@ -55,6 +77,7 @@ test('V70-S-1 the base search: Magic, item level 82, low end of the tier, free o
   assert.equal(q.type, 'Ancestral Tiara'); assert.equal(f.type_filters.filters.rarity.option, 'magic'); assert.equal(f.type_filters.filters.ilvl.min, 82); assert.deepEqual(f.trade_filters.filters.price, { option: 'chaos', max: 5.2 });
   const s = q.stats.flatMap(g => g.filters); assert.equal(s.find(x => x.id === 'explicit.es_l').value.min, 92); assert.equal(s.find(x => x.id === 'pseudo.empty_s').value.min, 1); assert.ok(!s.some(x => x.id === 'pseudo.empty_p')); assert.ok(!f.equipment_filters);
   const two = PC.buildQuery(Radar.startSpec(D('helmet'), 1), idx, {}).query.query; assert.ok(!two.stats.flatMap(g => g.filters).some(x => /empty/.test(x.id))); assert.ok(!two.filters.trade_filters);
+  const w = PC.buildQuery(Radar.startSpec(D('helmet'), 'w'), idx, {}).query.query; assert.equal(w.filters.type_filters.filters.rarity.option, 'normal'); assert.equal(w.stats.length, 0); assert.equal(f.misc_filters.filters.corrupted.option, 'false');
   assert.equal(PC.buildQuery(CV.specOf(D('helmet'), null), idx, {}).query.query.filters.type_filters.filters.rarity.option, 'nonunique');
 }, true);
 test('V70-G-1 one word for the overlay: measured prices win over the grade, closed items are sold, weak ones dropped', () => {

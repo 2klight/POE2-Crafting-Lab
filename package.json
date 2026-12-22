@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "7.0.1 — Рейтинг «Що крафтити сьогодні» рахує справжню ціну бази. У 7.0.0 він показував лише межу, до якої базу вигідно купувати, і радив крафт, навіть якщо такі бази коштують удесятеро дорожче. Тепер застосунок перевіряє ціну бази на трейді, порівнює її з варіантом «зробити самому з білих баз» і радить лише те, що справді окупається. Невигідні крафти показано окремо з поясненням. Кнопка «Уточнити ціни» додає ціни сильних готових предметів із кількома добрими модами.",
+      "en": "7.0.1 — The “What to craft today” ranking uses the real price of the base. In 7.0.0 it showed only the most a base is worth paying for, and recommended a craft even when such bases cost ten times more. Now the app checks the base price on the trade, compares it with rolling the base yourself on white items, and recommends only what really pays. Crafts that lose money are listed apart, with the reason. “Refine prices” adds the prices of strong finished items with several good mods."
+    },
     {
       "uk": "7.0.0 — Що крафтити сьогодні. Новий рейтинг показує, яку Magic-базу купити, за яким маршрутом її закінчити, скільки коштує валюта і скільки максимум варто заплатити за базу. Кнопка «Знайти базу» відкриває трейд із готовим пошуком і лімітом ціни. На стартовому екрані — прибуток за тиждень, незакінчені крафти й курси, що змінилися. На картці предмета видно, які моди роблять ціну, а які — сміття. Оверлей відповідає одним словом: крафтити, продати чи кинути. У налаштуваннях можна зібрати власну палітру: шість кольорів через RGB, готові й випадкові набори, код, щоб поділитися.",
       "en": "7.0.0 — What to craft today. A new ranking shows which Magic base to buy, by which route to finish it, what the currency costs and the most a base is worth paying for. “Find a base” opens the trade with a ready search and a price limit. The start screen has the week's profit, unfinished crafts and prices on the move. The item card shows which mods make the price and which are junk. The overlay answers with one word: craft, sell or drop it. In Settings you can build your own palette: six colours by RGB, ready and random sets, and a code to share."

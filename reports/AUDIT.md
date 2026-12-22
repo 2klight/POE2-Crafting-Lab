@@ -239,3 +239,5 @@ Live verification (2026-12-21, one search): robe query (elemental ≥ 59, chaos 
 | 110 | "Invest" (grade A) next to "Sell now" (market) for the same item | Measured prices win: `Profit.signal`. V70-G-1 |
 | 111 | One-mod bases at the plan's default currency lose money at the measured prices | radar.js searches routes; two-mod bases with a buying limit. V70-R-4…7 |
 | 112 | `--g18` was used but never defined | Removed; V70-C-1 compares the tokens of styles.css with palette.js |
+| 113 | "What to craft today" ranked crafts by the most a base is worth, never by what it costs: boots with a limit of 8.6 Chaos were first while such bases sold for 90 (user report 22 Dec) | `Radar.settle`: a craft is recommended only with a known base price (trade search or rolling it on white bases). V701-B-1…4, TODAY 1–2 |
+| 114 | Finished items were priced by one extra mod only, so strong combinations were undervalued | `combos` in classvalue.js, "Refine prices". V701-C-1, TODAY 5 |

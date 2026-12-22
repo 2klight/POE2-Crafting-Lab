@@ -113,19 +113,32 @@
       claims: [c('skill', P, 'skill_level', '+4 to Level of all Minion Skills', '+4 Minion Skills', '+4 Minion Skills'), c('mlife', S, 'life', 'Minions have 45% increased maximum Life', 'Life міньйонів', 'Minion Life')] }
   ];
 
+  /**
+   * Strong finished items (7.0.1): several claims at once. One extra mod on a weak profile is cheap; crafters are paid for the combination,
+   * and a good Magic base is priced by it. Used by the ranking (radar.js) and shown in the table; they do not change the mod ranks.
+   */
+  const RES3 = c('res3', S, 'res', '+38% to Cold Resistance', 'третій опір', 'a third resistance');
+  const COMBOS = { body_es: [['spirit', 'res'], ['def', 'res']], body_ev: [['spirit', 'res'], ['life', 'res']], helmet: [['def', 'res'], ['crit', 'res']], gloves: [['dmg3', 'skill'], ['aspd', 'skill']], boots: [['ms', 'res'], ['ms', 'life', 'res']], shield: [['maxres', 'res']], focus: [['cast', 'crit']],
+    belt: [['life', 'res'], ['life', 'res', 'res3']], ring_attack: [['dmg2', 'res'], ['dmg2', 'rarity', 'res']], ring_caster: [['cast', 'mana']], amulet: [['critd', 'spirit'], ['critd', 'allres']], quiver: [['bow', 'skill'], ['skill', 'aspd']], wand: [['skill', 'crit']], staff: [['skill', 'crit']], sceptre: [['skill', 'mlife']] };
+  for (const d of CLASSES) d.combos = (COMBOS[d.id] || [['dps', 'skill'], ['dps', 'crit']]).map(ids => {
+    const all = ids.map(i => (i === 'res3' ? RES3 : d.claims.find(x => x.id === i))), strip = s => s.replace(/^ще один /, '').replace(/^one more /, '');
+    return { id: ids.join('+'), all, label: L(all.map((x, i) => (i ? strip(x.label.uk) : x.label.uk)).join(', '), all.map((x, i) => (i ? strip(x.label.en) : x.label.en)).join(', ')) };
+  });
+
   // ------------------------------------------------------------------ trade check
   const KEY = 'pcl-classvalue-v1', MAX_AGE = 14 * 864e5;
   /** The profile item, optionally with one claimed mod, in the shape PriceCheck.buildQuery reads. */
   function specOf(d, claim) {
     const props = (d.profile.properties || []).slice(), lines = (d.profile.lines || []).slice();
-    if (claim && !claim.line) { // +25% of the finished number: physical DPS or the defence of the slot
-      const re = claim.id === 'dps' ? /^Physical Damage/ : /^(Energy Shield|Evasion Rating|Armour)/, i = props.findIndex(x => re.test(x)), v = Math.round(Number(props[i].match(/\d+/)[0]) * 1.25);
-      props[i] = claim.id === 'dps' ? 'Physical Damage: ' + v + '-' + v : props[i].replace(/\d+/, v);
-    }
-    else if (claim) {
+    const put = claim => {
+      if (!claim.line) { // +25% of the finished number: physical DPS or the defence of the slot
+        const re = claim.id === 'dps' ? /^Physical Damage/ : /^(Energy Shield|Evasion Rating|Armour)/, i = props.findIndex(x => re.test(x)), v = Math.round(Number(props[i].match(/\d+/)[0]) * 1.25);
+        props[i] = claim.id === 'dps' ? 'Physical Damage: ' + v + '-' + v : props[i].replace(/\d+/, v); return;
+      }
       const t = s => s.replace(/[\d.]+/g, '#'), same = lines.findIndex(x => t(x) === t(claim.line)); // a better roll of a profile mod replaces it
       if (same >= 0) lines[same] = claim.line; else lines.push(claim.line);
-    }
+    };
+    if (claim) (claim.all || [claim]).forEach(put);
     return { itemClass: d.cls === 'Shields' ? 'Tower Shields' : d.cls, tradeCategory: d.tradeCategory, baseType: d.base, rarity: 'Rare', quality: 20, flags: {}, properties: props, mods: lines.map((l, i) => ({ index: i, lines: [l], text: l, side: null })) };
   }
   const MIN_GAIN = 4; // Chaos: below that the difference is the noise of the cheapest listings
@@ -163,21 +176,24 @@
       delete r.skipped; delete r.noEquip;
       out.claims[cl.id] = r; if (o.onPart) o.onPart(out);
     }
-    // 7.0.0: what the crafting bases cost (radar.js) — the Magic item a player buys, one search per kind of base
-    const R = PCL.Radar; out.starts = Object.assign({}, old && o.have.starts);
-    for (let k = 0; R && k < R.startsOf(d).length; k++) {
-      if (out.starts[k] && out.starts[k].chaos !== null) continue; const spec = R.startSpec(d, k); if (!spec) { out.starts[k] = { chaos: null, total: 0, sample: 0, error: 'no-base' }; continue; }
-      let r; try { r = await ask(null, spec, k); } catch (e) { if (e.code === 'cancelled' || e.code === 'rate_limited') { if (o.onPart) o.onPart(out); throw e; } r = { chaos: null, total: 0, sample: 0, error: e.code || 'error' }; }
-      if ((r.skipped || []).length) r = { chaos: null, total: 0, sample: 0, error: 'no-stat' }; delete r.skipped; delete r.noEquip;
-      out.starts[k] = r; if (o.onPart) o.onPart(out);
-    }
+    const rest = async (map, id, claim, spec, isBad) => { // one more search; an unfinished run keeps what it has
+      if (map[id] && map[id].chaos !== null) return;
+      if (o.onStep) o.onStep(d, claim, 0);
+      let r; try { r = await ask(claim, spec, id); } catch (e) { if (e.code === 'cancelled' || e.code === 'rate_limited') { if (o.onPart) o.onPart(out); throw e; } r = { chaos: null, total: 0, sample: 0, error: e.code || 'error' }; }
+      if (isBad(r)) r = { chaos: null, total: 0, sample: 0, error: 'no-stat' }; delete r.skipped; delete r.noEquip;
+      map[id] = r; if (o.onPart) o.onPart(out);
+    };
+    out.combos = Object.assign({}, old && o.have.combos); out.starts = Object.assign({}, old && o.have.starts);
+    for (const cb of d.combos) await rest(out.combos, cb.id, cb, null, r => (r.skipped || []).length || (r.noEquip && cb.all.some(x => !x.line)));
+    // the crafting bases (radar.js): the Magic items a player buys and the white base
+    const R = PCL.Radar; if (R) for (const k of R.startKeys(d)) { const spec = R.startSpec(d, k); if (spec) await rest(out.starts, k, null, spec, r => (r.skipped || []).length); else out.starts[k] = { chaos: null, total: 0, sample: 0, error: 'no-base' }; }
     return judge(d, out);
   }
   const usable = (d, r) => !!(r && r.base && (r.rev || 1) === (d.rev || 1));
   /** Ratios, verdicts and the rank of every claim — always from the stored prices, so that records of 6.2.0 are read by the new rules. */
   function judge(d, r) {
     if (!usable(d, r)) return null;
-    const out = { at: r.at, rev: d.rev || 1, base: r.base, claims: {}, starts: r.starts || {} }; let top = 0;
+    const out = { at: r.at, rev: d.rev || 1, base: r.base, claims: {}, starts: r.starts || {}, combos: r.combos || {} }; let top = 0;
     for (const cl of d.claims) {
       const x = r.claims[cl.id]; if (!x) continue;
       const ratio = r.base.chaos > 0 && x.chaos > 0 ? Math.round(x.chaos / r.base.chaos * 100) / 100 : null, verdict = verdictOf(ratio, r.base.sample || 0, x.sample || 0, ratio === null ? undefined : x.chaos - r.base.chaos);
@@ -185,7 +201,7 @@
     }
     for (const x of Object.values(out.claims)) if (x.verdict !== 'few' && x.verdict !== 'cheap') x.rel = top > 0 ? Math.round(Math.max(0, Math.log(x.ratio)) / top * 100) / 100 : r.base.chaos >= MIN_GAIN ? 0 : null;
     for (const x of Object.values(out.claims)) if (x.verdict === 'yes' && x.rel !== null && x.rel < 0.4) x.verdict = 'weak'; // paid for, but far less than the best mod of this item
-    out.done = d.claims.every(cl => out.claims[cl.id]) && (!PCL.Radar || PCL.Radar.startsOf(d).every((_, k) => out.starts[k]));
+    out.done = d.claims.every(cl => out.claims[cl.id]) && (!PCL.Radar || (d.combos.every(x => out.combos[x.id]) && PCL.Radar.startKeys(d).every(k => out.starts[k])));
     return out;
   }
   const load = st => { try { const d = JSON.parse(st.getItem(KEY)); return d && d.classes ? d : { league: null, classes: {} }; } catch (e) { return { league: null, classes: {} }; } };
@@ -211,7 +227,7 @@
     const T = o => (lang === 'en' ? o.en : o.uk), V = { yes: L('підтверджено', 'confirmed'), weak: L('слабо', 'weak'), no: L('не підтверджено', 'not confirmed'), few: L('мало лотів', 'too few listings'), cheap: L('дешево в обох випадках', 'cheap either way') };
     const L0 = ['PoE2 Crafting Lab · ' + (lang === 'en' ? 'trade check of the guides' : 'перевірка гайдів на трейді') + ' · ' + (d.league || '—')];
     const left = [];
-    for (const c0 of CLASSES) { const r = judge(c0, d.classes[c0.id]); if (!r || !r.done) left.push(T(c0.name)); if (!r) continue; L0.push('', T(c0.name) + ' · ' + T(c0.profileLabel) + ' · ' + (r.base.chaos === null ? '—' : r.base.chaos + ' Chaos') + ' (' + r.base.total + ')'); for (const cl of c0.claims) { const x = r.claims[cl.id]; if (x) L0.push('  ' + (/^[+]/.test(T(cl.label)) ? '' : '+ ') + T(cl.label) + ': ' + (x.chaos === null ? '—' : x.chaos + ' Chaos') + ' (' + x.total + ')' + (x.ratio === null ? '' : ' ×' + x.ratio) + ' — ' + T(V[x.verdict])); } if (PCL.Radar) PCL.Radar.startsOf(c0).forEach((l, k) => { const x = r.starts[k]; if (x && x.chaos !== null) L0.push('  ' + (lang === 'en' ? 'Magic base: ' : 'Магічна база: ') + l.join(' + ') + ': ' + x.chaos + ' Chaos (' + x.total + ')'); }); }
+    for (const c0 of CLASSES) { const r = judge(c0, d.classes[c0.id]); if (!r || !r.done) left.push(T(c0.name)); if (!r) continue; L0.push('', T(c0.name) + ' · ' + T(c0.profileLabel) + ' · ' + (r.base.chaos === null ? '—' : r.base.chaos + ' Chaos') + ' (' + r.base.total + ')'); for (const cl of c0.claims) { const x = r.claims[cl.id]; if (x) L0.push('  ' + (/^[+]/.test(T(cl.label)) ? '' : '+ ') + T(cl.label) + ': ' + (x.chaos === null ? '—' : x.chaos + ' Chaos') + ' (' + x.total + ')' + (x.ratio === null ? '' : ' ×' + x.ratio) + ' — ' + T(V[x.verdict])); } for (const x of c0.combos) { const y = r.combos[x.id]; if (y) L0.push('  = ' + T(x.label) + ': ' + (y.chaos === null ? '—' : y.chaos + ' Chaos') + ' (' + y.total + ')'); } if (PCL.Radar) for (const k of PCL.Radar.startKeys(c0)) { const x = r.starts[k]; if (x) L0.push('  ' + (k === 'w' ? (lang === 'en' ? 'White base ' : 'Біла база ') + c0.base : (lang === 'en' ? 'Magic base: ' : 'Магічна база: ') + PCL.Radar.startsOf(c0)[k].join(' + ')) + ': ' + (x.chaos === null ? '—' : x.chaos + ' Chaos') + ' (' + x.total + ')'); } }
     if (left.length) L0.push('', (lang === 'en' ? 'Not checked yet: ' : 'Ще не перевірено: ') + left.join(', '));
     return L0.join('\n');
   }

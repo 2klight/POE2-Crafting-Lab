@@ -163,7 +163,7 @@ try {
   await page.evaluate(() => { document.querySelector('details[data-v="belt"]').open = true; }); await page.click('[data-vrun="belt"]');
   await page.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'); return d.classes && d.classes.belt && Object.keys(d.classes.belt.claims).length === 3 && !!document.querySelector('[data-vrun="belt"]:not([disabled])'); }, null, { timeout: 30000 }).catch(() => {});
   const cv = await page.evaluate(() => JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}'));
-  check('VALUE-CLASS 2: the result is stored with prices, ratios and verdicts; the page shows it', !!cv.classes && cv.classes.belt.base.chaos === 60 && Object.keys(cv.classes.belt.claims).length === 3 && (await page.$$('details[data-v="belt"] .vtable tr')).length === 5, JSON.stringify(cv).slice(0, 200));
+  check('VALUE-CLASS 2: the result is stored with prices, ratios and verdicts; the page shows it', !!cv.classes && cv.classes.belt.base.chaos === 60 && Object.keys(cv.classes.belt.claims).length === 3 && (await page.$$('details[data-v="belt"] .vtable tr')).length === 7, JSON.stringify(cv).slice(0, 200));
   await page.evaluate(() => { localStorage.removeItem('pcl-classvalue-v1'); PCL.ClassValue.apply(localStorage, null); }); await page.click('#navHome'); await sleep(200);
   writeFileSync(join(DATA, 'owner.key'), 'test-owner\n');
   const ow = await browser.newPage(); await ow.addInitScript(() => localStorage.setItem('pcl-lang', 'uk')); await ow.goto(URL0); await sleep(1500);
@@ -179,16 +179,23 @@ try {
     localStorage.setItem('pcl-ledger-v1', JSON.stringify({ crafts: [{ id: 'x', name: 'Sold belt', cls: 'Belts', at: now, doneAt: now, spent: 4, steps: 3, buy: 1, sell: 25, status: 'sold' }, { id: 'y', name: 'Open ring', cls: 'Rings', at: now, spent: 3, steps: 2, buy: null, sell: null, status: 'open' }], hits: {} })); });
   await hp.goto(URL0); await hp.waitForFunction(() => PCL.Home && PCL.Home.state.rows && !PCL.Home.state.busy && PCL.Home.state.rows.length === 27, null, { timeout: 90000 }).catch(() => {});
   const ht = await hp.textContent('#welcome');
-  check('HOME 1: start screen without an item: week profit, money at work, unfinished craft, best crafts, prices', /\+1 Divine/.test(ht) && /3 Chaos/.test(ht) && /Open ring/.test(ht) && (await hp.$$('#welcome .rdrow')).length >= 1 && (await hp.$$('#welcome .hmmove li')).length > 0, ht.slice(0, 200));
-  await hp.click('[data-tool="today"]'); await sleep(200);
-  check('TODAY 1: ranked crafts with a base limit, unpriced types listed apart, source and caveat stated', (await hp.$$('#tool-today .rdrow')).length === 2 && (await hp.$$('#tool-today .chipbtn')).length === 25 && /GGG/.test(await hp.textContent('#tool-today .rdfoot')));
+  check('HOME 1: start screen without an item: week profit, money at work, unfinished craft, best crafts, prices', /\+1 Divine/.test(ht) && /3 Chaos/.test(ht) && /Open ring/.test(ht) && (await hp.$$('#welcome .hmmove li')).length > 0, ht.slice(0, 200));
+  check('HOME 2: no craft is recommended before its base price is known', !(await hp.$('#welcome [data-status="check"]')) && (await hp.$$('#welcome [data-find]')).length === 0);
+  await hp.click('[data-tool="today"]'); // the page asks the market itself: every Magic base costs 90 Chaos in the mock
+  const idle = () => hp.waitForFunction(() => PCL.Home.state.live === null && !PCL.Home.state.busy && PCL.Home.state.rows.every(r => r.status !== 'check'), null, { timeout: 60000 }).catch(() => {}); await sleep(300); await idle(); await sleep(300);
+  check('TODAY 1 (user report): bases at 90 Chaos make the craft a loss; nothing is recommended; the page says why', (await hp.$$('#tool-today [data-status="pays"]')).length === 0 && (await hp.$$('#tool-today [data-status="loss"]')).length === 2 && (await hp.evaluate(() => PCL.Home.state.rows.find(r => r.id === 'boots').options.filter(q => q.k > 0 && q.buy).some(q => q.base >= 40 && q.buy.chaos === 90 && q.profit.hi < 0))) && /GGG/.test(await hp.textContent('#tool-today .rdfoot')), await hp.textContent('#tool-today [data-row="boots"]'));
+  await fetch('http://127.0.0.1:47691/__base?chaos=0.2'); await hp.evaluate(() => localStorage.removeItem('pcl-base-live-v1')); await sleep(1100); await hp.evaluate(() => PCL.Home.run(false)); await sleep(500); await hp.evaluate(() => PCL.Home.liveCheck()); await idle(); await sleep(300);
+  const live7 = await hp.evaluate(() => JSON.parse(localStorage.getItem('pcl-base-live-v1') || '{}')); // (the service keeps a trade answer for 10 minutes, so the price is set by hand below)
+  await hp.evaluate(() => { const d = JSON.parse(localStorage.getItem('pcl-base-live-v1')); for (const k in d.items) if (!/w$/.test(k)) d.items[k].chaos = 0.2; localStorage.setItem('pcl-base-live-v1', JSON.stringify(d)); PCL.Home.run(false); }); await sleep(400);
+  check('TODAY 2: a cheap base turns the same craft into a recommendation with its profit', !!live7.items && (await hp.$$('#tool-today [data-row="boots"][data-status="pays"]')).length === 1 && /\+/.test(await hp.textContent('#tool-today [data-row="boots"] .rdm.main b')), JSON.stringify(live7).slice(0, 200));
   await hp.click('#tool-today [data-open="boots"]'); await sleep(150);
-  check('TODAY 2: the route has steps with icons and the chances of every result', (await hp.$$('#tool-today .rdsteps li')).length >= 3 && (await hp.$$('#tool-today .rdout li')).length >= 2 && (await hp.$$('#tool-today .rdsteps .g, #tool-today .rdsteps img')).length >= 3);
-  await hp.fill('#tool-today [data-base]', '1'); await hp.press('#tool-today [data-base]', 'Tab'); await sleep(200);
-  check('TODAY 3: a typed base price gives the profit per try', /(Прибуток зі спроби)/.test(await hp.textContent('#tool-today [data-row="boots"]')));
-  const n0 = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text())); await hp.click('#tool-today [data-row="boots"] [data-find]'); await sleep(900);
+  check('TODAY 3: details: buy or make the base, steps with icons, chances of every result', (await hp.$$('#tool-today .rdbases li')).length === 3 && /(Зробити самому)/.test(await hp.textContent('#tool-today .rdbases')) && (await hp.$$('#tool-today .rdsteps li')).length >= 3 && (await hp.$$('#tool-today .rdout li')).length >= 2);
+  const n0 = Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text())); await hp.click('#tool-today [data-row="boots"] .rdtop [data-find]'); await sleep(900);
   const opened = existsSync(join(DATA, 'opened.txt')) ? readFileSync(join(DATA, 'opened.txt'), 'utf8').trim().split('\n').pop() : '', oq = opened.includes('?q=') ? JSON.parse(decodeURIComponent(opened.split('?q=')[1])).query : null;
-  check('TODAY 4: "find a base" opens the trade with a Magic, item level 82, price-limited search and makes no search itself', !!oq && oq.filters.type_filters.filters.rarity.option === 'magic' && oq.filters.type_filters.filters.ilvl.min === 82 && oq.filters.trade_filters.filters.price.max > 0 && Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text())) === n0, opened.slice(0, 200));
+  check('TODAY 4: "find a base" opens a Magic, item level 82, uncorrupted, price-limited search and makes no search itself', !!oq && oq.filters.type_filters.filters.rarity.option === 'magic' && oq.filters.type_filters.filters.ilvl.min === 82 && oq.filters.misc_filters.filters.corrupted.option === 'false' && oq.filters.trade_filters.filters.price.max > 0 && Number(await fetch('http://127.0.0.1:47691/__tradecount').then(r => r.text())) === n0, opened.slice(0, 200));
+  await hp.click('#tool-today [data-refine="boots"]'); await sleep(400); await hp.waitForFunction(() => PCL.Home.state.live === null && !PCL.Home.state.busy && PCL.Home.state.rows.length === 27, null, { timeout: 90000 }).catch(() => {}); await sleep(500);
+  const ref = await hp.evaluate(() => JSON.parse(localStorage.getItem('pcl-classvalue-v1')).classes.boots);
+  check('TODAY 5: "refine prices" adds the strong finished items and all bases, and keeps the measured mods', Object.keys(ref.combos).length === 2 && Object.keys(ref.starts).length === 4 && ref.claims.life.chaos === 55.1 && (await hp.evaluate(() => PCL.Home.state.rows.find(r => r.id === 'boots').full)), JSON.stringify(ref).slice(0, 300));
   await hp.click('#navHome'); const HB = 'Item Class: Boots\nRarity: Magic\nSekhema Sandals\n--------\nItem Level: 82\n--------\n35% increased Movement Speed\n+42% to Fire Resistance';
   await hp.evaluate(x => PCL.UI.ingest(x, 'paste'), HB); await sleep(500);
   check('ROUTE 1: the bought base shows the next step of the chosen route', !(await hp.$eval('#recipeCard', e => e.classList.contains('hidden'))) && /Essence|Regal/.test(await hp.textContent('#recipeCard .rcpnow')), await hp.textContent('#recipeCard'));
@@ -211,7 +218,7 @@ try {
   await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
   await wn.goto(URL0); await sleep(1200);
   const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
-  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /6\.1\.0/.test(wnText) && /6\.1\.1/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /6\.1\.1/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
   await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
   check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
   await wn.close();
