@@ -25,7 +25,7 @@ await sleep(900);
 const URL0 = 'http://127.0.0.1:47698/';
 const browser = await playwright.chromium.launch();
 const ctx0 = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true }); const page = await ctx0.newPage();
-await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) { /* ignore */ } });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 const txt = s => page.textContent(s);
 const paste = t => page.evaluate(x => { const ta = document.querySelector('#raw'); const dt = new DataTransfer(); dt.setData('text/plain', x); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }, t);
@@ -128,7 +128,7 @@ try {
   const TOKEN = await page.evaluate(() => document.querySelector('meta[name=pcl-service]').content);
   await fetch(URL0 + 'api/test/hotkey', { method: 'POST', headers: { 'X-PCL-Token': TOKEN }, body: ITEM });
   const cp = await browser.newPage({ viewport: { width: 460, height: 340 } }); const cpErr = []; cp.on('pageerror', e => cpErr.push(e.message)); cp.on('console', m => { if (m.type() === 'error') cpErr.push(m.text()); });
-  await cp.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+  await cp.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) { /* ignore */ } });
   await cp.goto(URL0 + '?view=compact');
   await cp.waitForFunction(() => /Kraken Track/.test((document.querySelector('#compactBox') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
   check('COMPACT 1: compact window titled for the overlay finder and shows the newest item with its next step', (await cp.title()).startsWith('PCL Overlay') && /Kraken Track/.test(await cp.textContent('#compactBox')) && /(Наступний крок|Фінальний крок|Крафт завершено)/.test(await cp.textContent('#compactBox')), (await cp.title()) + ' | ' + (await cp.textContent('#compactBox')).slice(0, 160) + ' | ' + cpErr.join(' / ').slice(0, 300));
@@ -172,7 +172,7 @@ try {
   check('VALUE-CLASS 2: the result is stored with prices, ratios and verdicts; the page shows it', !!cv.classes && cv.classes.belt.base.chaos === 60 && Object.keys(cv.classes.belt.claims).length === 3 && (await page.$$('details[data-v="belt"] .vtable tr')).length === 7, JSON.stringify(cv).slice(0, 200));
   await page.evaluate(() => { localStorage.removeItem('pcl-classvalue-v1'); PCL.ClassValue.apply(localStorage, null); }); await page.click('#navHome'); await sleep(200);
   writeFileSync(join(DATA, 'owner.key'), 'test-owner\n');
-  const ow = await browser.newPage(); await ow.addInitScript(() => localStorage.setItem('pcl-lang', 'uk')); await ow.goto(URL0); await sleep(1500);
+  const ow = await browser.newPage(); await ow.addInitScript(() => { localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); }); await ow.goto(URL0); await sleep(1500);
   await ow.evaluate(() => { const c = document.querySelector('#wnDlg'); if (c && c.open) c.close(); }); await ow.keyboard.press('Escape'); await ow.click('[data-tool="value"]'); await sleep(300);
   const all = await ow.$('[data-vall]'); if (all) await all.click();
   const ran = await ow.waitForFunction(() => Object.keys((JSON.parse(localStorage.getItem('pcl-classvalue-v1') || '{}').classes) || {}).length > 1, null, { timeout: 40000 }).then(() => true, () => false);
@@ -180,7 +180,7 @@ try {
   await ow.close(); rmSync(join(DATA, 'owner.key'));
   // 7.0.0: start screen, ranking, buying a base, the chosen route, mod value, own colours, overlay signal
   const hp = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage(); const herr = []; hp.on('pageerror', e => herr.push(e.message));
-  await hp.addInitScript(() => { if (localStorage.getItem('pcl-lang')) return; localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-seen-version', '99.0.0'); const now = Date.now(), b = (c, cl) => ({ at: now, base: { chaos: c, total: 99, sample: 9 }, claims: Object.fromEntries(Object.entries(cl).map(([k, v]) => [k, { chaos: v, total: 99, sample: 9 }])) });
+  await hp.addInitScript(() => { if (localStorage.getItem('pcl-lang')) return; localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); localStorage.setItem('pcl-seen-version', '99.0.0'); const now = Date.now(), b = (c, cl) => ({ at: now, base: { chaos: c, total: 99, sample: 9 }, claims: Object.fromEntries(Object.entries(cl).map(([k, v]) => [k, { chaos: v, total: 99, sample: 9 }])) });
     localStorage.setItem('pcl-classvalue-v1', JSON.stringify({ league: 'Test League', classes: { boots: b(5, { ms: 27.6, life: 55.1, rarity: 27.6, res: 40 }), belt: b(0.9, { life: 8, res: 27.6, str: 3 }) } }));
     localStorage.setItem('pcl-ledger-v1', JSON.stringify({ crafts: [{ id: 'x', name: 'Sold belt', cls: 'Belts', at: now, doneAt: now, spent: 4, steps: 3, buy: 1, sell: 25, status: 'sold' }, { id: 'y', name: 'Open ring', cls: 'Rings', at: now, spent: 3, steps: 2, buy: null, sell: null, status: 'open' }], hits: {} })); });
   await hp.goto(URL0); await hp.waitForFunction(() => PCL.Home && PCL.Home.state.rows && !PCL.Home.state.busy && PCL.Home.state.rows.length === 27, null, { timeout: 90000 }).catch(() => {});
@@ -227,10 +227,10 @@ try {
   await hp.close();
   // what's new: a stored older version shows the notes once
   const wn = await browser.newPage();
-  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
+  await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
   await wn.goto(URL0); await sleep(1200);
   const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
-  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /7\.0\.0/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /7\.2\.1/.test(wnText) && /7\.0\.2/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
   await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
   check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
   await wn.close();

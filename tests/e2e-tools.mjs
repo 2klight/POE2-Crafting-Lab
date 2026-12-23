@@ -24,7 +24,7 @@ const ITEM_W = H + [MS, LIFE, REGEN].join('\n');                        // What-
 const browser = await playwright.chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
 const page = await ctx.newPage();
-await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) { /* ignore */ } });
 const pageErrors = [], consoleErrors = [];
 page.on('pageerror', e => pageErrors.push(e.message));
 page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource|net::/.test(m.text())) consoleErrors.push(m.text()); });

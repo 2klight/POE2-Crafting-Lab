@@ -64,7 +64,7 @@ let srv = spawn(bin, ['-page', join(root, 'dist', 'poe2-crafting-lab.html'), '-d
 await sleep(900);
 const browser = await playwright.chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
-await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) { /* ignore */ } });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 const popups = []; page.context().on('page', p => popups.push(p.url()));
 try {

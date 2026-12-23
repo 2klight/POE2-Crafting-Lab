@@ -26,7 +26,7 @@ start(); await sleep(900);
 const browser = await playwright.chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await ctx.newPage();
-await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); } catch (e) { /* ignore */ } });
+await page.addInitScript(() => { try { if (!localStorage.getItem('pcl-lang')) localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) { /* ignore */ } });
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 const txt = s => page.textContent(s);
 const toast = async () => { await sleep(250); return txt('#toast'); };

@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "7.2.0",
+  "version": "7.2.1",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "7.2.1 — під час першого запуску та після оновлення застосунок одразу показує, яку клавішу натиснути в грі, і перевіряє, що вона працює. Вікно можна закрити й просто користуватися застосунком.",
+      "en": "7.2.1 — on the first start and after an update the app shows which key to press in the game and checks that it works. You can close this window and just use the app."
+    },
     {
       "uk": "7.2.0 — новий інтерфейс. План тепер — ланцюжок гнізд: видно весь шлях до готового предмета, а натискання на гніздо показує подробиці кроку. На предметі окремо Prefix і Suffix, порожні місця підписані потрібним модом. Ринок, ціль, Abyss, верстак і симулятори — в одній панелі з вкладками. Курси валют у шапці. Попередній вигляд лишився: Налаштування → Інтерфейс → Старий. Предмет тепер додається однією клавішею: наведіть на нього в грі й натисніть Alt+G — застосунок сам скопіює його й покаже план (була Ctrl+Shift+V після Ctrl+C; клавіша, яку ви обрали самі, лишилася). У вікні застосунку Ctrl+V працює в будь-якому місці.",
       "en": "7.2.0 — a new interface. The plan is now a chain of sockets: you see the whole way to the finished item, and a click on a socket shows the details of that step. The item card groups Prefix and Suffix, and every open slot names the mod it needs. Market, target, Abyss, bench and simulators share one panel with tabs. Currency rates are in the header. The previous look is still there: Settings → Interface → Classic. An item now takes one key: point at it in the game and press Alt+G, and the app copies it and shows the plan (it was Ctrl+C and then Ctrl+Shift+V; a key you chose yourself stays). In the app window Ctrl+V works anywhere."

@@ -1266,6 +1266,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
   function take(text, origin) {
     const act = PCL.ToolsUI && PCL.ToolsUI.state.active, home = $('#navHome');
     $('#raw').value = text; const res = ingest(text, origin);
+    if (res.status !== 'rejected') document.dispatchEvent(new CustomEvent('pcl-took', { detail: origin }));
     if (act && !ITEM_TOOLS.includes(act) && res.status !== 'rejected' && home) home.click();
     return res;
   }
@@ -1284,7 +1285,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     // Ctrl+V works anywhere in the window. A field keeps its own paste unless the text is an item: nobody searches for a whole item.
     document.addEventListener('paste', e => {
       if (e.defaultPrevented || S.compact) return; const t = e.clipboardData && e.clipboardData.getData('text'), el = e.target && e.target.closest ? e.target : document.body;
-      if (el.closest('dialog[open], #raw, #coachPaste')) return;
+      if (el.closest('dialog[open]:not(#keyDlg), #raw, #coachPaste')) return;
       if (isItem(t)) { e.preventDefault(); if (el.blur) el.blur(); take(t, 'paste'); return; }
       if (!el.closest('input, textarea, select, [contenteditable]')) toast(t ? _T('В буфере не предмет PoE 2 — наведите на предмет в игре и нажмите Ctrl+C.') : _T('Буфер обмена пуст'));
     });
@@ -1478,7 +1479,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
       else setTimeout(() => ingest($('#raw').value, 'paste'), 0);
     });
     $('#raw').addEventListener('drop', () => setTimeout(() => ingest($('#raw').value, 'drop'), 0));
-renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); startUpdates(); whatsNew();
+renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); startUpdates(); if (!S.svc || S.compact) whatsNew(); // desktop app: settings-ui.js shows it after the key check
     // Resume the last session's current revision (history is never destroyed by a new paste).
     const cur = store.current();
     if (cur && cur.item) { $('#raw').value = cur.raw; S.session = Emulator.createSession(cur.item); analyze(cur, store.beginRun(), true); }
@@ -1486,5 +1487,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, readClipboard, take, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

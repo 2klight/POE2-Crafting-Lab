@@ -96,6 +96,7 @@
   }
   function handleClip(ev) {
     if (!ev) return;
+    if (ev.status !== 'item' && KC.dlg) { keyHint(ev.status); return; }
     if (ev.status === 'item') { report(UI.take(ev.text, 'hotkey')); return; }
     UI.toast({ empty: _T('Буфер обмена пуст — скопируйте предмет в игре (Ctrl+C) и нажмите клавишу снова.'), not_copied: _T('Игра ничего не скопировала — наведите курсор на предмет и нажмите клавишу ещё раз.'), not_item: _T('В буфере не предмет PoE 2 — наведите на предмет в игре и нажмите Ctrl+C.'),
       error: _T('Буфер обмена занят — нажмите клавишу ещё раз.') }[ev.status] || _T('Буфер обмена пуст'));
@@ -112,6 +113,37 @@
     if (ST.hotkey.status === 'active') return; // the system delivers it as a global hotkey instead
     const c = comboOf(e);
     if (c && c === ST.saved.hotkey) { e.preventDefault(); UI.readClipboard(false); }
+  });
+
+  // ------------------------------------------------------------------ 7.2.1: "press Alt+G" on the first start and after an update
+  // The first thing on a dimmed page: point at an item, press the key. It closes by itself when the key worked, and at any
+  // time with the button, the cross, Esc or a click beside it: somebody may only want to look something up.
+  const KC = { dlg: null, done: null, timer: 0 }, KCKEY = 'pcl-key-check';
+  const ver = t => { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(t || '')); return m ? m[1] * 1e6 + m[2] * 1e3 + Number(m[3]) : 0; };
+  function keyCheck(done) {
+    const cur = (PCL.BUILD || {}).appVersion; let seen = ''; try { seen = localStorage.getItem(KCKEY); } catch (e) { return done(); }
+    const taken = ST.hotkey.status === 'conflict' || ST.hotkey.status === 'not_registered';
+    if (!cur || ver(seen) >= ver(cur) || ST.saved.autoCopy === false || !(oneKey() || taken)) return done();
+    const d = document.createElement('dialog'); d.id = 'keyDlg'; d.className = 'keydlg'; d.setAttribute('aria-labelledby', 'keyTitle'); KC.dlg = d; KC.done = done;
+    const keys = ST.saved.hotkey.split('+').map(k => '<kbd>' + esc(k) + '</kbd>').join('<i>+</i>');
+    d.innerHTML = '<button type="button" class="keyx" data-k="close" aria-label="' + esc(_T('Закрыть')) + '"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>' +
+      '<h2 id="keyTitle" tabindex="-1" autofocus>' + esc(taken ? _T('Клавиша занята другой программой') : _T('Наведите на предмет в игре и нажмите')) + '</h2><div class="keycaps">' + keys + '</div>' +
+      '<p id="keyMsg" role="status">' + esc(taken ? _T('Выберите другую, и предметы будут добавляться одним нажатием.') : _T('Приложение само скопирует предмет и покажет план.')) + '</p>' +
+      (taken ? '<button type="button" class="btn primary" data-k="set">' + esc(_T('Выбрать другую клавишу')) + '</button>' : '') +
+      '<button type="button" class="btn ghost" data-k="close">' + esc(_T('Не сейчас, просто посмотреть')) + '</button>';
+    d.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (e.target === d || b) { d.close(); if (b && b.dataset.k === 'set') openDlg(); } });
+    d.addEventListener('close', () => { clearTimeout(KC.timer); try { localStorage.setItem(KCKEY, cur); } catch (e) { /* asked again next time */ } d.remove(); KC.dlg = null; const f = KC.done; KC.done = null; if (f && !$('#settingsDlg').open) setTimeout(f, 0); });
+    document.body.appendChild(d); try { d.showModal(); } catch (e) { d.remove(); KC.dlg = null; done(); }
+  }
+  function keyHint(status) {
+    const m = $('#keyMsg'); if (!m) return; KC.dlg.classList.add('hint');
+    m.textContent = status === 'not_copied' ? _T('Клавиша работает, но игра ничего не скопировала. Наведите курсор прямо на предмет и нажмите ещё раз. Если не помогает, запустите игру без прав администратора.')
+      : status === 'error' ? _T('Буфер обмена занят — нажмите клавишу ещё раз.') : _T('Клавиша работает. Теперь перейдите в игру, наведите курсор на предмет и нажмите её там.');
+  }
+  document.addEventListener('pcl-took', e => {
+    if (!KC.dlg) return; if (e.detail !== 'hotkey') { KC.dlg.close(); return; }
+    KC.dlg.classList.remove('hint'); KC.dlg.classList.add('ok'); $('#keyTitle').textContent = _T('Работает!'); $('#keyMsg').textContent = _T('Предмет уже в приложении. После каждого шага просто нажимайте эту клавишу.'); KC.dlg.querySelector('.btn.ghost').textContent = _T('Готово');
+    KC.timer = setTimeout(() => { if (KC.dlg) KC.dlg.close(); }, 2200);
   });
 
   // ------------------------------------------------------------------ dialog
@@ -260,7 +292,7 @@
     document.addEventListener('keydown', onRecordKey, true); // the record button is re-rendered, so focus may leave the dialog
     if (dlg) { dlg.addEventListener('cancel', () => { ST.recording = false; look(ST.saved); }); $('#setClose').addEventListener('click', () => closeDlg(true)); }
     renderStatus();
-    loadService().then(startEvents);
+    loadService().then(() => { startEvents(); if (svc() && !UI.compact) keyCheck(() => UI.whatsNew()); });
   }
   init();
   PCL.Settings = { applyTheme, validate, comboOf, state: ST, THEMES, DEFAULTS, open: openDlg, handleClip, oneKey };

@@ -18,7 +18,7 @@ const browser = await playwright.chromium.launch();
 for (const lang of ['uk', 'en']) for (const scale of [1, 1.25, 1.5]) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 800 }, deviceScaleFactor: scale, locale: lang === 'uk' ? 'uk-UA' : 'en-US' });
   const page = await ctx.newPage();
-  await page.addInitScript(l => { try { localStorage.setItem('pcl-lang', l); } catch (e) {} }, lang);
+  await page.addInitScript(l => { try { localStorage.setItem('pcl-lang', l); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) {} }, lang);
   await page.goto(url); await page.waitForSelector('#aboutBtn');
   await page.evaluate(l => { const s = document.querySelector('#lang'); if (s && s.value !== l) { s.value = l; s.dispatchEvent(new Event('change', { bubbles: true })); } }, lang);
   await page.waitForTimeout(150);
@@ -54,7 +54,7 @@ for (const lang of ['uk', 'en']) for (const scale of [1, 1.25, 1.5]) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } }); const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'en'); } catch (e) {} });
+  await page.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'en'); localStorage.setItem('pcl-key-check', '99.0.0'); } catch (e) {} });
   await page.goto(url); await page.waitForSelector('#raw', { state: 'attached' });
   const paste = t => page.evaluate(x => { const ta = document.querySelector('#raw'); ta.focus(); const dt = new DataTransfer(); dt.setData('text/plain', x); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
   const txt = async sel => (await page.$(sel)) ? (await page.textContent(sel)) : '';

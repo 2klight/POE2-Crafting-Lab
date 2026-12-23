@@ -217,3 +217,8 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 7. Settings → "Copy the item for me" off: Alt+G in the game sends nothing, Ctrl+C and then Alt+G shows the item.
 8. In the app window: Ctrl+V with the focus anywhere, also on the "Currency prices" page; the "Paste" button works without a permission question.
 9. An update from 7.1.1 with the default key: the key becomes Alt+G; with a key of your own: it stays.
+
+## 7.2.1 — "press Alt+G" at the start (manual)
+
+1. First start and the first start after an update: a small window in the middle, the page behind it is dimmed. Press the key on an item in the game: "It works!", the window closes by itself, the plan is there. "What's new" comes after it.
+2. It closes with the button, the cross, Esc and a click beside it, and does not come back until the next update.

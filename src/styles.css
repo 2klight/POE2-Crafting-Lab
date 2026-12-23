@@ -905,3 +905,16 @@ body.hasitem .btn.primary#update{background:var(--n14);border-color:var(--n22);c
 .uipre.old{grid-template-columns:14px 34px 1fr;grid-template-rows:repeat(3,1fr)}.uipre.old i:nth-child(1),.uipre.old i:nth-child(2){grid-row:1/-1}.uipre.old i:nth-child(3){background:var(--a34)}
 .uipre.new{grid-template-columns:14px 34px repeat(3,1fr);grid-template-rows:16px 1fr}.uipre.new i:nth-child(1),.uipre.new i:nth-child(2){grid-row:1/-1}.uipre.new i:nth-child(n+3){width:16px;height:16px;border-radius:50%;justify-self:center;background:var(--a44);box-shadow:0 0 0 2px var(--n26)}
 .uipre.new::after{content:'';grid-column:3/-1;background:var(--n18);border-radius:3px;margin-top:5px}
+
+/* 7.2.1: "press Alt+G" on the first start and after an update */
+.keydlg{width:min(420px,calc(100vw - 32px));margin:auto;padding:34px 28px 22px;border:1px solid color-mix(in srgb,var(--a60) 45%,var(--n22));border-radius:16px;background:linear-gradient(180deg,var(--n14),var(--n10));color:var(--n88);text-align:center;box-shadow:0 30px 80px color-mix(in srgb,var(--n00) 70%,transparent)}
+.keydlg::backdrop{background:color-mix(in srgb,var(--n00) 74%,transparent);backdrop-filter:blur(3px)}
+.keydlg h2{outline:0;margin:0;font:600 21px/1.3 var(--serif,var(--ui));color:var(--n98);text-wrap:balance}
+.keydlg p{margin:0 auto 20px;max-width:34ch;font:400 14.5px/1.5 var(--ui);color:var(--n76);text-wrap:balance}
+.keycaps{display:flex;justify-content:center;align-items:center;gap:10px;margin:22px 0 20px}.keycaps i{font-style:normal;color:var(--n54)}
+.keycaps kbd{min-width:64px;padding:15px 18px 16px;border:1px solid var(--n34);border-bottom-width:4px;border-radius:11px;background:linear-gradient(180deg,var(--n20),var(--n12));font:600 24px/1 var(--ui);color:var(--n98);animation:keypress 2.4s ease-in-out infinite}
+@keyframes keypress{0%,70%,100%{transform:none;border-color:var(--n34)}82%{transform:translateY(3px);border-color:var(--a60)}}
+.keydlg .btn{width:100%;justify-content:center;min-height:42px}.keydlg .btn+.btn{margin-top:8px}
+.keyx{position:absolute;top:10px;right:10px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--n62);cursor:pointer}.keyx:hover{background:var(--n18);color:var(--n98)}.keyx .ico{width:17px;height:17px}
+.keydlg.hint p{color:var(--o74)}.keydlg.ok kbd{animation:none;border-color:var(--a60);color:var(--a70)}
+@media (prefers-reduced-motion:reduce){.keycaps kbd{animation:none}}
