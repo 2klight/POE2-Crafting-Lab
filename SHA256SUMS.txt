@@ -1,2 +1,2 @@
-9dc2801f16447c29c6bb355338f9a0612bde31844d2e2dcb36df8ef9a4a655d9  PoE2-Crafting-Lab-Portable.exe
-0ce236d541d43615203deb63ca808693ba945c1d443045cf6d25dcd1becebeaf  PoE2-Crafting-Lab-Setup.exe
+9153d292161bbaccee259c2eca3fd00e45e7f5bcb31a5670225636c56c59c4d5  PoE2-Crafting-Lab-Portable.exe
+8559140ad2d3616bc72af30036b2bf8ed8f170127333d14182a3e1ba88ba41da  PoE2-Crafting-Lab-Setup.exe
