@@ -222,3 +222,8 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 
 1. First start and the first start after an update: a small window in the middle, the page behind it is dimmed. Press the key on an item in the game: "It works!", the window closes by itself, the plan is there. "What's new" comes after it.
 2. It closes with the button, the cross, Esc and a click beside it, and does not come back until the next update.
+
+## 7.2.2 — English first (manual)
+
+1. A clean profile (rename %LOCALAPPDATA%\\PoE2 Crafting Lab): the first start is in English on any Windows language. Switch to Ukrainian at the top right, restart: it stays.
+2. An update from 7.2.1 used in Ukrainian: it stays Ukrainian.

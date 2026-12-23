@@ -157,14 +157,15 @@
       else if (v && typeof v === 'object' && !(v instanceof RegExp)) retranslate(v, skip, seen);
     }
   }
+  /** 7.2.2: a first start is in English, whatever the system language; the choice in the header is kept. Someone who already
+   *  used the app in Ukrainian without ever touching the switch (older versions guessed the language) keeps Ukrainian. */
   function detect() {
-    try { const s = root.localStorage && root.localStorage.getItem(KEY); if (s && LANGS[s]) return s; } catch (e) { /* storage unavailable */ }
-    const nav = root.navigator || {};
-    const langs = (nav.languages && nav.languages.length ? nav.languages : [nav.language || '']).map(x => String(x).toLowerCase());
+    let old = false;
+    try { const st = root.localStorage; const s = st && st.getItem(KEY); if (s && LANGS[s]) return s; old = !!(st && (st.getItem('pcl-seen-version') || st.getItem('pcl-settings-v1'))); } catch (e) { /* storage unavailable */ }
+    if (!old) return 'en';
+    const nav = root.navigator || {}, langs = (nav.languages && nav.languages.length ? nav.languages : [nav.language || '']).map(x => String(x).toLowerCase());
     let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* no Intl */ }
-    if (/^Europe\/(Kiev|Kyiv|Uzhgorod|Zaporozhye|Simferopol)$/.test(tz) || langs.some(l => l.startsWith('uk'))) return 'uk';
-    if (langs[0] && langs[0].startsWith('en')) return 'en';
-    return 'uk';
+    return /^Europe\/(Kiev|Kyiv|Uzhgorod|Zaporozhye|Simferopol)$/.test(tz) || langs.some(l => l.startsWith('uk')) ? 'uk' : 'en';
   }
   function set(l, opts) {
     if (!LANGS[l] && l !== 'src') return false;
@@ -194,7 +195,7 @@
   const locale = () => LANGS[lang] ? LANGS[lang].tag : 'en-US';
   const num = (v, opt) => (typeof v === 'number' ? v.toLocaleString(locale(), opt) : v);
 
-  if (root.document) set(detect(), { noSave: true, silent: true });
+  if (root.document) set(detect(), { silent: true }); // saved at once: the answer must not change on the second start
   PCL.I18N = { T, ui, set, get lang() { return lang; }, LANGS, UI, detect, retranslate, inSource, re, applyDom, locale, num, missing, onChange: fn => listeners.push(fn) };
   if (typeof module !== 'undefined' && module.exports) module.exports = PCL.I18N;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

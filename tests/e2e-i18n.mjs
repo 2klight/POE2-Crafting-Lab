@@ -27,14 +27,18 @@ const lines = (t, re) => t.split('\n').filter(l => re.test(l)).slice(0, 5);
 
 // 1. defaults
 let p = await newPage({ locale: 'uk-UA', timezoneId: 'Europe/Kyiv' });
-check('First visit in Ukraine → Українська', await p.$eval('#lang', s => s.value) === 'uk' && await p.evaluate(() => document.documentElement.lang) === 'uk');
+check('First visit in Ukraine → English', await p.$eval('#lang', s => s.value) === 'en' && await p.evaluate(() => document.documentElement.lang) === 'en');
+await p.reload(); await p.waitForTimeout(600); check('…and still English on the second start', await p.$eval('#lang', s => s.value) === 'en');
+await p.selectOption('#lang', 'uk'); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(600); check('Ukrainian chosen once stays', await p.$eval('#lang', s => s.value) === 'uk');
+await p.evaluate(() => { localStorage.removeItem('pcl-lang'); localStorage.setItem('pcl-seen-version', '7.2.1'); }); await p.reload(); await p.waitForTimeout(600); check('An update keeps Ukrainian for a user in Ukraine who never touched the switch', await p.$eval('#lang', s => s.value) === 'uk');
 await p.context().close();
 p = await newPage({ locale: 'en-US', timezoneId: 'America/New_York' });
 check('First visit elsewhere with an English browser → English', await p.$eval('#lang', s => s.value) === 'en');
 check('Only Українська and English are offered', JSON.stringify(await p.$$eval('#lang option', o => o.map(x => x.value))) === '["uk","en"]');
 await p.context().close();
 p = await newPage({ locale: 'de-DE', timezoneId: 'Europe/Berlin' });
-check('Unsupported browser language → Ukrainian fallback', await p.$eval('#lang', s => s.value) === 'uk');
+check('Any other browser language → English', await p.$eval('#lang', s => s.value) === 'en');
+await p.selectOption('#lang', 'uk'); await p.waitForTimeout(600);
 
 // 2. Ukrainian UI with an item, every page
 await paste(p, ITEM); await p.waitForTimeout(1200);

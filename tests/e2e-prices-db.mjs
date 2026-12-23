@@ -230,7 +230,7 @@ try {
   await wn.addInitScript(() => { try { localStorage.setItem('pcl-lang', 'uk'); localStorage.setItem('pcl-key-check', '99.0.0'); if (!sessionStorage.getItem('x')) { localStorage.setItem('pcl-seen-version', '5.7.0'); sessionStorage.setItem('x', '1'); } } catch (e) { /* ignore */ } });
   await wn.goto(URL0); await sleep(1200);
   const wnText = await wn.evaluate(() => document.querySelector('#wnDlg').open ? document.querySelector('#wnList').textContent : '');
-  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', /7\.2\.1/.test(wnText) && /7\.0\.2/.test(wnText) && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
+  check('WHATSNEW 1: after an update the notes of the versions since the last seen one are shown', wnText.includes(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version) && (wnText.match(/\d+\.\d+\.\d+/g) || []).length >= 6 && !/5\.7\.0/.test(wnText), wnText.slice(0, 120));
   await wn.click('#wnOk'); await wn.reload(); await sleep(1000);
   check('WHATSNEW 2: shown once', !(await wn.evaluate(() => document.querySelector('#wnDlg').open)));
   await wn.close();

@@ -99,14 +99,15 @@ test('Switching re-translates tables loaded earlier; in-game names never change'
   assert.equal(I18N.inSource(() => I18N.T('Нет.')), 'Нет.');
   assert.ok(I18N.re('Item Level не найден: проверка тиров по уровню невозможна.').test('Item Level not found: tiers cannot be checked against the level.'));
 });
-test('Default language: Ukrainian for Ukraine, browser locale otherwise, Ukrainian fallback; no Russian option', () => {
+test('Default language: English on a first start everywhere; an earlier Ukrainian user keeps Ukrainian; the saved choice wins', () => {
   const save = { navigator: globalThis.navigator, localStorage: globalThis.localStorage };
-  const tryWith = (langs, store) => { Object.defineProperty(globalThis, 'navigator', { value: { languages: langs, language: langs[0] }, configurable: true }); globalThis.localStorage = { getItem: () => store || null, setItem() {} }; return I18N.detect(); };
+  const tryWith = (langs, store) => { Object.defineProperty(globalThis, 'navigator', { value: { languages: langs, language: langs[0] }, configurable: true }); globalThis.localStorage = { getItem: k => (store || {})[k] || null, setItem() {} }; return I18N.detect(); };
   try {
-    assert.equal(tryWith(['uk-UA']), 'uk'); assert.equal(tryWith(['ru-RU']), 'uk'); assert.equal(tryWith(['de-DE']), 'uk');
+    for (const l of ['uk-UA', 'ru-RU', 'de-DE', 'en-US']) assert.equal(tryWith([l]), 'en', 'first start: ' + l);
+    assert.equal(tryWith(['uk-UA'], { 'pcl-seen-version': '7.2.1' }), 'uk');
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })();
-    if (!/Kiev|Kyiv/.test(tz)) assert.equal(tryWith(['en-US']), 'en');
-    assert.equal(tryWith(['en-US'], 'uk'), 'uk', 'saved choice wins');
+    if (!/Kiev|Kyiv/.test(tz)) assert.equal(tryWith(['de-DE'], { 'pcl-seen-version': '7.2.1' }), 'en');
+    assert.equal(tryWith(['en-US'], { 'pcl-lang': 'uk' }), 'uk', 'saved choice wins');
   } finally { Object.defineProperty(globalThis, 'navigator', { value: save.navigator, configurable: true }); globalThis.localStorage = save.localStorage; }
   assert.deepEqual(Object.keys(I18N.LANGS), ['uk', 'en']);
 });
