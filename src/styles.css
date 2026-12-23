@@ -918,3 +918,22 @@ body.hasitem .btn.primary#update{background:var(--n14);border-color:var(--n22);c
 .keyx{position:absolute;top:10px;right:10px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--n62);cursor:pointer}.keyx:hover{background:var(--n18);color:var(--n98)}.keyx .ico{width:17px;height:17px}
 .keydlg.hint p{color:var(--o74)}.keydlg.ok kbd{animation:none;border-color:var(--a60);color:var(--a70)}
 @media (prefers-reduced-motion:reduce){.keycaps kbd{animation:none}}
+
+/* ---- price card (7.3.0): the price and how sure it is in sight, the found items and the conditions folded */
+.pcask{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}.pcask p{margin:0;flex:1 1 260px}
+.pctop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.pctop .pchead{margin:0}
+.pcsure{font:500 12px var(--ui);padding:3px 9px;border-radius:999px;border:1px solid var(--n26);color:var(--n76);white-space:nowrap}
+.pcsure.high{color:var(--g64);border-color:var(--g64)}.pcsure.low{color:var(--o64);border-color:var(--o64)}
+.pchint{margin:-4px 0 10px;font:400 12.5px/1.45 var(--ui);color:var(--n70);max-width:70ch}
+.pclist,.pcconds{list-style:none;margin:8px 0 0;padding:0}
+.pclist li{display:grid;grid-template-columns:minmax(96px,auto) 92px 1fr auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--n16);font:400 12.5px var(--ui);color:var(--n56)}
+.pclist li:last-child{border-bottom:0}.pclist b{font:600 13px var(--ui);white-space:nowrap}.pclist li.used,.pclist li.used .pcwhat{color:var(--n84)}
+.pcwhat{min-width:0;overflow-wrap:anywhere}.pcwhat small{color:var(--n56);display:block}.pcage{color:var(--n56);white-space:nowrap}
+.pcsim{position:relative;display:block;height:16px;border-radius:4px;background:var(--n16);overflow:hidden}.pcsim:empty{background:none}
+.pcsim i{position:absolute;inset:0 auto 0 0;background:var(--a30)}.pcsim em{position:relative;display:block;text-align:center;font:500 11px/16px var(--ui);color:var(--n88)}
+.pcconds li{display:grid;grid-template-columns:minmax(0,1fr) 84px 230px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--n16);font:400 13px var(--ui)}
+.pcconds label,.pcbase{display:flex;gap:8px;align-items:center;cursor:pointer;min-width:0}.pcconds label span{overflow-wrap:anywhere}
+.pcconds input[type=checkbox],.pcbase input{flex:none;width:16px;height:16px;accent-color:var(--a60)}
+.pcconds small{color:var(--n56);font-size:11.5px;grid-column:3}.pcmin{width:84px;height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--n26);background:var(--n08);color:var(--n88);font:500 12.5px var(--ui)}
+.pcbase{margin:10px 0;font:400 13px var(--ui)}.pcsum>p{margin:8px 0 0}.pcsum .pcbtns{margin-top:10px}
+@media (max-width:560px){.pclist li{grid-template-columns:auto 70px 1fr;gap:8px}.pcage{display:none}.pcconds li{grid-template-columns:minmax(0,1fr) 84px}.pcconds small{grid-column:1/-1;margin-top:-4px;padding-left:24px}}

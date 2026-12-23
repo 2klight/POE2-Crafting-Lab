@@ -15,7 +15,7 @@ const DICT = globalThis.PCL.I18N_DICT;
 let passed = 0, failed = 0, skipped = 0;
 const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { if (e && e.skip) { skipped++; console.log('SKIP ' + n + ' — ' + e.message); return; } failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
 const CY = /[А-Яа-яЁёІіЇїЄєҐґ]/, RU_ONLY = /[ыэъёЫЭЪЁ]/;
-const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'skin-ui.js', 'profit.js', 'pricecheck.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'home-ui.js', 'tools.js', 'ui.js', 'settings-ui.js', 'tutorial.js'];
+const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'skin-ui.js', 'profit.js', 'pricecheck.js', 'pricesearch.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'home-ui.js', 'tools.js', 'ui.js', 'settings-ui.js', 'tutorial.js'];
 
 function literals(file) {
   if (!acorn) throw Object.assign(new Error('acorn is not installed (npm install, or PCL_ACORN_DIR=<node_modules>)'), { skip: true });

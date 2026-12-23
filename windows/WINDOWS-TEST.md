@@ -223,6 +223,14 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 1. First start and the first start after an update: a small window in the middle, the page behind it is dimmed. Press the key on an item in the game: "It works!", the window closes by itself, the plan is there. "What's new" comes after it.
 2. It closes with the button, the cross, Esc and a click beside it, and does not come back until the next update.
 
+## 7.3.0 — market search (needs a Windows run with the live trade site)
+1. A finished Rare → "Check the price": a price, a trust label and "Similar items" with likeness in percent. No likeness column = the trade site changed its item format; the price still works.
+2. "Open the search on the trade site" shows the same conditions; category (not the base) is set.
+3. An item with few copies: the card says that it searches wider, at most 3 searches.
+4. "Adjust the search": untick a mod, change a minimum, search; "Back to automatic" returns.
+5. A Unique and an unfinished Rare have the button too.
+6. If the trade site refuses a filter, `%LOCALAPPDATA%\PoE2 Crafting Lab\trade-last-error.json` holds its answer.
+
 ## 7.2.2 — English first (manual)
 
 1. A clean profile (rename %LOCALAPPDATA%\\PoE2 Crafting Lab): the first start is in English on any Windows language. Switch to Ukrainian at the top right, restart: it stays.

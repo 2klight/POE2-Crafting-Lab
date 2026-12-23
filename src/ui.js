@@ -30,7 +30,7 @@
     : State.createStore();
   const PREF_KEY = 'poe2-crafting-lab-prefs-v4';
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch (e) { return {}; } };
-  const S = Object.assign({ ownPrice: {}, rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, autoTrade: (() => { try { return JSON.parse(localStorage.getItem('pcl-settings-v1') || '{}').tradeAuto === true; } catch (e) { return false; } })(), swapAsked: null, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
+  const S = Object.assign({ ownPrice: {}, tradeCustom: {}, rev: null, an: null, strategy: null, labels: {}, diff: null, session: null, emuLog: [], worker: null, job: 0, recheck: false, compareSel: [], purpose: 'unknown', build: 'auto', stopGoals: false, autoTrade: (() => { try { return JSON.parse(localStorage.getItem('pcl-settings-v1') || '{}').tradeAuto === true; } catch (e) { return false; } })(), swapAsked: null, itemValue: {}, market: {}, swapView: null, swapRun: null, optMode: 'auto', mvNum: {}, itemChaos: {}, mvAuto: 0, route: null, confirmed: {}, transition: null, hooks: [] }, (() => { const p = loadPrefs(); return { purpose: p.purpose || 'unknown', build: p.build || 'auto', stopGoals: !!p.stopGoals, optMode: p.optV === 6 && p.optMode ? p.optMode : 'auto' }; })());
   // 5.6.2: the plan fills every slot by default (as before 5.6.1); "stop at the build goals" is an option
   Object.defineProperty(S, 'fillAll', { get: () => !S.stopGoals, enumerable: true });
   const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ purpose: S.purpose, build: S.build, stopGoals: S.stopGoals, optMode: S.optMode, optV: 6 })); } catch (e) { /* ignore */ } };
@@ -305,14 +305,15 @@
   function renderPrice(an) {
     const card = $('#priceCard'); if (!card) return;
     const PC = PCL.PriceCheck;
-    if (!an || !PC.isFinished(an)) { card.classList.add('hidden'); return; }
+    const ready = !!an && PC.isFinished(an);
+    if (!an || (!ready && !PCL.PriceSearch.kindOf(an))) { card.classList.add('hidden'); return; } // 7.3.0: any Rare with three mods and every Unique
     card.classList.remove('hidden');
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '';
     $('#priceNote').textContent = league ? _T('лига ') + league : '';
     if (!S.tradeClient.available) { $('#priceBody').innerHTML = '<p class="muted">' + esc(_T('Прайс-чек на официальном трейде работает только в приложении для Windows (EXE): браузер не может обращаться к трейду напрямую.')) + '</p>'; return; }
     if (S.tradeView && S.tradeView.key === fp + '|' + league) { $('#priceBody').innerHTML = S.tradeView.html; return; }
-    if (S.autoTrade) { runPrice(an, false); return; }
-    $('#priceBody').innerHTML = '<p class="muted">' + esc(_T('Приложение найдёт похожие предметы на официальном трейде и посчитает цену.')) + '</p>' + askBtn('pcRun', _T('Узнать цену'));
+    if (S.autoTrade && ready) { runPrice(an, false); return; }
+    $('#priceBody').innerHTML = '<div class="pcask"><p class="muted">' + esc(_T('Приложение найдёт похожие предметы на официальном трейде и посчитает цену.')) + '</p>' + askBtn('pcRun', _T('Узнать цену')) + '</div>';
   }
   /** 7.0.3: a trade search starts on a click; Settings → "check by itself" brings the automatic one back. */
   const askBtn = (id, text) => '<div class="pcbtns"><button class="btn mini" id="' + id + '">' + esc(text) + '</button></div>';
@@ -330,13 +331,18 @@
     const lim = Engine.EXPENSIVE_DIVINE, side = v => typeof v === 'number' && v >= lim;
     if ((side(was) !== side(div) || (S.optMode === 'auto' && !hadChaos && typeof S.itemChaos[fp] === 'number')) && S.rev && S.rev.item.fingerprint === fp) setTimeout(() => recompute(), 0);
   }
+  /** Everything a price search needs from the analysis (7.3.0): the junk mods and how much each mod is worth. */
+  const searchCtx = (an, extra) => Object.assign({ fingerprint: an.item.fingerprint, ninjaLeague: S.priceClient.state.league || '', junk: PCL.PriceCheck.junkLines(an), scores: PCL.PriceSearch.scoresOf(an) }, extra);
+  const estimateOf = r => PCL.PriceSearch.estimate(r, S.priceClient.book());
   function runPrice(an, force) {
-    const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league;
-    S.tradeView = { key, html: '<p class="muted pcwait">' + esc(_T('Ищу похожие предметы на официальном трейде…')) + '</p>' };
+    const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league, custom = S.tradeCustom[fp] || null;
+    const wait = t => '<p class="muted pcwait">' + esc(t) + '</p>';
+    const put = html => { if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; } };
+    S.tradeView = { key, html: wait(_T('Ищу похожие предметы на официальном трейде…')) };
     $('#priceBody').innerHTML = S.tradeView.html;
-    S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, force, junk: PCL.PriceCheck.junkLines(an) }).then(r => {
-      noteItemValue(fp, PCL.PriceCheck.summarize(r.listings, S.priceClient.book(), r.names));
-      const html = priceHTML(r, an); if (S.tradeView && S.tradeView.key === key) { S.tradeView.html = html; if (S.an && S.an.item.fingerprint === fp) { $('#priceBody').innerHTML = html; if (S.compact) renderCompact(S.an); } }
+    S.tradeClient.price(an.item, searchCtx(an, { force, custom, onStep: st => { if (st === 'B' || st === 'C') put(wait(_T('Точных совпадений мало, ищу чуть шире…'))); } })).then(r => {
+      if (!custom) noteItemValue(fp, estimateOf(r)); // the player's own filters never change the plan
+      put(priceHTML(r, an)); if (S.compact && S.an && S.an.item.fingerprint === fp) renderCompact(S.an);
     }).catch(e => {
       const html = priceErrHTML(e); if (S.tradeView && S.tradeView.key === key) { S.tradeView = { key: null, html }; if (S.an && S.an.item.fingerprint === fp) $('#priceBody').innerHTML = html; }
     });
@@ -365,16 +371,16 @@
     const ST = PCL.SwapTest, PC = PCL.PriceCheck;
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '';
     const book = S.priceClient.book();
-    const est = r => { const sm = PC.summarize(r.listings, book, r.names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl }; };
+    const est = r => { const sm = estimateOf(r); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl }; };
     const money = c => c === null || c === undefined ? 'Price unavailable' : (book && book.chaosPerDivine && c >= book.chaosPerDivine ? fmtNum(c / book.chaosPerDivine) + ' Divine' : fmtNum(c) + ' Chaos');
     let now = null;
-    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); noteItemValue(fp, now.sm); } catch (e) { now = { chaos: null, url: e.searchUrl }; }
+    try { now = est(await S.tradeClient.price(an.item, searchCtx(an, { maxSteps: 1 }))); } catch (e) { now = { chaos: null, url: e.searchUrl }; } // one step for all three: the same strictness, comparable prices
     const verdicts = {}, rows = [];
     for (const c of cands) {
       const v = ST.variants(an, c);
       let good = null, bad = null;
-      if (v.good) { try { good = est(await S.tradeClient.check(v.good, { fingerprint: fp + '|swap|' + c.index + '|good', ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an), noRelax: true })); } catch (e) { good = { chaos: null, url: e.searchUrl }; } }
-      try { bad = est(await S.tradeClient.check(v.bad, { fingerprint: fp + '|swap|' + c.index + '|bad', ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an), noRelax: true })); } catch (e) { bad = { chaos: null, url: e.searchUrl }; }
+      if (v.good) { try { good = est(await S.tradeClient.price(v.good, searchCtx(an, { fingerprint: fp + '|swap|' + c.index + '|good', maxSteps: 1 }))); } catch (e) { good = { chaos: null, url: e.searchUrl }; } }
+      try { bad = est(await S.tradeClient.price(v.bad, searchCtx(an, { fingerprint: fp + '|swap|' + c.index + '|bad', maxSteps: 1 }))); } catch (e) { bad = { chaos: null, url: e.searchUrl }; }
       const fc = ST.forgeCost(an, c, book);
       const vd = ST.verdict({ now: now.chaos, good: good && good.chaos, bad: bad && bad.chaos, cost: fc.chaos, lowSample: [now, good, bad].some(x => x && x.sm && x.sm.lowSample) });
       verdicts[c.index] = { code: vd.code, text: vd.text, threshold: vd.threshold };
@@ -412,7 +418,7 @@
     $('#mvNote').textContent = league ? _T('лига ') + league : '';
     if (!S.tradeClient.available) { $('#mvBody').innerHTML = '<p class="muted">' + esc(_T('Оценка рынка работает в приложении для Windows (EXE): ей нужен поиск на официальном трейде.')) + '</p>'; return; }
     if (S.mvView && S.mvView.key === key) { $('#mvBody').innerHTML = S.mvView.html; return; }
-    S.mvView = { key, html: '<p class="muted">' + esc(_T('Сравнит цену предмета сейчас, цену готового предмета на трейде и стоимость крафта по плану. Делает 2 поиска на трейде.')) + '</p><div class="pcbtns"><button class="btn mini" id="mvRun">' + esc(_T('Оценить на рынке')) + '</button></div>' };
+    S.mvView = { key, html: '<p class="muted">' + esc(_T('Сравнит цену предмета сейчас, цену готового предмета на трейде и стоимость крафта по плану. Делает от 2 до 6 поисков на трейде.')) + '</p><div class="pcbtns"><button class="btn mini" id="mvRun">' + esc(_T('Оценить на рынке')) + '</button></div>' };
     $('#mvBody').innerHTML = S.mvView.html;
     // 6.0.0, since 7.0.3 only with the setting: a promising item is valued by itself — at most once a minute (2 trade searches, GGG rate limits), else the button
     const v = PCL.Profit.invest(an);
@@ -424,13 +430,13 @@
     const fp = an.item.fingerprint, league = S.priceClient.state.league || '', key = fp + '|' + league + '|' + an.recommended + '|' + (an.build || '');
     S.mvView = { key, html: '<p class="muted">' + esc(_T('Ищу на трейде: предмет сейчас и готовый предмет…')) + '</p>' };
     $('#mvBody').innerHTML = S.mvView.html;
-    const book = S.priceClient.book(), names = null;
-    const est = r => { const sm = PC.summarize(r.listings, book, r.names || names); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, relaxed: r.relaxed, groupsSkipped: (r.groupsSkipped || []).length, noEquip: !!r.equipment && !Object.keys(r.equipment).length }; };
+    const book = S.priceClient.book();
+    const est = r => { const sm = estimateOf(r); return { chaos: sm.estimateChaos, sm, total: r.total, url: r.url || r.searchUrl, groupsSkipped: (r.groupsSkipped || []).length, noEquip: !!r.equipment && !Object.keys(r.equipment).length }; };
     let now = null, target = null; const errs = [];
-    try { now = est(await S.tradeClient.check(an.item, { fingerprint: fp, ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); noteItemValue(fp, now.sm); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
+    try { now = est(await S.tradeClient.price(an.item, searchCtx(an))); noteItemValue(fp, now.sm); } catch (e) { errs.push('now'); now = { chaos: null, url: e.searchUrl }; }
     const tItem = V.targetItem(an);
     if (tItem && !tItem.unresolved.length) {
-      try { target = est(await S.tradeClient.check(tItem, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || ''), ninjaLeague: league, junk: PCL.PriceCheck.junkLines(an) })); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; }
+      try { target = est(await S.tradeClient.price(tItem, searchCtx(an, { fingerprint: fp + '|target|' + an.recommended + '|' + (an.build || '') }))); } catch (e) { errs.push('target'); target = { chaos: null, url: e.searchUrl }; }
       if (target && (target.groupsSkipped || (tItem.properties && target.noEquip))) target.chaos = null; // a planned slot could not be put into the search: no price is claimed for it
     } else if (!tItem && now) target = now; // the plan adds nothing: the finished item is this item
     const plan = an.strategies[an.recommended];
@@ -468,38 +474,68 @@
 
   function fmtAge(d) { return d < 1 ? Math.max(1, Math.round(d * 24)) + _T(' ч') : Math.round(d) + _T(' дн.'); }
   function fmtNum(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
+  /**
+   * The price card (7.3.0). In sight: the price, how sure it is, the range and two buttons. Folded: the found items with their
+   * likeness to this one, the search conditions with check boxes, the notes.
+   */
   function priceHTML(r, an) {
-    const PC = PCL.PriceCheck, sm = PC.summarize(r.listings, S.priceClient.book(), r.names);
+    const PC = PCL.PriceCheck, PS = PCL.PriceSearch, sm = estimateOf(r), cd = sm.chaosPerDivine, unique = an.item.rarity === 'Unique';
+    const inDiv = sm.estimateDivine !== null && sm.estimateDivine >= 1, val = c => fmtNum(inDiv ? c / cd : c);
     let head;
-    if (sm.estimateChaos !== null) head = (sm.estimateDivine !== null && sm.estimateDivine >= 1 ? '≈ ' + fmtNum(sm.estimateDivine) + ' Divine <small>(' + fmtNum(sm.estimateChaos) + ' Chaos)</small>' : '≈ ' + fmtNum(sm.estimateChaos) + ' Chaos' + (sm.estimateDivine !== null ? ' <small>(' + sm.estimateDivine + ' Divine)</small>' : ''));
+    if (sm.estimateChaos !== null) head = (inDiv ? '≈ ' + fmtNum(sm.estimateDivine) + ' Divine <small>(' + fmtNum(sm.estimateChaos) + ' Chaos)</small>' : '≈ ' + fmtNum(sm.estimateChaos) + ' Chaos' + (sm.estimateDivine !== null ? ' <small>(' + sm.estimateDivine + ' Divine)</small>' : ''));
     else if (sm.estimateRaw) head = '≈ ' + fmtNum(sm.estimateRaw.amount) + ' ' + esc(sm.estimateRaw.currency) + ' <small>' + esc(_T('(курс этой валюты не загружен)')) + '</small>';
     else head = 'Price unavailable';
-    const n = Math.min(5, sm.converted || (sm.estimateRaw ? sm.estimateRaw.n : 0));
-    const line = r.total ? _T('Медиана ') + n + _T(' самых дешёвых из ') + r.total + _T(' похожих лотов') + (sm.lowChaos !== null ? ' · ' + fmtNum(sm.lowChaos) + '–' + fmtNum(sm.highChaos) + ' Chaos' : '') : '';
+    const SURE = { high: _T('Надёжная оценка'), mid: _T('Примерная оценка'), low: _T('Грубая оценка') };
+    const badge = SURE[sm.sure] ? '<span class="pcsure ' + sm.sure + '">' + esc(SURE[sm.sure]) + '</span>' : '';
+    const parts = [];
+    if (sm.lowChaos !== null) parts.push(sm.lowChaos === sm.highChaos ? _T('Продают за ') + val(sm.lowChaos) + (inDiv ? ' Divine' : ' Chaos') : _T('Продают за ') + val(sm.lowChaos) + '–' + val(sm.highChaos) + (inDiv ? ' Divine' : ' Chaos'));
+    parts.push(r.total ? _T('Похожих предметов: ') + r.total : r.custom ? _T('По этим условиям никто не продаёт — снимите часть галочек.') : _T('Похожих предметов сейчас никто не продаёт.'));
+    const hint = !r.total ? '' : unique ? _T('Цена по названию: роллы не учтены. Важный ролл отметьте в «Настроить поиск».') : sm.atLeast ? _T('Точных копий мало, поэтому часть модов в поиске не требовалась. Ваш предмет может стоить дороже.') : '';
+    // ---- found items
+    const rows = sm.rows.slice(0, PS.SHOW), name = Object.fromEntries((r.conds || []).map(c => [c.id, _T(c.label)]));
+    const lots = rows.length ? '<details class="pcmore pclots"><summary>' + esc(_T('Похожие предметы')) + ' (' + rows.length + ')</summary><ul class="pclist">' + rows.map(x => {
+      const pct = x.sim === null || x.sim === undefined ? null : Math.round(x.sim * 100);
+      const less = x.missing.slice(0, 2).map(id => name[id]).filter(Boolean), note = x.bait ? _T('слишком дёшево — не учтён') : less.length && !unique ? _T('слабее: ') + less.join(', ') : '';
+      return '<li class="' + (x.used ? 'used' : '') + '"><b>' + esc(fmtNum(x.amount) + ' ' + String(x.currency).replace(/ Orb$/, '')) + '</b>' +
+        (pct === null || unique ? '<span class="pcsim"></span>' : '<span class="pcsim" title="' + esc(_T('Сходство с вашим предметом')) + '"><i style="width:' + pct + '%"></i><em>' + pct + '%</em></span>') +
+        '<span class="pcwhat">' + esc(x.base || '') + (note ? ' <small>' + esc(note) + '</small>' : '') + '</span><small class="pcage">' + (x.age === null ? '' : esc(fmtAge(x.age))) + '</small></li>';
+    }).join('') + '</ul></details>' : '';
+    // ---- conditions
+    const on = new Set(r.searched || []), need = r.someNeed;
+    const cond = c => { const lit = c.value === null || c.value === undefined, min = on.has(c.id) || (r.custom && c.on) ? PS.minOf(c, r.share) : lit ? null : PS.minOf(c, 0.9);
+      const have = lit ? '' : _T('у вас ') + fmtNum(c.value) + (c.q20 ? _T(' при 20% качества (сейчас ') + fmtNum(c.q20.now) + ')' : '') + (c.note ? _T(', вкл. ') + c.note.amount + ' = 2 × ' + (c.note.plus === 'str' ? _T('Сила') : _T('Интеллект')) : '');
+      return '<li><label><input type="checkbox" data-pcid="' + esc(c.id) + '"' + (on.has(c.id) || (r.custom && c.on) ? ' checked' : '') + '><span>' + esc(_T(c.label)) + '</span></label>' + (lit ? '' : '<input class="pcmin" type="number" step="any" data-pcmin="' + esc(c.id) + '" value="' + min + '" aria-label="' + esc(_T('Минимум: ') + _T(c.label)) + '">') + '<small>' + esc(have) + '</small></li>'; };
+    const set = (r.conds || []).length ? '<details class="pcmore pcsum"' + (r.custom ? ' open' : '') + '><summary>' + esc(_T('Настроить поиск')) + '</summary><p class="muted small">' + esc(_T('Отмечено то, за что платят покупатели. Справа — минимум для поиска.')) + (need ? ' ' + esc(_T('Из остальных модов достаточно ') + need.need + _T(' из ') + need.of + '.') : '') + '</p><ul class="pcconds">' + r.conds.map(cond).join('') + '</ul>' +
+      (r.canCategory ? '<label class="pcbase"><input type="checkbox" id="pcBase"' + (r.exactBase ? ' checked' : '') + '><span>' + esc(_T('Только такая же база: ') + (an.item.baseType || '')) + '</span></label>' : '') +
+      '<div class="pcbtns"><button class="btn mini" id="pcApply">' + esc(_T('Искать с этими условиями')) + '</button>' + (r.custom ? '<button class="btn mini ghost" id="pcReset">' + esc(_T('Вернуть автоподбор')) + '</button>' : '') + '</div></details>' : '';
+    // ---- notes
     const more = [];
-    if (r.relaxed) more.push(_T('Точных совпадений нет: все минимумы снижены до 80% (ни один мод не убран).'));
-    if (sm.lowSample) more.push(_T('Мало предложений (') + sm.sample + _T(') — оценка ненадёжна.'));
+    if (r.partial) more.push(_T('Трейд попросил подождать, поэтому поиск остановлен раньше. Показано то, что уже найдено.'));
+    if (sm.sameSeller) more.push(_T('Несколько лотов одного продавца считаются один раз: убрано ') + sm.sameSeller + '.');
+    if (sm.bait) more.push(_T('Подозрительно дешёвые лоты не учтены: ') + sm.bait + '.');
     if (sm.staleDropped) more.push(_T('Объявления старше ') + PC.STALE_DAYS + _T(' дн. не учтены: ') + sm.staleDropped + '.');
     if (sm.oldestDays !== null) more.push(_T('Возраст учтённых объявлений: ') + fmtAge(sm.newestDays) + ' – ' + fmtAge(sm.oldestDays) + '.');
-    const fsl = an.completion && an.completion.grade === 'GOALS_MET' ? PC.freeSlots(an) : null;
+    const fsl = !unique && an.strategies ? PC.freeSlots(an) : null;
     if (fsl && fsl.prefixes + fsl.suffixes > 0) more.push(_T('Свободные слоты (P ') + fsl.prefixes + ', S ' + fsl.suffixes + _T(') в поиске не учитываются: похожие предметы могут быть заполнены полностью, поэтому цена — ориентир.'));
-    if (r.junkLeft && r.junkLeft.length) more.push(_T('Мусорные моды в поиск не включены: ') + r.junkLeft.join('; ') + '.');
-    if (r.addons && r.addons.length) more.push(_T('Добавки гибридных модов (идут вместе с защитой или уроном) в поиск не включены: ') + r.addons.map(l => l.replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, '')).join('; ') + '.');
-    if (r.skipped.length) more.push(_T('Не найдено среди статов трейда: ') + r.skipped.join('; ') + '.');
+    const plain = l => l.replace(/\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, '');
+    if (r.junkLeft && r.junkLeft.length) more.push(_T('Мусорные моды в поиск не включены: ') + r.junkLeft.map(plain).join('; ') + '.');
+    if (r.addons && r.addons.length) more.push(_T('Добавки гибридных модов (идут вместе с защитой или уроном) в поиск не включены: ') + r.addons.map(plain).join('; ') + '.');
+    if (r.skipped.length && !unique) more.push(_T('Не найдено среди статов трейда: ') + r.skipped.map(x => plain(_T(x))).join('; ') + '.');
     const plan = an.strategies ? an.strategies[an.recommended] : null;
     if (plan && plan.steps.some(s => s.kind === 'rune')) more.push(_T('Руна в оценке не учтена: после финального шага (Artificer\'s Orb + Greater Iron Rune) предмет стоит дороже.'));
+    more.push(_T('Цена — середина пяти самых дешёвых подходящих лотов, по одному от продавца. Лига: ') + r.league + '.');
     more.push(_T('Это запрашиваемые цены продавцов на ') + new Date(r.fetchedAt || Date.now()).toLocaleString() + (r.cached ? _T(' (повтор из кэша)') : '') + _T(' — ориентир, а не гарантия продажи.'));
     const link = r.url || r.searchUrl;
-    const ATTR_NAME = { str: _T('Сила'), int: _T('Интеллект') };
-    const sumList = (r.summary || []).map(x => '<li>' + esc(_T(x.label)) + (x.q20 ? ' ' + esc(_T('(при 20% качества)')) : '') + (x.min !== null && x.min !== undefined ? ' ≥ ' + fmtNum(x.min) : '') +
-      (x.total !== undefined && x.total !== null && x.total !== x.min ? ' <small>(' + esc(_T('у вас')) + ' ' + fmtNum(x.total) +
-        (x.q20 ? '; ' + esc(_T('сейчас')) + ' ' + fmtNum(x.q20.now) + _T(' при ') + x.q20.quality + '%' : '') +
-        (x.note ? '; ' + esc(_T('вкл. ')) + x.note.amount + ' = 2 × ' + esc(ATTR_NAME[x.note.plus] || x.note.plus) : '') + ')</small>' : '') + '</li>').join('');
-    return '<div class="pchead">' + head + '</div>' + (line ? '<p class="pcline">' + esc(line) + '</p>' : '') +
-      (sumList ? '<details class="pcmore pcsum"><summary>' + esc(_T('Что искали на трейде')) + '</summary><ul class="pcnotes">' + sumList + '</ul><p class="muted small">' + esc(_T('Сопротивления, атрибуты, жизнь и мана ищутся суммой — псевдо-статами трейда «total …» (учитывают fractured, desecrated, руны и implicit; «все сопротивления» = 3; в «total Life» трейд добавляет 2 × Сила). Энергощит, броня, уклонение и физ. DPS — при 20% качества, как их сравнивает трейд. Минимумы — 90% ваших.')) + '</p></details>' : '') +
+    return '<div class="pctop"><div class="pchead">' + head + '</div>' + badge + '</div><p class="pcline">' + esc(parts.join(' · ')) + '</p>' + (hint ? '<p class="pchint">' + esc(hint) + '</p>' : '') +
       '<div class="pcbtns">' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
-      '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>' +
+      '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>' + lots + set +
       '<details class="pcmore"><summary>' + esc(_T('Подробнее')) + '</summary><ul class="pcnotes">' + more.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
+  }
+  /** The player's own conditions from the card → one search with exactly them. */
+  function customSearch() {
+    const conds = {};
+    for (const b of document.querySelectorAll('#priceBody [data-pcid]')) { const m = document.querySelector('#priceBody [data-pcmin="' + CSS.escape(b.dataset.pcid) + '"]'), v = m && m.value !== '' ? Number(m.value) : null; conds[b.dataset.pcid] = { on: b.checked, min: v !== null && isFinite(v) ? v : null }; }
+    return { conds, exactBase: !!($('#pcBase') && $('#pcBase').checked) };
   }
   // No error text on the card (user request, 5.5.1): just "Price unavailable" and the same search on the trade site;
   // the reason stays in the tooltip and in trade-last-error.json for a bug report.
@@ -509,7 +545,15 @@
       (e.searchUrl ? '<a class="btn mini" href="' + esc(e.searchUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Открыть поиск на трейде')) + '</a>' : '') +
       '<button class="btn mini ghost" id="priceAgain">' + esc(_T('Проверить снова')) + '</button></div>';
   }
-  document.addEventListener('click', ev => { if (ev.target && ev.target.id === 'priceAgain' && S.an) runPrice(S.an, true); });
+  document.addEventListener('click', ev => {
+    const id = ev.target && ev.target.id; if (!S.an) return;
+    if (id === 'priceAgain') runPrice(S.an, true);
+    else if (id === 'pcApply') { S.tradeCustom[S.an.item.fingerprint] = customSearch(); runPrice(S.an, true); }
+    else if (id === 'pcReset') { delete S.tradeCustom[S.an.item.fingerprint]; runPrice(S.an, false); }
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('pcmin')) { const b = $('#pcApply'); if (b) b.click(); } });
+  // a value typed into a condition means that the player wants it: tick it
+  document.addEventListener('input', ev => { const t = ev.target; if (t && t.dataset && t.dataset.pcmin) { const b = document.querySelector('#priceBody [data-pcid="' + CSS.escape(t.dataset.pcmin) + '"]'); if (b) b.checked = true; } });
 
   function renderTarget(an) {
     const card = $('#targetCard');

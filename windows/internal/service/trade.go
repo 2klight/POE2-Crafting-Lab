@@ -3,8 +3,8 @@ package service
 // Price check through the official PoE 2 trade site (5.3.0, enabled at the user's explicit request).
 //
 // The page asks for a price only after a clear user action (a paste / the hotkey / the button) and only for a finished
-// item. The service then makes ONE search (POST /api/trade2/search/poe2/{league}) and ONE fetch of the cheapest listings
-// (GET /api/trade2/fetch/{ids}?query={id}) — the same endpoints the trade site itself and community price-check tools use.
+// item. The service then makes ONE search (POST /api/trade2/search/poe2/{league}) and one or two fetches of the 20 cheapest listings
+// (GET /api/trade2/fetch/{ids}?query={id}, ten at a time) — the same endpoints the trade site itself and community price-check tools use.
 // GGG does not document these endpoints, so they may change; failures are reported to the page as they are.
 //
 // Rules kept here:
@@ -35,7 +35,7 @@ import (
 type tradeState struct {
 	mu      sync.Mutex
 	callMu  sync.Mutex
-	last    time.Time
+	last    map[string]time.Time // per kind: searches and fetches have separate limits on the trade site
 	blocked map[string]time.Time // "search" | "fetch" → no upstream call before this time
 	cache   map[string]tradeCached
 }
@@ -51,7 +51,87 @@ type TradeListing struct {
 	Currency string  `json:"currency"`
 	Type     string  `json:"type,omitempty"`
 	Indexed  string  `json:"indexed,omitempty"`
+	// 7.3.0: what the page needs to compare a listing with the player's item. The seller's name never leaves the service:
+	// Seller is a short hash that only tells whether two listings belong to the same account.
+	ID        string             `json:"id,omitempty"`
+	Seller    string             `json:"seller,omitempty"`
+	BaseType  string             `json:"base_type,omitempty"`
+	ItemLevel int                `json:"ilvl,omitempty"`
+	Corrupted bool               `json:"corrupted,omitempty"`
+	Mods      []string           `json:"mods,omitempty"`  // explicit, fractured, desecrated, crafted
+	Base      []string           `json:"base,omitempty"`  // implicit and rune lines (they count in the site's totals)
+	Props     map[string]float64 `json:"props,omitempty"` // ar ev es ward dps pdps edps
 }
+
+// tradeItem is the part of a fetched item that the comparison reads. Mods are plain strings or objects with the text inside.
+type tradeItem struct {
+	BaseType   string            `json:"baseType"`
+	ItemLevel  int               `json:"ilvl"`
+	Corrupted  bool              `json:"corrupted"`
+	Implicit   []json.RawMessage `json:"implicitMods"`
+	Explicit   []json.RawMessage `json:"explicitMods"`
+	Fractured  []json.RawMessage `json:"fracturedMods"`
+	Desecrated []json.RawMessage `json:"desecratedMods"`
+	Crafted    []json.RawMessage `json:"craftedMods"`
+	Runes      []json.RawMessage `json:"runeMods"`
+	Extended   json.RawMessage   `json:"extended"`
+}
+
+// modLines reads mod texts leniently: "text", {"description":"text"} or {"text":"text"}; anything else is left out.
+func modLines(groups ...[]json.RawMessage) []string {
+	var out []string
+	for _, g := range groups {
+		for _, raw := range g {
+			var s string
+			if json.Unmarshal(raw, &s) != nil {
+				var o struct {
+					Description string `json:"description"`
+					Text        string `json:"text"`
+				}
+				if json.Unmarshal(raw, &o) != nil {
+					continue
+				}
+				if s = o.Description; s == "" {
+					s = o.Text
+				}
+			}
+			for _, line := range strings.Split(s, "\n") { // a hybrid mod may come as one text with two lines
+				if line = strings.TrimSpace(line); line != "" && len(line) <= 300 && len(out) < 40 {
+					out = append(out, line)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func itemProps(raw json.RawMessage) map[string]float64 {
+	var m map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &m) != nil {
+		return nil
+	}
+	out := map[string]float64{}
+	for _, k := range []string{"ar", "ev", "es", "ward", "dps", "pdps", "edps"} {
+		var f float64
+		if v, ok := m[k]; ok && json.Unmarshal(v, &f) == nil {
+			out[k] = f
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func shortHash(v string) string {
+	if v == "" {
+		return ""
+	}
+	h := sha1.Sum([]byte(v))
+	return hex.EncodeToString(h[:6])
+}
+
+const maxFetch, fetchChunk = 20, 10 // the site returns at most 10 listings per fetch
 
 // TradePrice is what /api/trade/price returns to the page.
 type TradePrice struct {
@@ -163,10 +243,19 @@ func (s *Service) tradeCall(kind, method, u, referer string, body []byte) ([]byt
 	if now.Before(until) {
 		return nil, rateLimitedError{wait: until.Sub(now)}
 	}
-	if d := s.cfg.TradeGap - now.Sub(t.last); d > 0 && !t.last.IsZero() {
-		time.Sleep(d)
+	gap := s.cfg.TradeGap
+	if kind == "fetch" { // the site allows more fetches than searches in the same time; its headers still decide (observeLimits)
+		gap /= 2
 	}
-	t.last = s.cfg.Now()
+	if last, ok := t.last[kind]; ok {
+		if d := gap - now.Sub(last); d > 0 {
+			time.Sleep(d)
+		}
+	}
+	if t.last == nil {
+		t.last = map[string]time.Time{}
+	}
+	t.last[kind] = s.cfg.Now()
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -303,7 +392,7 @@ type priceRequest struct {
 	Fetch  int             `json:"fetch"`
 }
 
-// PriceCheck runs one search + one fetch (or answers from the in-memory cache).
+// PriceCheck runs one search + at most two fetches (or answers from the in-memory cache).
 func (s *Service) PriceCheck(pr priceRequest) (*TradePrice, error) {
 	if !leagueRe.MatchString(pr.League) {
 		return nil, upstreamError{status: 400, msg: "bad league"}
@@ -313,8 +402,10 @@ func (s *Service) PriceCheck(pr priceRequest) (*TradePrice, error) {
 		return nil, upstreamError{status: 400, msg: "bad query"}
 	}
 	n := pr.Fetch
-	if n <= 0 || n > 10 {
-		n = 10
+	if n <= 0 {
+		n = fetchChunk
+	} else if n > maxFetch {
+		n = maxFetch
 	}
 	key := func() string {
 		h := sha1.Sum(append([]byte(pr.League+"\x00"+strconv.Itoa(n)+"\x00"), pr.Query...))
@@ -354,25 +445,37 @@ func (s *Service) PriceCheck(pr priceRequest) (*TradePrice, error) {
 			ids = append(ids, id)
 		}
 	}
-	if len(ids) > 0 {
-		fb, err := s.tradeCall("fetch", http.MethodGet, base+"/api/trade2/fetch/"+strings.Join(ids, ",")+"?query="+url.QueryEscape(sid), out.URL, nil)
+	for from := 0; from < len(ids); from += fetchChunk {
+		part := ids[from:min(from+fetchChunk, len(ids))]
+		fb, err := s.tradeCall("fetch", http.MethodGet, base+"/api/trade2/fetch/"+strings.Join(part, ",")+"?query="+url.QueryEscape(sid), out.URL, nil)
 		if err != nil {
+			if from > 0 { // the cheapest ten are already here: a refused second page does not lose them
+				break
+			}
 			return nil, err
 		}
 		var fr struct {
 			Result []struct {
+				ID      string `json:"id"`
 				Listing struct {
 					Indexed string `json:"indexed"`
-					Price   *struct {
+					Account struct {
+						Name string `json:"name"`
+					} `json:"account"`
+					Price *struct {
 						Type     string  `json:"type"`
 						Amount   float64 `json:"amount"`
 						Currency string  `json:"currency"`
 					} `json:"price"`
 				} `json:"listing"`
+				Item json.RawMessage `json:"item"`
 			} `json:"result"`
 		}
 		if json.Unmarshal(fb, &fr) != nil {
 			s.tradeDebug("fetch", 200, fb)
+			if from > 0 {
+				break
+			}
 			return nil, upstreamError{status: 200, msg: "unexpected fetch response: " + snippet(fb)}
 		}
 		for _, r := range fr.Result {
@@ -380,7 +483,13 @@ func (s *Service) PriceCheck(pr priceRequest) (*TradePrice, error) {
 			if p == nil || p.Amount <= 0 || p.Currency == "" {
 				continue // listing without a price: not evidence of a price
 			}
-			out.Listings = append(out.Listings, TradeListing{Amount: p.Amount, Currency: p.Currency, Type: p.Type, Indexed: r.Listing.Indexed})
+			l := TradeListing{Amount: p.Amount, Currency: p.Currency, Type: p.Type, Indexed: r.Listing.Indexed, ID: shortHash(r.ID), Seller: shortHash(r.Listing.Account.Name)}
+			var it tradeItem // an item of an unknown shape only loses its comparison, never its price
+			if len(r.Item) > 0 && json.Unmarshal(r.Item, &it) == nil {
+				l.BaseType, l.ItemLevel, l.Corrupted = it.BaseType, it.ItemLevel, it.Corrupted
+				l.Mods, l.Base, l.Props = modLines(it.Explicit, it.Fractured, it.Desecrated, it.Crafted), modLines(it.Implicit, it.Runes), itemProps(it.Extended)
+			}
+			out.Listings = append(out.Listings, l)
 		}
 	}
 	if b, err := json.Marshal(out); err == nil {

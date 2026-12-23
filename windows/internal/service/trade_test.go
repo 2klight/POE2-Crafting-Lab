@@ -249,3 +249,52 @@ func TestParseSearchLongBase64ID(t *testing.T) {
 		t.Fatal("id with spaces accepted")
 	}
 }
+
+// 7.3.0: 20 cheapest listings in two fetches; the page gets the mods and a hash of the seller, never his name.
+func TestTradePriceListingDetails(t *testing.T) {
+	var fetches atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			ids := make([]string, 25)
+			for i := range ids {
+				ids[i] = `"` + strings.Repeat(string(rune('a'+i)), 64) + `"`
+			}
+			io.WriteString(w, `{"id":"Q1abc","result":[`+strings.Join(ids, ",")+`],"total":25}`)
+			return
+		}
+		n := fetches.Add(1)
+		if got := len(strings.Split(strings.TrimPrefix(r.URL.Path, "/api/trade2/fetch/"), ",")); got != 10 {
+			t.Errorf("fetch %d asks for %d listings", n, got)
+		}
+		if n == 1 {
+			io.WriteString(w, `{"result":[{"id":"one","listing":{"account":{"name":"Seller#1234"},"price":{"type":"~price","amount":3,"currency":"divine"}},`+
+				`"item":{"baseType":"Gold Ring","ilvl":80,"corrupted":true,"explicitMods":["+50 to maximum Life",{"description":"+1 to Strength\n+2 to Dexterity","hash":"h"},7],"fracturedMods":["+40% to Fire Resistance"],"implicitMods":["10% increased Rarity"],"extended":{"es":120.5,"mods":{"x":1}}}},`+
+				`{"id":"two","listing":{"account":{"name":"Seller#1234"},"price":{"type":"~price","amount":4,"currency":"divine"}},"item":{"explicitMods":"odd shape"}}]}`)
+			return
+		}
+		w.WriteHeader(500)
+	}))
+	defer srv.Close()
+	s := New(Config{DataRoot: t.TempDir(), Page: []byte("<html><head></head></html>"), Version: "7.3.0", TradeBase: srv.URL, TradeGap: time.Millisecond})
+	req := httptest.NewRequest(http.MethodPost, "/api/trade/price", strings.NewReader(strings.TrimSuffix(goodQuery, "}")+`,"fetch":20}`))
+	req.Header.Set("X-PCL-Token", s.Token())
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != 200 || fetches.Load() != 2 { // the failed second page does not lose the first
+		t.Fatalf("code %d fetches %d %s", rec.Code, fetches.Load(), rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "Seller#") {
+		t.Fatal("the seller's name must not leave the service")
+	}
+	var out TradePrice
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Listings) != 2 {
+		t.Fatalf("%v %+v", err, out)
+	}
+	a, b := out.Listings[0], out.Listings[1]
+	if strings.Join(a.Mods, "|") != "+50 to maximum Life|+1 to Strength|+2 to Dexterity|+40% to Fire Resistance" || len(a.Base) != 1 || a.Props["es"] != 120.5 || !a.Corrupted || a.BaseType != "Gold Ring" {
+		t.Fatalf("details %+v", a)
+	}
+	if a.Seller == "" || a.Seller != b.Seller || b.Amount != 4 || b.Mods != nil {
+		t.Fatalf("second %+v", b)
+	}
+}

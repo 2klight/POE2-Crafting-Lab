@@ -74,6 +74,21 @@
     return null;
   }
 
+  /**
+   * 7.3.0: lines the site words differently. "30% reduced Slowing Potency …" is stored there as "#% increased Slowing Potency …"
+   * with a negative value, "+0.2 metres" as "# metre", "an additional" as "# additional". Returns { cands, flip }.
+   */
+  function findStat(index, key) {
+    const direct = index.byText.get(key); if (direct) return { cands: direct, flip: false };
+    const alt = [key.replace(/\bmetres\b/g, 'metre'), key.replace(/\ban additional (\w+)/g, '# additional $1s'), key.replace(/# additional (\w+)s\b/g, 'an additional $1')];
+    for (const k of alt) if (k !== key && index.byText.has(k)) return { cands: index.byText.get(k), flip: false };
+    for (const [a, b] of [['reduced', 'increased'], ['increased', 'reduced'], ['less', 'more'], ['more', 'less']]) {
+      const k = key.replace(new RegExp('^((?:.* )?#% )' + a + '\\b'), '$1' + b);
+      if (k !== key && index.byText.has(k)) return { cands: index.byText.get(k), flip: true };
+    }
+    return { cands: null, flip: false };
+  }
+
   function minFor(vals, text) {
     if (!vals.length) return null;
     const v = /adds # to #/.test(text) && vals.length >= 2 ? (vals[0] + vals[1]) / 2 : vals[0];
@@ -184,12 +199,13 @@
           used.push({ line, id: 'bucket.' + bs.map(b => b.id).join('+'), min: null, side: m.side, bucket: bs[0].id, buckets: bs.map(b => b.id) });
           continue;
         }
-        const cands = index.byText.get(key);
+        const hit = findStat(index, key), cands = hit.cands;
         const st = cands ? pickStat(cands, m, wa && localFor(cls, key)) : null;
         if (!st) { skipped.push(line); continue; }
         if (used.some(u => u.id === st.id)) continue;
-        const min = m.exact ? exactMin(lineValues(line), key) : (minFor(lineValues(line), key) === null ? null : scaled(exactMin(lineValues(line), key)));
-        used.push({ line, id: st.id, min, side: m.side });
+        const own = exactMin(lineValues(line), key);
+        const min = m.exact ? own : (minFor(lineValues(line), key) === null ? null : scaled(own));
+        used.push({ line, id: st.id, min, side: m.side, value: own, key, flip: hit.flip });
       }
     }
     // The trade site's totals ("+#% total Elemental Resistance" …) also count implicits and socketed runes: so do the sums.
@@ -202,8 +218,9 @@
       extraLines.push(line);
     }
     const singles = used.filter(u => !u.bucket);
-    const filters = singles.map(u => Object.assign({ id: u.id, disabled: false }, u.min !== null ? { value: { min: u.min } } : {}));
+    const filters = singles.map(u => Object.assign({ id: u.id, disabled: false }, u.min !== null ? { value: u.flip ? { max: -u.min } : { min: u.min } } : {}));
     const stats = filters.length ? [{ type: 'and', filters }] : [];
+    const own = stats[0]; // the groups pushed after this one belong to the planned slots of a target item
     // Market Valuation target (5.6.1): "any N of these families" groups for the planned slots.
     const groupsUsed = [], groupsSkipped = [];
     for (const g of item.groups || []) {
@@ -243,6 +260,7 @@
       stats.push({ type: 'count', value: { min: g.count }, filters: gf });
       groupsUsed.push({ side: g.side, category: g.category, count: g.count, options: gf.length });
     }
+    const groupStats = stats.filter(g => g !== own);
     // attributes: keep the totals that matter (drop one below 30% of the largest; all three equal → "all Attributes")
     const at = ['str', 'dex', 'int'].map(id => bucketSum[id] || 0), atMax = Math.max(...at);
     if (atMax > 0) {
@@ -274,7 +292,7 @@
       }
       if (!bf.length) { skipped.push(b.label); continue; }
       stats.push({ type: 'weight', value: { min: scaled(own) }, filters: bf });
-      buckets.push({ id: b.id, label: b.label, total: own, min: scaled(own), via: 'weight' });
+      buckets.push({ id: b.id, label: b.label, total: own, min: scaled(own), via: 'weight', filters: bf });
     }
     const equipment = {};
     for (const k of Object.keys(eq)) equipment[k] = { min: Math.floor(eq[k] * share) };
@@ -293,7 +311,7 @@
     // a class-wide search (classvalue.js) uses the site's category filter; if the site refuses it, the named base is searched instead
     const byCat = item.tradeCategory && !o.noCategory; if (byCat) filtersObj.type_filters.filters.category = { option: item.tradeCategory };
     const query = { query: Object.assign({ status: { option: o.status || 'securable' } }, byCat ? {} : { type: item.baseType }, { stats, filters: filtersObj }), sort: { price: 'asc' } };
-    return { query, used, skipped, junkLeft, addons, extraLines, relaxed: !!o.relaxed, buckets, equipment, summary, groupsUsed, groupsSkipped, q20: q };
+    return { query, used, skipped, junkLeft, addons, extraLines, relaxed: !!o.relaxed, buckets, equipment, equipmentRaw: eq, summary, groupsUsed, groupsSkipped, groupStats, q20: q };
   }
 
   const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -381,6 +399,17 @@
       if (!res.ok) throw Object.assign(new Error((json && (json.message || json.error)) || 'HTTP ' + res.status), { code: res.status === 429 ? 'rate_limited' : 'http', status: res.status, retryAfter: json && json.retryAfter, upstream: json && json.status });
       return json;
     }
+    /** Stat, currency and league lists of the trade site (read once per session), for pricesearch.js. */
+    async function lists(ninjaLeague) {
+      if (!stats) stats = statIndex(await call('/api/trade/stats'));
+      if (!names) { try { names = currencyNames(await call('/api/trade/static')); } catch (e) { names = Object.assign({}, CURRENCY_FALLBACK); } }
+      if (!leagues) leagues = await call('/api/trade/leagues');
+      const league = chooseLeague(leagues, ninjaLeague);
+      if (!league) throw Object.assign(new Error('no league'), { code: 'no-league' });
+      return { index: stats, names, league };
+    }
+    const smart = () => smart._c || (smart._c = PCL.PriceSearch.createSmart({ call, lists, strict: check }));
+    const price = (item, ctx) => smart().price(item, ctx || {});
     let equipOK = true, sumsOK = true, miscOK = true; // set false once the trade site refuses equipment filters / Weighted Sum groups
     async function check(item, ctx) {
       const key = (ctx.fingerprint || '') + '|' + (ctx.ninjaLeague || '');
@@ -432,7 +461,7 @@
       const q = buildQuery(item, stats, { status: 'securable', noMisc: !miscOK }); if ((item.mods || []).length && (!q.used.length || q.skipped.length)) throw Object.assign(new Error('no stats matched'), { code: 'no-match', skipped: q.skipped });
       return { url: manualUrl(league, q.query), skipped: q.skipped, league };
     }
-    return { available: !!token, check, link, _state: () => ({ stats: !!stats, leagues: !!leagues }) };
+    return { available: !!token, check, price, link, _state: () => ({ stats: !!stats, leagues: !!leagues }) };
   }
 
   /** Lines of the worst mods (Quality factors.junk): they add no value, so the search leaves them out (5.8.0). */
@@ -441,7 +470,7 @@
     for (const q of (an && Array.isArray(an.quality) ? an.quality : [])) if (q.factors && q.factors.junk) { const m = an.item.mods[q.index]; if (m) out.add((m.lines || [m.text]).join(' / ')); }
     return out;
   }
-  const PriceCheck = { BUCKETS, junkLines, equipmentOf, normText, lineValues, statIndex, currencyNames, buildQuery, summarize, isFinished, freeSlots, STALE_DAYS, MIN_SAMPLE, chooseLeague, createClient, manualUrl, CURRENCY_FALLBACK };
+  const PriceCheck = { BUCKETS, junkLines, equipmentOf, normText, lineValues, statIndex, currencyNames, buildQuery, summarize, isFinished, freeSlots, findStat, prop, avgRanges, median, round, LINE_TAG, ARMOUR_CLASS, WEAPON_CLASS, STALE_DAYS, MIN_SAMPLE, chooseLeague, createClient, manualUrl, CURRENCY_FALLBACK };
   PCL.PriceCheck = PriceCheck;
   if (typeof module !== 'undefined' && module.exports) module.exports = PriceCheck;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

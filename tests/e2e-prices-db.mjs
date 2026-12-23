@@ -51,7 +51,19 @@ try {
   const allF = ((lastQ.query || {}).stats || []).flatMap(g => g.filters);
   const ele = allF.find(f => f.id === 'pseudo.pseudo_total_elemental_resistance');
   check('PRICE 7: resistances are searched as the trade site\'s own total (pseudo), 90% of 135 → 121; life too; no per-line resistance filters', !!ele && ele.value.min === 121 && allF.some(f => f.id === 'pseudo.pseudo_total_life') && !allF.some(f => /stat_(cold|fire|light)$/.test(f.id)), JSON.stringify(lastQ).slice(0, 300));
-  check('PRICE 8: the card lists what was searched (sums, minimums, your values)', /Σ/.test(await txt('#priceBody .pcsum')) && /121/.test(await txt('#priceBody .pcsum')), await txt('#priceBody'));
+  check('PRICE 8: the card lists what was searched (sums, minimums, your values)', /Σ/.test(await txt('#priceBody .pcsum')) && await page.$eval('#priceBody [data-pcmin="pseudo.pseudo_total_elemental_resistance"]', e => e.value) === '121' && /135/.test(await txt('#priceBody .pcsum')), await txt('#priceBody'));
+  check('PRICE 9 (7.3.0): any body armour is searched, not only the same base; corrupted copies are left out', !lastQ.query.type && lastQ.query.filters.type_filters.filters.category.option === 'armour.chest' && lastQ.query.filters.misc_filters.filters.corrupted.option === 'false', JSON.stringify(lastQ).slice(0, 300));
+  // the player's own conditions: one search with exactly them; likeness, one listing per seller, bait
+  await fetch('http://127.0.0.1:47691/__rich?on=1'); await sleep(1100);
+  const own0 = await cnt();
+  await page.click('#priceBody .pcsum > summary'); await page.uncheck('#priceBody [data-pcid="pseudo.pseudo_total_life"]'); await page.fill('#priceBody [data-pcmin="pseudo.pseudo_total_elemental_resistance"]', '100'); await page.check('#pcBase'); await page.click('#pcApply');
+  await page.waitForSelector('#pcReset', { timeout: 15000 }).catch(() => {});
+  const ownQ = JSON.parse(await fetch('http://127.0.0.1:47691/__tradelast').then(r => r.text()) || '{}').query, ownF = ownQ.stats.flatMap(g => g.filters);
+  check('PRICE 10: own conditions → one search with exactly them and the same base', (await cnt()) === own0 + 1 && ownQ.type === 'Rusted Cuirass' && !ownF.some(f => /total_life/.test(f.id)) && ownF.find(f => /elemental_resistance/.test(f.id)).value.min === 100, JSON.stringify(ownQ).slice(0, 300));
+  await page.click('#pcReset'); await sleep(200); await page.click('#priceAgain'); await page.waitForFunction(() => document.querySelectorAll('#priceBody .pclist li').length === 6, null, { timeout: 15000 }).catch(() => {});
+  const lots = await page.$$eval('#priceBody .pclist li', els => els.map(e => e.textContent));
+  check('PRICE 11: found items with likeness, one per seller, the far-too-cheap one is not counted', lots.length === 6 && lots.filter(x => /%/.test(x)).length === 6 && /1 Chaos/.test(lots[0]) && /не враховано/.test(lots[0]) && /≈ 3 Divine/.test(await txt('#priceBody .pchead')), lots.join(' | '));
+  await fetch('http://127.0.0.1:47691/__rich?on=0');
   check('PRICE 4: final socket step shown with its badge and noted in the price', /Greater Iron Rune/.test(await txt('#timeline')) && /(Фінал|Final)/.test(await txt('#timeline')) && /(Руна|rune)/i.test(pb));
   await paste(ITEM); await sleep(1500);
   check('PRICE 5: unfinished item → no price card', await page.$eval('#priceCard', e => e.classList.contains('hidden')));
