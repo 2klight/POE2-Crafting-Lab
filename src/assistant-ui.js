@@ -19,7 +19,8 @@
   function ctx() {
     const c = costs(), st = PCL.Settings && PCL.Settings.state, one = PCL.Settings && PCL.Settings.oneKey && PCL.Settings.oneKey();
     const text = x => (!x || !(x.known > 0 || x.cost > 0) ? '' : x.cost !== null && x.cost !== undefined ? '≈ ' + UI.fmtC(x.cost) + ' Chaos' : X('від ', 'from ') + UI.fmtC(x.known) + ' Chaos');
-    return { an: S.an, step: step(), last: M.last, desktop: !!S.svc, hotkey: one && st && st.saved ? st.saved.hotkey : null,
+    const st0 = (c && c.steps) || [], top = st0.reduce((b, x, i) => (x.known > (b < 0 ? 0 : st0[b].known) ? i : b), -1); // the dearest step, for "is there a cheaper way?"
+    return { an: S.an, step: step(), dearest: top, last: M.last, desktop: !!S.svc, hotkey: one && st && st.saved ? st.saved.hotkey : null,
       cost: i => text(c && c.steps && c.steps[i]), planCost: c && c.marketValue > 0 ? (c.complete ? '≈ ' : X('від ', 'from ')) + UI.fmtC(c.marketValue) + ' Chaos' : '' };
   }
 

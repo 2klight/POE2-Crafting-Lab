@@ -409,7 +409,7 @@
       }
       case 'essence_rare': {
         const e = step.essence, r = e.byClass[an.item.itemClass] || [];
-        const v = step.removes ? '«' + modText(an, step.removes.index) + '»' : null;
+        const v = !step.removes ? null : an.item.mods[step.removes.index] ? '«' + modText(an, step.removes.index) + '»' : _T('мод, который выпадет раньше по плану'); // a mod that is not on the item yet has no text
         if (step.side === 'Prefix') { // 5.8.1: Perfect Essence of Sorcery on a wand — spell levels are a Prefix in 1.0
           d.title = 'Omen of Sinistral Crystallisation + ' + e.name;
           d.action = _T('Активируйте Omen of Sinistral Crystallisation, затем примените ') + e.name + '.';
