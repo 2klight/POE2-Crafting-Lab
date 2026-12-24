@@ -22,6 +22,7 @@
     'nav.t.value': ['Що цінується', 'What sells'],
     'nav.t.home': ['Огляд', 'Overview'],
     'nav.t.today': ['Що крафтити сьогодні', 'What to craft today'],
+    'nav.t.filters': ['Лут-фільтри', 'Loot filters'],
     'nav.t.abyss': ['Моди Abyss', 'Abyss mods'], 'nav.t.explorer': ['База модів', 'Mod database'],
     'nav.tools': ['ІНСТРУМЕНТИ', 'TOOLS'],
     'nav.guides': ['Найкращі гайди', 'Best Guides'],

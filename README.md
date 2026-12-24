@@ -35,6 +35,7 @@ Also inside:
 - **A built-in assistant.** Press *Ask* and write in plain words: why this step, what you are trying to roll, what the chance is, why not another Orb. It answers from the plan for your item, works offline and is free. It is not a language model, so it does not make up mods or odds.
 - **What to craft today.** Compares crafting routes by the price of the base, the currency and the finished item.
 - **Current mechanics.** Essences, Omens, Abyss bones and the Well of Souls, Catalysts, Varric's Reforging Bench.
+- **Loot filters.** A checked list from the softest to the strictest, with links to the pages of their authors.
 - **A craft journal** that counts what you really earned.
 
 ## How to use it

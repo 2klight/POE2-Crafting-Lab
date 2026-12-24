@@ -32,6 +32,7 @@
     explorer: { get title() { return U('nav.t.explorer'); }, render: renderExplorer },
     export: { get title() { return U('nav.t.export'); }, render: renderExport },
     guides: { get title() { return U('g.title'); }, render: renderGuides },
+    filters: { get title() { return U('nav.t.filters'); }, render: () => root.PCL.FiltersUI && root.PCL.FiltersUI.render(panel('filters')) },
     diag: { get title() { return U('nav.diag'); }, render: renderDiag }
   };
   const I18N = root.PCL.I18N;
