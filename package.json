@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "7.4.0",
+  "version": "7.4.1",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "7.4.1 — на екранах з масштабом 125% і 150% на снігу більше немає тонких вертикальних ліній.",
+      "en": "7.4.1 — no more thin vertical lines in the snow on screens scaled to 125% or 150%."
+    },
     {
       "uk": "7.4.0 — новорічне оформлення. На кнопках, картках і гніздах плану лежить сніг, під шапкою горить гірлянда, внизу — засніжений ліс. Нічого не рухається й не відволікає. З'являється саме у грудні та січні; вимкнути або залишити: Налаштування → Інтерфейс. Зі святами!",
       "en": "7.4.0 — a winter look. Snow lies on the buttons, panels and plan sockets, lights hang under the header and a snowy forest stands at the bottom. Nothing moves or distracts. It turns on by itself in December and January; switch it off or keep it in Settings → Interface. Happy holidays!"

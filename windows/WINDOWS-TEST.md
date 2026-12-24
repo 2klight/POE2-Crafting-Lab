@@ -236,7 +236,7 @@ Please run the checklist below on a clean Windows 10 and Windows 11 before you d
 1. A clean profile (rename %LOCALAPPDATA%\\PoE2 Crafting Lab): the first start is in English on any Windows language. Switch to Ukrainian at the top right, restart: it stays.
 2. An update from 7.2.1 used in Ukrainian: it stays Ukrainian.
 
-## 7.4.0 — winter look
+## 7.4.1 — winter look
 1. December or January, first start after the update: snow on buttons and panels, lights under the header, a forest at the bottom. Nothing moves.
 2. Settings → Interface → clear “Winter look” → Save, restart the app: no snow. Tick it again: the snow is back.
 3. The overlay window has no snow.

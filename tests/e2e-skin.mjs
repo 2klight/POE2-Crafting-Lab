@@ -94,7 +94,7 @@ try {
   const ov = await browser.newPage({ viewport: { width: 400, height: 240 } }); ov.on('pageerror', e => errs.push(e.message)); await ov.goto(U + '?view=compact'); await sleep(1200); check('KC7 the overlay never asks', !(await asks(ov))); check('SK13 the overlay is not restyled', (await ui(ov)) === 'old', await ui(ov));
   check('no page errors', !errs.length, errs);
   // 7.4.0: the winter look
-  { const q = await open(); const on = () => q.evaluate(() => document.documentElement.hasAttribute('data-snow')), cap = () => q.evaluate(() => getComputedStyle(document.querySelector('.card'), '::before').borderImageSource.startsWith('url'));
+  { const q = await open(); const on = () => q.evaluate(() => document.documentElement.hasAttribute('data-snow')), cap = () => q.evaluate(() => getComputedStyle(document.querySelector('.card'), '::before').backgroundImage.startsWith('url'));
     const season = [11, 0].includes(new Date().getMonth());
     const tick = async v => { await q.click('#settingsBtn'); await sleep(250); if ((await q.isChecked('#snowOn')) !== v) await q.click('#snowOn'); };
     check('SN1 snow follows the season until the user decides', (await on()) === season && (await cap()) === season);

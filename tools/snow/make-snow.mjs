@@ -1,7 +1,8 @@
 // Draws the winter look (7.4.0) and writes src/snow.css. Everything is original vector art, still (no animation).
 // Usage: node tools/snow/make-snow.mjs
-// A cap of snow is one SVG used as border-image of a pseudo-element: left end, repeating middle, right end. So one drawing
-// fits a button and a panel of any width. The middle is periodic, the ends follow the rounded corner.
+// A cap of snow is three pictures in the background of a pseudo-element: left end, repeating middle, right end. So one drawing
+// fits a button and a panel of any width. The middle is periodic, the ends follow the rounded corner and reach a few pixels
+// over the middle: with border-image a hairline showed at the joint on screens scaled to 125% or 150%.
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,14 +19,17 @@ function cap({ seed, end, mid, up, down, radius, top, drip, ice = 0, drop = 0 })
   const env = x => smooth(Math.min(x, w - x) / (end * .8)), corner = x => { const d = radius - Math.min(x, w - x); return d > 0 ? radius - Math.sqrt(Math.max(0, radius * radius - d * d)) : 0; };
   const T = [], B = [], U = [], S = [], depth = x => down * (.16 + .84 * Math.pow(dr(x - end), 2.1));
   for (let x = 1; x <= w - 1; x += 1.5) { const e = up + Math.min(corner(x), radius * .7), k = env(x), t = e - .8 - (up - 1.4) * (.5 + .5 * hgt(x - end)) * (.18 + .82 * k), b = e + 1.2 + depth(x) * (.3 + .7 * k); T.push([x, t]); B.push([x, b]); U.push([x, b - 1.2 - (b - t) * .2]); S.push([x, b + 1.8]); }
-  let icicles = '';
+  const ic = [], sp = [];
   if (ice) { // under the deepest drips of the middle part
     const spots = []; for (let x = end + 6; x < w - end - 6; x += 1.5) if (depth(x) > depth(x - 1.5) && depth(x) >= depth(x + 1.5)) spots.push(x);
-    spots.sort((a, b) => depth(b) - depth(a)).slice(0, ice).forEach(x => { const y = up + depth(x) - 1, l = 7 + r() * 6, q = 1.5 + r() * .7; icicles += `<path d='M${n(x - q)} ${n(y)}Q${n(x - q * .4)} ${n(y + l * .6)} ${n(x)} ${n(y + l)}Q${n(x + q * .4)} ${n(y + l * .6)} ${n(x + q)} ${n(y)}Z' fill='url(#i)'/>`; });
+    spots.sort((a, b) => depth(b) - depth(a)).slice(0, ice).forEach(x => { const y = up + depth(x) - 1, l = 7 + r() * 6, q = 1.5 + r() * .7; ic.push([x, `<path d='M${n(x - q)} ${n(y)}Q${n(x - q * .4)} ${n(y + l * .6)} ${n(x)} ${n(y + l)}Q${n(x + q * .4)} ${n(y + l * .6)} ${n(x + q)} ${n(y)}Z' fill='url(#i)'/>`]); });
   }
-  let spark = ''; for (let i = 0; i < w / 34; i++) { const x = end * .7 + r() * (w - end * 1.4), t = up - (up - 1.4) * (.5 + .5 * hgt(x - end)) * env(x); spark += `<circle cx='${n(x)}' cy='${n(t + 2 + r() * 3)}' r='${n(.5 + r() * .4)}' fill='#fff'/>`; }
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${H}' viewBox='0 0 ${w} ${H}'><defs><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='0' y2='${up + down}'><stop offset='0' stop-color='#fff'/><stop offset='.45' stop-color='#eef5fb'/><stop offset='1' stop-color='#bcd3e6'/></linearGradient><linearGradient id='i' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#d5e6f3'/><stop offset='1' stop-color='#a9cbe4' stop-opacity='.35'/></linearGradient></defs><path d='${poly(T, S)}' fill='#04090c' opacity='.34'/>${icicles}<path d='${poly(T, B)}' fill='url(#g)'/><path d='${poly(U, B)}' fill='#8fb2d0' opacity='.5'/>${spark}</svg>`;
-  return { css: uri(svg), slice: `0 ${end} ${H - 1} ${end}`, H, end, up, w };
+  for (let i = 0; i < w / 34; i++) { const x = end * .7 + r() * (w - end * 1.4), t = up - (up - 1.4) * (.5 + .5 * hgt(x - end)) * env(x); sp.push([x, `<circle cx='${n(x)}' cy='${n(t + 2 + r() * 3)}' r='${n(.5 + r() * .4)}' fill='#fff'/>`]); }
+  // one slice of the drawing, x0..x1; outlines run a little past it, the viewBox cuts them
+  const part = (x0, x1) => { const f = a => a.filter(q => q[0] > x0 - 3 && q[0] < x1 + 3), g = a => a.filter(q => q[0] > x0 - 3 && q[0] < x1 + 3).map(q => q[1]).join('');
+    return uri(`<svg xmlns='http://www.w3.org/2000/svg' width='${x1 - x0}' height='${H}' viewBox='${x0} 0 ${x1 - x0} ${H}' preserveAspectRatio='none'><defs><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='0' y2='${up + down}'><stop offset='0' stop-color='#fff'/><stop offset='.45' stop-color='#eef5fb'/><stop offset='1' stop-color='#bcd3e6'/></linearGradient><linearGradient id='i' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#d5e6f3'/><stop offset='1' stop-color='#a9cbe4' stop-opacity='.35'/></linearGradient></defs><path d='${poly(f(B).map(q => [q[0], q[1] - 1]), f(S))}' fill='#04090c' opacity='.34'/>${g(ic)}<path d='${poly(f(T), f(B))}' fill='url(#g)'/><path d='${poly(f(U), f(B))}' fill='#8fb2d0' opacity='.5'/>${g(sp)}</svg>`); };
+  const lap = Math.min(4, end / 4);
+  return { left: part(0, end + lap), mid: part(end, end + mid), right: part(w - end - lap, w), H, end, lap, m: mid, up };
 }
 /** Snow on a round socket: a crescent along the top of the circle. */
 function round({ seed, from = -62, to = 58, up = 11, down = 12 }) {
@@ -63,13 +67,13 @@ const btn = [cap({ seed: 7, end: 20, mid: 72, up: 7, down: 5, radius: 8, top: [1
 const mini = [cap({ seed: 8, end: 15, mid: 38, up: 6, down: 4.5, radius: 7, top: [1], drip: [1, 2] }), cap({ seed: 31, end: 15, mid: 44, up: 6, down: 4.5, radius: 7, top: [1, 2], drip: [2] })];
 const pill = cap({ seed: 62, end: 30, mid: 64, up: 7, down: 4.5, radius: 18, top: [1, 2], drip: [2, 3], drop: 12 });
 const key = [cap({ seed: 4, end: 11, mid: 20, up: 6, down: 4.5, radius: 6, top: [1], drip: [1] }), cap({ seed: 15, end: 11, mid: 24, up: 6, down: 4.5, radius: 6, top: [1], drip: [1] })];
-const vars = c => `border-image-source:${c.css};border-image-slice:${c.H - 1} ${c.end} 0;border-width:${c.H - 1}px ${c.end}px 0;height:${c.H}px;top:${-c.up - 1}px`;
+const vars = c => `height:${c.H}px;top:${-c.up - 1}px;padding:0 ${c.end}px;background:${c.left} left top/${c.end + c.lap}px ${c.H}px no-repeat border-box,${c.right} right top/${c.end + c.lap}px ${c.H}px no-repeat border-box,${c.mid} left top/${c.m}px ${c.H}px round no-repeat content-box`;
 const S = 'html[data-snow]';
 writeFileSync(out, `/* Winter look (7.4.0), generated by tools/snow/make-snow.mjs. Still pictures only; on or off: Settings, "Snow". */
 ${S} .card,${S} .workspace{overflow-x:clip;overflow-y:visible;overflow-clip-margin:4px}
 :where(${S}) :where(.btn,.pricechip,.langsel,.nbsock,.top .mark,.nbkeys kbd,.card,.workspace){position:relative}
 @media (min-width:1001px){${S} .appgrid>.col:first-child{top:56px;padding:14px 3px 0;margin:-14px -3px 0}}
-${S} .card::before,${S} .workspace::before,${S} .btn:not(.round):not(.iconbtn)::before,${S} .pricechip::before,${S} .langsel::before,${S} .nbkeys kbd::before{content:'';position:absolute;left:-2px;right:-2px;box-sizing:border-box;border:0 solid transparent;border-image-repeat:round;pointer-events:none;z-index:2;animation:none}
+${S} .card::before,${S} .workspace::before,${S} .btn:not(.round):not(.iconbtn)::before,${S} .pricechip::before,${S} .langsel::before,${S} .nbkeys kbd::before{content:'';position:absolute;left:-2px;right:-2px;box-sizing:border-box;pointer-events:none;z-index:2;animation:none}
 ${S} .card::before{${vars(panel[0])}}
 ${S} .workspace::before,${S} .col>.card:nth-child(even)::before{${vars(panel[1])}}
 ${S} .col>.card:nth-child(3n)::before{${vars(panel[2])}}
