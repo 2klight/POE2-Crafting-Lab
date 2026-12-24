@@ -608,7 +608,7 @@
     if (d.odds) det.push('<p>' + esc(d.odds) + '</p>');
     if (d.alternatives.length) det.push(_T('<p><b>Альтернативы:</b> ') + d.alternatives.map(esc).join('; ') + '</p>');
     return '<article class="step compact ' + esc(d.pos || 'now') + ' risk-' + esc(d.riskLevel) + kindCls + (d.random ? ' random' : '') + (d.conditional ? ' cond' : '') + '">' + confirmBox + '<span class="idx">' + esc(d.n) + '</span>' + head + short +
-      '<details class="stepmore"><summary>' + esc(d.pos === 'later' ? _T('Детали') : _T('Почему? / Детали')) + '</summary>' + det.join('') + '</details></article>';
+      '<details class="stepmore"><summary>' + esc(d.pos === 'later' ? _T('Детали') : _T('Почему? / Детали')) + '</summary>' + det.join('') + '</details><button type="button" class="asstep" data-asstep="' + esc(d.n) + '"></button></article>'; // labelled and handled by assistant-ui.js
   }
 
   /** Estimated chance of the step and the price rise a hit must bring for it to pay (6.1.0). */
@@ -1363,11 +1363,17 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
   }
 
   // ------------------------------------------------------------------ "ADVICE IS WRONG" report
-  function fbReport() {
+  /** comment and chat come from the assistant (7.7.0); without them the text field of the dialog is used */
+  function fbReport(comment, chat) {
     const B = root.PCL.BUILD || {};
-    return PCL.Feedback.build({ an: S.an, raw: S.rev ? S.rev.raw : '', comment: ($('#fbComment') || {}).value || '', lang: I18N ? I18N.lang : null,
+    return PCL.Feedback.build({ an: S.an, raw: S.rev ? S.rev.raw : '', chat, comment: comment !== undefined ? comment : ($('#fbComment') || {}).value || '', lang: I18N ? I18N.lang : null,
       app: { version: B.appVersion || null, build: B.build || null, desktop: !!S.svc }, data: { snapshot: Data.SNAPSHOT ? Data.SNAPSHOT.id : null, dataset: $('#dataset') ? $('#dataset').value : null },
       describe: (st, an) => Advisor.describeStep(st, an) });
+  }
+  function fbSaveFile(r) {
+    const blob = new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = PCL.Feedback.fileName(r); document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return a.download;
   }
   function fbRefresh() { const a = $('#fbIssue'); if (a && S.an) a.href = PCL.Feedback.issueUrl(fbReport()); }
   document.addEventListener('click', ev => {
@@ -1376,12 +1382,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     if (t.id === 'fbOpen') { if (!S.an) return; $('#fbStatus').textContent = ''; fbRefresh(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
     if (t.id === 'fbClose') dlg.close ? dlg.close() : dlg.removeAttribute('open');
     if (t.id === 'fbIssue') fbRefresh(); // the click itself opens the link (default browser in the desktop app)
-    if (t.id === 'fbSave') {
-      const r = fbReport(); const blob = new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = PCL.Feedback.fileName(r); document.body.appendChild(a); a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      $('#fbStatus').textContent = _T('Файл сохранён в папку загрузок: ') + a.download;
-    }
+    if (t.id === 'fbSave') $('#fbStatus').textContent = _T('Файл сохранён в папку загрузок: ') + fbSaveFile(fbReport());
     if (t.id === 'fbCopy') {
       const txt = JSON.stringify(fbReport(), null, 2);
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { $('#fbStatus').textContent = _T('Отчёт скопирован.'); }, () => { $('#fbStatus').textContent = _T('Не удалось скопировать — сохраните файл.'); });
@@ -1531,5 +1532,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

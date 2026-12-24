@@ -160,5 +160,5 @@
   document.addEventListener('pcl-hotkey', () => { if (M.on) paste(); });
   const relabel = () => { if (!M.on) return; paste(); $('#nbText > summary').textContent = _T('Ввести текст вручную'); tabs(); toolHead(); $$('.toolsnav .tnbtn').forEach(b => { b.dataset.tip = (b.querySelector('span:last-child') || {}).textContent || ''; }); };
   if (PCL.I18N && PCL.I18N.onChange) PCL.I18N.onChange(relabel); else { const l = $('#lang'); if (l) l.addEventListener('change', () => setTimeout(relabel, 0)); }
-  PCL.Skin = { apply, reveal, state: M };
+  PCL.Skin = { apply, reveal, pick: i => { if (M.on) pick(i); }, state: M };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

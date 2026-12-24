@@ -22,21 +22,24 @@
       item: { className: item.itemClass || null, base: item.baseType || null, rarity: item.rarity || null, ilvl: item.itemLevel || null, raw: o.raw || '' },
       plan: plan ? plan.steps.map((s, i) => { const d = describe(s, an); return { n: i + 1, kind: s.kind, optional: !!s.optional, title: d.title || '', action: d.action || '' }; }) : [],
       verdicts: (Array.isArray(an.quality) ? an.quality : []).map(q => { const m = (item.mods || [])[q.index] || {}; return { mod: m.text || (m.lines || []).join(' / ') || '', rec: q.rec || null, reasons: (q.reasons || []).slice(0, 3) }; }),
-      comment: String(o.comment || '').slice(0, 4000)
+      comment: String(o.comment || '').slice(0, 4000),
+      chat: (o.chat || []).slice(-20).map(m => ({ who: m.who === 'user' ? 'user' : 'assistant', text: String(m.text || '').slice(0, 600) })) // 7.7.0: what the assistant had answered before
     };
   }
 
   function issueTitle(r) {
-    return '[advice] ' + (r.item.base || r.item.className || 'item') + ' — ' + (r.comment ? r.comment.split('\n')[0].slice(0, 70) : 'wrong advice');
+    return '[advice] ' + (r.item.base || r.item.className || (r.chat && r.chat.length ? 'question' : 'item')) + ' — ' + (r.comment ? r.comment.split('\n')[0].slice(0, 70) : 'wrong advice');
   }
 
   /** Prefilled issue-form URL; long fields are cut so the URL stays valid (the file has everything). */
   function issueUrl(r) {
     const planText = r.plan.map(s => s.n + '. ' + s.title + (s.optional ? ' (optional)' : '')).join('\n');
     const env = 'app ' + (r.app.version || '?') + ' · data ' + (r.data.snapshot || '?') + ' · build ' + r.settings.build + ' · purpose ' + r.settings.purpose + ' · strategy ' + (r.settings.strategy || '?');
+    // 7.7.0: the last questions of the chat go along, so the author sees what the player had asked before
+    const asked = (r.chat || []).filter(m => m.who === 'user' && m.text !== r.comment).slice(-4).map(m => '> ' + m.text.slice(0, 200).replace(/\n/g, ' ')), said = r.comment.slice(0, 3000) + (asked.length ? '\n\nChat:\n' + asked.join('\n') : '');
     const make = cut => REPO + '/issues/new?template=wrong-advice.yml&labels=advice&title=' + encodeURIComponent(issueTitle(r)) +
-      '&item=' + encodeURIComponent(r.item.raw.slice(0, cut)) + '&plan=' + encodeURIComponent(planText.slice(0, cut)) +
-      '&comment=' + encodeURIComponent(r.comment.slice(0, cut)) + '&environment=' + encodeURIComponent(env);
+      '&item=' + encodeURIComponent((r.item.raw || '—').slice(0, cut)) + '&plan=' + encodeURIComponent(planText.slice(0, cut)) +
+      '&comment=' + encodeURIComponent(said.slice(0, cut)) + '&environment=' + encodeURIComponent(env);
     let cut = 3000, u = make(cut);
     while (u.length > MAX_URL && cut > 200) { cut = Math.floor(cut * 0.75); u = make(cut); }
     return u;
