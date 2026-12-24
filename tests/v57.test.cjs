@@ -51,7 +51,7 @@ test('V57-Q-1 a strong attribute with a resistance missing is "under question": 
   const an = Engine.evaluate(item('Belts', 'Heavy Belt', BELT));
   const s = q(an, /Strength/);
   assert.equal(s.factors.question.kind, 'resist'); assert.deepEqual(s.factors.question.good, ['res_lightning']);
-  assert.equal(s.rec, 'REPLACE', 'before the market check: the resistance rule');
+  assert.equal(s.rec, 'CONDITIONAL', '7.5.0: a good roll waits for the price check'); assert.ok(s.factors.ask);
   const c = ST.candidates(an);
   assert.equal(c.length, 1); assert.equal(c[0].index, s.index);
   const v = ST.variants(an, c[0]);
@@ -100,13 +100,13 @@ test('V57-M-1 the market verdict drives the analysis and the plan: keep → KEEP
   const run = code => Engine.evaluate(b, { market: { [s.index]: { code, text: 'тест' } } });
   const keep = run('keep'), rep = run('replace'), risk = run('risk');
   assert.equal(q(keep, /Strength/).rec, 'KEEP'); assert.ok(/^Рынок: /.test(q(keep, /Strength/).reasons[0]));
-  assert.ok(!keep.strategies.optimal.steps.some(x => x.kind === 'forgemark'));
+  assert.ok(!keep.strategies.optimal.steps.some(x => x.kind === 'forgemark' && x.removes.index === s.index));
   assert.equal(q(rep, /Strength/).rec, 'REPLACE');
-  const fm = rep.strategies.optimal.steps.find(x => x.kind === 'forgemark');
+  const fm = rep.strategies.optimal.steps.find(x => x.kind === 'forgemark' && x.removes.index === s.index && !x.optional);
   assert.ok(fm && fm.removes.index === s.index && rep.strategies.optimal.steps.some(x => x.kind === 'reforge'));
-  assert.equal(q(risk, /Strength/).rec, 'CONDITIONAL'); assert.ok(!risk.strategies.optimal.steps.some(x => x.kind === 'forgemark' && !x.optional));
+  assert.equal(q(risk, /Strength/).rec, 'CONDITIONAL'); assert.ok(!risk.strategies.optimal.steps.some(x => x.kind === 'forgemark' && !x.optional && x.removes.index === s.index));
   // verdicts only apply to mods under question; "unknown" changes nothing
-  assert.equal(q(run('unknown'), /Strength/).rec, 'REPLACE');
+  assert.equal(q(run('unknown'), /Strength/).rec, 'CONDITIONAL');
   assert.equal(q(Engine.evaluate(b, { market: { 0: { code: 'replace', text: 'x' } } }), /Life/).rec, q(Engine.evaluate(b), /Life/).rec);
 }, true);
 

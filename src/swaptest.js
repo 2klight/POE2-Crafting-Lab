@@ -26,6 +26,7 @@
   const Valuation = PCL.Valuation || (typeof require !== 'undefined' ? require('./valuation.js') : null);
   const Data = PCL.Data || (typeof require !== 'undefined' ? require('./data.js') : null);
 
+  const RANK = { resist: 0, target: 1, weak: 2 }; // 7.5.0: weak = a roll about as good as a random mod of the bench
   const MAX_CANDIDATES = 2, REPLACE_MAX = 0.25, RISK_MAX = 0.6;
 
   /** The mods under question, most important first: the resistance rule, then the strongest competition. */
@@ -39,7 +40,7 @@
       if (!m || m.fractured || m.marker || m.unrevealed) continue;
       out.push({ index: q.index, side: m.side, kind: fq.kind, good: fq.good.slice(), tier: m.tier || null, line: (m.lines || []).join(' / '), tierQuality: q.factors.tierQuality || 0 });
     }
-    out.sort((a, b) => (a.kind === 'resist' ? 0 : 1) - (b.kind === 'resist' ? 0 : 1) || b.tierQuality - a.tierQuality || a.index - b.index);
+    out.sort((a, b) => (RANK[a.kind] || 0) - (RANK[b.kind] || 0) || b.tierQuality - a.tierQuality || a.index - b.index);
     return out.slice(0, MAX_CANDIDATES);
   }
 

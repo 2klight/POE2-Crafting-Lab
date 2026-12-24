@@ -7,7 +7,7 @@ const { Parser, Engine, Profit, Advisor, Tools, Emulator, Calc, Knowledge } = gl
 let ok = 0, bad = 0;
 const test = (n, f) => { try { f(); ok++; console.log('PASS ' + n); } catch (e) { bad++; console.log('FAIL ' + n + '\n     ' + e.message.split('\n').slice(0, 3).join('\n     ')); } };
 const I = (mods, c = 'Boots', b = 'Faithful Leggings', l = 81) => Parser.parse(`Item Class: ${c}\nRarity: Rare\nTest\n${b}\n--------\nItem Level: ${l}\n--------\n${mods.join('\n')}`);
-const MS = '30% increased Movement Speed', INT = '+31 to Intelligence', LT = '+36% to Lightning Resistance', CD = '+38% to Cold Resistance', FR = '+39% to Fire Resistance', LF = '+125 to maximum Life';
+const MS = '30% increased Movement Speed', INT = '+12 to Intelligence', LT = '+36% to Lightning Resistance', CD = '+38% to Cold Resistance', FR = '+39% to Fire Resistance', LF = '+125 to maximum Life';
 const ITEMS = [[MS, INT, LT], [MS, INT], [MS, LF, INT, LT], [MS, LF, INT, LT, FR], [MS, LF, '+95 to maximum Mana', CD, FR, '+14 to Strength']].map(m => I(m));
 if (real) ITEMS.push(I(['140% increased Physical Damage', '+12 to Strength', '20% increased Attack Speed'], 'Two Hand Swords', 'Ultra Greatsword', 80), I([FR, '+12 to Dexterity', '+60 to maximum Life'], 'Rings', 'Sapphire Ring', 80), I(['96% increased Energy Shield', '+41% to Fire Resistance', INT], 'Helmets', 'Ancestral Tiara', 82));
 const each = f => { for (const it of ITEMS) for (const fillAll of [true, false]) { const an = Engine.evaluate(it, { fillAll }); if (an.strategies) for (const k of ['optimal', 'safe', 'high']) f(an.strategies[k].steps.filter(s => !s.optional), it, k, an); } };

@@ -10,6 +10,7 @@
   const PCL = root.PCL = root.PCL || {};
   const Data = PCL.Data || (typeof require !== 'undefined' ? require('./data.js') : null);
   const Omens = PCL.Omens || (typeof require !== 'undefined' ? require('./omens.js') : null);
+  const Bench = PCL.Bench || (typeof require !== 'undefined' ? require('./bench.js') : null);
   const Quality = PCL.Quality || (typeof require !== 'undefined' ? require('./quality.js') : null);
 
   const TARGET_MIN = 40, FILLER_MIN = 20;
@@ -148,6 +149,7 @@
     for (const q of quality) {
       const a = mods.find(x => x.index === q.index); if (!a) continue;
       a.quality = q.rec; a.replaceable = q.replaceable; a.locked = q.locked; a.qualityScore = q.score; a.junk = !!(q.factors && q.factors.junk) && !a.fractured && !a.locked;
+      a.bench = (q.factors && q.factors.bench) || null; a.ask = !!(q.factors && q.factors.ask) && q.rec === 'CONDITIONAL'; a.weakRoll = !!(q.factors && q.factors.weakRoll); a.decided = q.user === 'REPLACE' || !!(q.factors && q.factors.market);
       if (q.rec === 'KEEP' || q.locked) a.protected = true;
       if (q.rec === 'REPLACE' && !a.fractured) a.protected = false;
     }
@@ -196,7 +198,7 @@
   // ------------------------------------------------------------------ abstract state
   function initialState(item, ax) {
     const toEntry = a => ({ index: a.index, side: a.side, category: a.mark ? 'abyssal_mark' : a.category, family: a.family, verdict: a.verdict, weight: a.weight, fractured: a.fractured, modLevel: a.modLevel, existing: true,
-      protected: a.protected, desecrated: a.desecrated, unrevealed: a.unrevealed, mark: a.mark, minModLevel: a.minModLevel, crafted: a.crafted, marker: a.marker, tier: a.tier, replaceable: a.replaceable, locked: a.locked, junk: a.junk, quality: a.quality, qualityScore: a.qualityScore });
+      protected: a.protected, desecrated: a.desecrated, unrevealed: a.unrevealed, mark: a.mark, minModLevel: a.minModLevel, crafted: a.crafted, marker: a.marker, tier: a.tier, replaceable: a.replaceable, locked: a.locked, junk: a.junk, quality: a.quality, qualityScore: a.qualityScore, bench: a.bench || null, ask: a.ask, weakRoll: a.weakRoll, decided: a.decided });
     return {
       rarity: item.rarity, P: ax.mods.filter(a => a.side === 'Prefix').map(toEntry), S: ax.mods.filter(a => a.side === 'Suffix').map(toEntry),
       unknown: ax.mods.filter(a => !a.side).length, desecrated: item.mods.some(m => m.desecrated), fractured: item.mods.some(m => m.fractured), corrupted: item.flags.corrupted,
@@ -681,6 +683,30 @@
       push({ kind: 'reforge', components: [comp('place', 'conquerors_reforging_bench')], marks: marks.map(m => ({ marker: m.marker, side: m.side, index: m.index, existing: m.existing, grade: m.grade })), random: marks.some(m => m.marker !== 'upgrade') }, n);
     };
 
+    // 7.5.0 (player report): what goes to the single Reforging. `must`, worst first: junk, what the player or the trade decided,
+    // every mod worth less than a random outcome of the bench (bench.js), and then as many other unwanted mods as targets still
+    // lack a slot. `ask`: a good roll that only a price check may condemn — offered as an optional mark, never counted on.
+    const benchPlan = () => {
+      const must = [], ask = [], worthOf = m => (m.junk ? -1 : m.bench ? m.bench.value : m.weight || 0);
+      for (const sd of ['Prefix', 'Suffix']) {
+        const key = sd === 'Prefix' ? 'P' : 'S', arr = s[key], bad = arr.filter(isVictim), sure = bad.filter(m => m.junk || (strategy !== 'safe' && (m.decided || (Bench && Bench.pays(m.bench)))));
+        must.push(...sure);
+        if (strategy === 'safe') continue;
+        const left = clone(s); left[key] = arr.filter(m => !sure.includes(m) && !m.marker);
+        const need = missingSlots(ctx, left, sd).length - free(ctx, left, sd);
+        if (need > 0) must.push(...bad.filter(m => !sure.includes(m)).sort((a, b) => worthOf(a) - worthOf(b)).slice(0, need));
+        ask.push(...arr.filter(m => m.ask && m.existing && !m.fractured && !m.locked && !m.marker));
+      }
+      return { must: must.sort((a, b) => worthOf(a) - worthOf(b)), ask };
+    };
+    const markStep = (v, extra) => {
+      const mat = forgeFor(v.side, s), key = v.side === 'Prefix' ? 'P' : 'S', stay = extra && extra.optional;
+      const n2 = clone(s); n2[key][n2[key].indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
+      push(Object.assign({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], bench: v.bench || null,
+        odds: candidates(ctx, Object.assign(clone(s), { [key]: s[key].filter(x => x !== v) }), v.side, mat.minModLevel || 0) }, extra), stay ? s : n2);
+    };
+    let benchDone = false; // the marks were chosen once: a mod left out of them is never removed with Omens afterwards
+
     // Pending Forgemarks / Bloodmarks / Upgrading Forgemarks are resolved at Varric's Reforging Bench first
     // (including markers whose side the pasted text did not state).
     let unknownMarks = item.mods.filter(m => m.marker && !m.side);
@@ -691,13 +717,10 @@
       // NOW, before the bench — instead of an expensive Omen route after the Reforging (root cause: the planner went
       // straight to the bench and offered Annulment / Whittling afterwards).
       if (s.rarity === 'Rare' && !s.fractured && !s.reforged && !s.corrupted && forgeMats.some(f => f.kind === 'forgemark')) {
-        const extra = [...s.P, ...s.S].filter(m => !m.marker && !m.desecrated && isVictim(m));
-        for (const v of extra) {
-          const mat = forgeFor(v.side, s);
-          const n2 = clone(s); const a2 = v.side === 'Prefix' ? n2.P : n2.S; a2[a2.indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
-          push({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], beforePendingReforge: true, optional: strategy === 'safe',
-            odds: candidates(ctx, Object.assign(clone(s), { [v.side === 'Prefix' ? 'P' : 'S']: (v.side === 'Prefix' ? s.P : s.S).filter(x => x !== v) }), v.side, mat.minModLevel || 0) }, strategy === 'safe' ? s : n2);
-        }
+        const { must, ask } = benchPlan();
+        for (const v of must.filter(m => !m.desecrated)) markStep(v, Object.assign({ beforePendingReforge: true }, strategy === 'safe' ? { optional: true } : null));
+        for (const v of ask) markStep(v, { beforePendingReforge: true, optional: true, ask: true });
+        benchDone = true;
       }
       reforgeStep();
     };
@@ -833,30 +856,17 @@
       const fp = free(ctx, s, 'Prefix'), fs = free(ctx, s, 'Suffix');
       const mp = missingSlots(ctx, s, 'Prefix'), ms = missingSlots(ctx, s, 'Suffix');
       const doForge = () => {
-        // Mark every weak mod that blocks a missing target (multiple Forgemarks → one Reforging).
-        const victimsAll = [];
-        for (const sd of ['Prefix', 'Suffix']) {
-          const arr2 = sd === 'Prefix' ? s.P : s.S, miss2 = sd === 'Prefix' ? mp : ms;
-          const free2 = free(ctx, s, sd);
-          const need = Math.max(0, miss2.length - free2);
-          // 5.8.0 (user rule): every junk mod is marked, even with no target missing on its side
-          arr2.filter(m => isVictim(m) && m.junk).forEach(v => victimsAll.push(v));
-          arr2.filter(m => isVictim(m) && !m.junk)
-            .sort((a, b) => a.weight - b.weight).slice(0, Math.max(0, need - victimsAll.filter(v => v.side === sd).length)).forEach(v => victimsAll.push(v));
-        }
-        for (const v of victimsAll) {
-          const mat = forgeFor(v.side, s);
-          const n2 = clone(s); const a2 = v.side === 'Prefix' ? n2.P : n2.S; a2[a2.indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
-          push({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], odds: candidates(ctx, Object.assign(clone(s), { [v.side === 'Prefix' ? 'P' : 'S']: (v.side === 'Prefix' ? s.P : s.S).filter(m => m !== v) }), v.side, mat.minModLevel) }, n2);
-        }
+        const { must, ask } = benchPlan();
+        for (const v of must) markStep(v);
+        for (const v of ask) markStep(v, { optional: true, ask: true });
+        benchDone = true;
         reforgeStep();
       };
       // User rule (5.6.2): junk mods go to Varric's Reforging Bench. Since 7.0.2 the bench is the LAST change of the item: it works
       // once, and after it no other mod can be marked. The open slots are filled first (cheap steps), then every unwanted mod —
       // the old junk and the misses of the filling — is marked and reforged in one go.
-      const wantForge = pendingMarks() || (forgeOK(s) && !steps.some(x => x.kind === 'reforge') &&
-          ([...s.P, ...s.S].some(m => m.junk && isVictim(m)) || (strategy !== 'safe' &&
-          SIDES.some(sd => { const arr = sd === 'Prefix' ? s.P : s.S, miss = sd === 'Prefix' ? mp : ms; return arr.some(isVictim) && miss.length > free(ctx, s, sd); }))));
+      const benchMust = forgeOK(s) && !steps.some(x => x.kind === 'reforge') ? benchPlan().must : [];
+      const wantForge = pendingMarks() || benchMust.some(m => ax.fillAll || !m.weakRoll || fp + fs - (s.unknown || 0) <= 0);
       const toBench = () => { if (pendingMarks()) resolvePending(); else doForge(); };
       if (wantForge && fp + fs - (s.unknown || 0) <= 0) { toBench(); continue; }
 
@@ -977,6 +987,7 @@
       }
 
       // Full (or full with unknown sides): replacement only if a missing target can be reached rationally.
+      if (benchDone) break;
       const replaceSide = ['Suffix', 'Prefix'].find(side => {
         const miss = side === 'Prefix' ? mp : ms;
         const arr = side === 'Prefix' ? s.P : s.S;
@@ -1008,13 +1019,13 @@
         // 1.0 mechanics are never run automatically: list the replacement options with what they remove and how random the result is.
         // User rule (5.6.2): junk mods always go to Varric's Reforging Bench — every junk mod that blocks a target is
         // marked with a Forgemark before the single Reforging. Other methods are listed only when the bench is unavailable.
-        if (forgeOK(s)) { doForge(); continue; }
+        if (forgeOK(s)) { if (!benchPlan().must.length) break; doForge(); continue; }
         const options = replacementOptions(ctx, s, { victim, replaceSide, uniqueLowest, lowestSet, victimLowest, atRisk, miss, abyssOK: abyssOK(s), forgeOK: false, forgeFor, boneFor, arr, expensive: isExpensive(ax.itemValueDivine) });
         const coreMissing = miss.some(m => m.weight >= 100);
         if (options.length) push({ kind: 'replace_options', optional: !coreMissing, decision: true, components: options[0].components, side: replaceSide, removes: victim, atRisk, options, wanted: miss.map(m => m.category), random: true }, s);
         break;
       }
-      if (strategy !== 'safe' && forgeOK(s)) { doForge(); continue; } // junk mods → Varric's Reforging Bench first (user rule)
+      if (strategy !== 'safe' && forgeOK(s)) { if (!benchPlan().must.length) break; doForge(); continue; } // junk mods → Varric's Reforging Bench first (user rule)
       if (!uniqueLowest && abyssOK(s)) {
         const bone = boneFor(replaceSide, s);
         if (bone) {
@@ -1029,7 +1040,7 @@
         const corb = orbChoice(ctx, Object.assign(clone(s), { [replaceSide === 'Prefix' ? 'P' : 'S']: arr.filter(m => m !== victim) }), 'chaos', [replaceSide], miss.map(m => m.category), { ignoreGate: strategy === 'high' });
         push({ kind: 'replace', method: 'whittling', side: replaceSide, attempt: 1, orb: corb, components: [comp('omen', 'omen-whittling'), comp('currency', corb.chosen)], random: true, removes: victim, candidates: lowestSet.map(m => m.index), modLevel: lowest, removalDeterministic: true, atRisk: [], odds: candidates(ctx, Object.assign(clone(s), { [replaceSide === 'Prefix' ? 'P' : 'S']: arr.filter(m => m !== victim) }), replaceSide, 0) }, n);
       } else if (forgeOK(s) && strategy !== 'safe') {
-        doForge(); continue;
+        if (!benchPlan().must.length) break; doForge(); continue;
       } else if (strategy === 'high' && replaceSide === 'Prefix' && miss[0] && miss[0].category === 'speed' && ctx.itemClass === 'Boots' && ![...s.P, ...s.S].some(m => m.crafted)) {
         push({ kind: 'replace', method: 'hysteria', side: 'Prefix', attempt: 1, components: [comp('omen', 'omen-sinistral-crystallisation'), comp('essence', 'essence-hysteria')], deterministicAdd: true, removes: null, removalPool: arr.length, atRisk }, n);
       } else {

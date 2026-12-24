@@ -13,6 +13,8 @@
   const PCL = root.PCL = root.PCL || {};
   const Data = PCL.Data || (typeof require !== 'undefined' ? require('./data.js') : null);
 
+  const Bench = PCL.Bench || (typeof require !== 'undefined' ? require('./bench.js') : null);
+
   const TARGET_MIN = 40, FILLER_MIN = 20;
   const RECS = ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL'];
   const OVERRIDES = ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'];
@@ -191,6 +193,8 @@
     const full = side => { const mx = maxOf(side); return mx !== null && mx !== undefined && (side === 'Prefix' ? ax.capacity.prefixes : ax.capacity.suffixes) >= mx; };
     const missingOn = side => (ax.target[side] || []).filter(s => s.category && (s.existing === null || s.existing === undefined) && s.kind !== 'open' && s.weight >= TARGET_MIN);
     const out = [];
+    // 7.5.0: what a random mod of the bench is worth against each mod of this item (bench.js)
+    const benchOK = Bench && Bench.available(item), junkFam = f => JUNK.some(j => j.families.includes(f.id) || ((f.text || []).length === 1 && j.re.test(f.text[0].replace(/#/g, '10'))));
     for (const a of ax.mods) {
       const m = item.mods[a.index];
       const factors = { itemClass: item.itemClass, group: groupOf(item.itemClass), purpose, side: a.side, category: a.category, tier: a.tier, bestTierAtIlvl: a.bestTierAtIlvl };
@@ -293,6 +297,33 @@
       if (rec === 'REPLACE' && strong && !dup && !resistRule && !junk) { rec = 'CONDITIONAL'; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — сильный тир, это не мусор. Удаляется только по вашему решению: если мод вам не нужен, замените его сами через Forgemark (вы выбираете мод).')); }
       if (dup && rec !== 'KEEP') reasons.push(_T('Дублирует бонус с лучшим тиром.'));
       if (factors.upgradePotential && rec === 'KEEP') reasons.push(_T('Можно улучшить: лучший тир на этом iLvl — T') + a.bestTierAtIlvl + '.');
+      // 7.5.0 (player report): the bench works once, so every mod that is worse than a random one goes there together — also a weak
+      // roll of a wanted kind (+12% Fire Resistance), which used to stay because its category is in the profile. A mod near the
+      // line is a question for the trade.
+      const bj = benchOK && !(m.desecrated || m.crafted) && role !== 'unknown' ? Bench.judge(item, a, { pool, profile: ax.profile, isJunk: !!junk, junk: junkFam }) : null;
+      if (bj) {
+        factors.bench = bj;
+        if (!junk && !a.valued && !strong && rec !== 'REPLACE') {
+          if (Bench.pays(bj) && bj.value >= Bench.DECENT) {
+            const w = (ax.profile || {})[a.side === 'Prefix' ? 'prefix' : 'suffix'] || {}, g = Object.keys(w).filter(c => w[c] >= 60);
+            rec = 'CONDITIONAL'; factors.ask = true; factors.askMid = true; if (g.length && !factors.question) factors.question = { kind: 'weak', good: g };
+            reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — средний ролл, можно оставить. Верстак Varric в среднем даёт больше, но этот мод вы потеряете точно: сравните цены в «Проверке замены».'));
+          } else if (Bench.pays(bj)) { rec = 'REPLACE'; factors.weakRoll = true; reasons.length = 0; reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — слабый ролл: случайный мод с верстака Varric в среднем лучше. Перековка одна, поэтому отметьте его вместе с остальными.')); }
+          else if (bj.gain > -Bench.CLOSE && a.side && full(a.side) && !factors.question) { const g = Object.keys((ax.profile || {})[a.side === 'Prefix' ? 'prefix' : 'suffix'] || {}).filter(c => ax.profile[a.side === 'Prefix' ? 'prefix' : 'suffix'][c] >= 60); if (g.length) factors.question = { kind: 'weak', good: g }; }
+        }
+      }
+      // A strong attribute while a resistance is missing (user rule: the trade decides). Before 7.5.0 it was sent to the bench unasked,
+      // ahead of really bad mods; now it waits for the price check.
+      if (resistRule && strong && !junk && benchOK && rec === 'REPLACE') {
+        rec = 'CONDITIONAL'; factors.ask = true; reasons.length = 0;
+        reasons.push(L(a.category) + (a.tier ? ' T' + a.tier : '') + _T(' — хороший ролл, можно оставить. Сопротивление ценнее (') + factors.resistRule.map(L).join(', ') + _T('), но выпадет ли оно, неизвестно: сравните цены в «Проверке замены».'));
+      }
+      // A high tier of a kind this item is not bought for (T3 Accuracy on a helmet, T1 Mana on boots): never marked unasked, but the
+      // player is told before the only Reforging.
+      if (rec === 'CONDITIONAL' && strong && !junk && !resistRule && !dup && bj && bj.value < Bench.LOW && Bench.pays(bj)) {
+        const w = (ax.profile || {})[a.side === 'Prefix' ? 'prefix' : 'suffix'] || {}, g = Object.keys(w).filter(c => w[c] >= 60);
+        if (g.length) { factors.ask = true; factors.askLow = true; if (!factors.question) factors.question = { kind: 'target', good: g }; }
+      }
       // Market check verdict (5.7.0): measured trade prices override the heuristic for a mod under question.
       const mv = factors.question && opts.market && opts.market[a.index];
       if (mv && (mv.code === 'replace' || mv.code === 'keep' || mv.code === 'risk')) {

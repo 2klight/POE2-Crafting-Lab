@@ -131,6 +131,8 @@ background:linear-gradient(135deg,color-mix(in srgb,var(--n99) 46%,transparent) 
 .nbrail b{display:block;margin-top:14px;font:600 13px/1.25 var(--ui);color:var(--n82);overflow-wrap:anywhere}.nbrail small{display:block;margin-top:3px;font:500 12.5px var(--ui);color:var(--n68);font-variant-numeric:tabular-nums}.nbrail em{display:block;margin-top:1px;font:400 12.5px var(--ui);color:var(--n56);font-variant-numeric:tabular-nums}
 .nbnode.cond .nbsock,.nbnode.opt .nbsock{filter:saturate(.55) brightness(.82)}
 .nbnode button:hover .nbsock{filter:none;box-shadow:var(--ring),0 0 18px color-mix(in srgb,var(--metal) 40%,transparent)}
+/* which mod a Forgemark goes on: several marks in a row look the same otherwise */
+.nbnode .nbmark{display:block;font:500 12px/1.25 var(--ui);color:var(--r74,var(--o64));margin:2px 0 1px;overflow-wrap:anywhere}
 .nbnode.now .nbsock{box-shadow:0 0 0 1px var(--n06),0 0 0 3px var(--a60),0 0 0 4px var(--n06),inset 0 3px 8px color-mix(in srgb,var(--n00) 70%,transparent),0 0 26px 2px color-mix(in srgb,var(--a60) 40%,transparent)}.nbnode.now b{color:var(--n98)}.nbnode.now small{color:var(--a74)}
 .nbnode button[aria-pressed=true]{background:color-mix(in srgb,var(--a30) 24%,transparent)}.nbnode button[aria-pressed=true]::after{content:'';position:absolute;left:50%;bottom:-10px;width:14px;height:14px;transform:translateX(-50%) rotate(45deg);background:var(--n12);border:1px solid var(--a34);border-right:0;border-bottom:0}
 .nbnode button[aria-pressed=true] .nbsock{filter:none}.nbnode button:focus-visible{outline:2px solid var(--a60);outline-offset:-2px}

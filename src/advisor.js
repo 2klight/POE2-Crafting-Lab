@@ -366,6 +366,14 @@
         d.next = _T('Если нужно — поставьте Forgemark и на другие слабые моды (их можно накопить), затем — Varric\'s Reforging Bench (лига Conquerors of Wraeclast).');
         // 7.0.2: the item was filled first — its misses are marked together with this mod
         if (step.before && (step.before.planned || []).length) d.action += _T(' Так же отметьте и другие лишние моды, если они выпали при заполнении слотов: перековка одна.');
+        // 7.5.0: why this very mod — its roll against a random mod of the bench; a good roll is marked only after a price check
+        if (step.ask) {
+          d.title = _T('По желанию: ') + d.title; d.action = _T('Сначала нажмите «Сравнить цены» в карточке «Проверка замены» (вкладка «Рынок»). Отметьте «') + v + _T('», только если замена окупается: этот мод можно и оставить.');
+          const fq = ((an.quality || []).find(q => q.index === step.removes.index) || {}).factors || {};
+          d.reason = fq.askMid ? _T('Перековка одна, поэтому решить нужно до неё. Ролл средний: верстак в среднем даёт больше, но этот мод вы потеряете точно.') : fq.askLow ? _T('Перековка одна, поэтому решить нужно до неё. Тир высокий, но на таких предметах за этот мод обычно не платят.') : _T('Перековка одна, поэтому решить нужно до неё. Сопротивление здесь ценнее, но выпадет ли оно, неизвестно, а этот мод вы потеряете точно.');
+          break;
+        }
+        if (step.bench && step.bench.better > 0) d.reason = _T('Этот мод слабее того, что в среднем даёт верстак. Шанс получить заметно лучший: ≈ ') + Math.round(step.bench.better * 100) + _T('% (оценка по весам сообщества). ') + d.reason;
         if (step.beforePendingReforge) { d.title = _T('До Reforging: ') + d.title; d.reason = _T('На предмете уже есть Forgemark. Меток можно поставить сколько угодно, но Reforging — один раз на предмет, и после него (Fractured-мод) новые Forgemark невозможны. Поэтому ненужный мод отмечается сейчас, а не убирается потом дорогими Omen.'); }
         break;
       }
@@ -375,6 +383,8 @@
         d.action = _T("Поместите предмет в Varric's Reforging Bench (лига Conquerors of Wraeclast) и выполните Reforging.");
         d.reason = _T('Маркеры: ') + list(step.marks.map(m => kinds[m.marker] + (m.side ? ' (' + m.side + ')' : ''))) + _T('. Каждый тип обрабатывается своим правилом.');
         d.expected = stateText(step.after) + _T('. Маркеры превратятся в моды; Reforging — один раз на предмет.');
+        { const b = step.marks.map(m => (an.quality || []).find(q => q.index === m.index && m.marker === 'forgemark')).map(q => q && q.factors && q.factors.bench).filter(Boolean);
+          if (b.length > 1) d.expected += _T(' Хотя бы один из отмеченных модов станет заметно лучше: ≈ ') + Math.round((1 - b.reduce((p, x) => p * (1 - x.better), 1)) * 100) + _T('% (оценка).'); }
         d.risk = step.marks.some(m => m.marker === 'bloodmark') ? _T('Bloodforged-пул в базе не загружен — исход покажет игра.') : step.random ? _T('Результат Forgemark случаен (из обычного пула).') : _T('Детерминированно: повышение Tier.');
         d.riskLevel = step.random ? 'medium' : 'low';
         d.failures = [_T('Нецелевой Fractured-мод: он останется навсегда; план покажет Best Available или другие способы для свободных слотов.')];
