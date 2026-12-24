@@ -5046,5 +5046,73 @@
  "Перековка одна, поэтому решить нужно до неё. Ролл средний: верстак в среднем даёт больше, но этот мод вы потеряете точно.": [
   "Перековка одна, тому вирішити треба до неї. Рол середній: верстак у середньому дає більше, але цей мод ви втратите точно.",
   "There is one Reforging, so decide before it. The roll is middling: the bench gives more on average, but this mod is lost for certain."
+ ],
+ " Все метки ставьте до перековки: она одна на предмет.": [
+  " Усі мітки ставте до перековки: вона одна на предмет.",
+  " Place every mark before the reforge: an item gets only one."
+ ],
+ "Метка стоит ≈ ": [
+  "Мітка коштує ≈ ",
+  "The mark costs ≈ "
+ ],
+ " Chaos. Один хороший мод добавляет к цене такого предмета примерно половину, поэтому метка окупается, если предмет стоит от ≈ ": [
+  " Chaos. Один гарний мод додає до ціни такого предмета приблизно половину, тому мітка окупається, якщо предмет коштує від ≈ ",
+  " Chaos. One good mod adds about half to the price of such an item, so the mark pays off if the item is worth at least ≈ "
+ ],
+ " Chaos. Один хороший мод добавляет к цене предмета примерно треть, поэтому метка окупается, если предмет стоит от ≈ ": [
+  " Chaos. Один гарний мод додає до ціни предмета приблизно третину, тому мітка окупається, якщо предмет коштує від ≈ ",
+  " Chaos. One good mod adds about a third to the price of an item, so the mark pays off if the item is worth at least ≈ "
+ ],
+ "Цена предмета пока неизвестна — нажмите «Узнать цену», и план решит сам.": [
+  "Ціна предмета поки невідома — натисніть «Дізнатися ціну», і план вирішить сам.",
+  "The price of the item is not known yet: press “Check the price” and the plan will decide."
+ ],
+ "Сейчас он стоит ≈ ": [
+  "Зараз він коштує ≈ ",
+  "It is worth ≈ "
+ ],
+ " Chaos — выгоднее продать как есть.": [
+  " Chaos — вигідніше продати як є.",
+  " Chaos now, so selling it as it is pays better."
+ ],
+ " здесь не предлагается: место крафтового мода занято, а второе открывает только Astrid's Creativity (≈ ": [
+  " тут не пропонується: місце крафтового мода зайняте, а друге відкриває лише Astrid's Creativity (≈ ",
+  " is not suggested here: the crafted mod slot is taken, and only Astrid's Creativity opens a second one (≈ "
+ ],
+ " Chaos). Это окупается, если оружие стоит от ≈ ": [
+  " Chaos). Це окупається, якщо зброя коштує від ≈ ",
+  " Chaos). It pays off if the weapon is worth at least ≈ "
+ ],
+ "Сначала узнайте цену": [
+  "Спочатку дізнайтеся ціну",
+  "Check the price first"
+ ],
+ "Осталась перековка: меток ": [
+  "Залишилася перековка: міток ",
+  "Only the reforge is left. Marks: "
+ ],
+ ", вместе ≈ ": [
+  ", разом ≈ ",
+  ", together ≈ "
+ ],
+ " Chaos. Если предмет стоит от ≈ ": [
+  " Chaos. Якщо предмет коштує від ≈ ",
+  " Chaos. If the item is worth at least ≈ "
+ ],
+ " Chaos, ставьте их. Дешевле — продавайте как есть.": [
+  " Chaos, ставте їх. Дешевше — продавайте як є.",
+  " Chaos, place them. If it is worth less, sell it as it is."
+ ],
+ "Только если предмет стоит от ≈ ": [
+  "Лише якщо предмет коштує від ≈ ",
+  "Only if the item is worth at least ≈ "
+ ],
+ " Chaos: сначала узнайте его цену. ": [
+  " Chaos: спочатку дізнайтеся його ціну. ",
+  " Chaos, so check its price first. "
+ ],
+ "Только если предмет нужен вам самому: на продажу метка не окупится. ": [
+  "Лише якщо предмет потрібен вам самим: на продаж мітка не окупиться. ",
+  "Only if you want the item for yourself: for sale the mark does not pay off. "
  ]
 }

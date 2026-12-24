@@ -17,6 +17,10 @@
   // User rule (5.6.2): Divine Orb and Omen of Whittling + Chaos Orb are offered only for an item that is already worth a
   // lot — its own trade price (desktop app) is at least this many Divine. Without a measured price they are not offered.
   const EXPENSIVE_DIVINE = 15;
+  // 7.6.0: what one mod of the bench adds to the price of an item, as a share of that price. Measured on simulated crafts of 20 classes
+  // (old plan against new, cheap and dear market): about a half on armour, where defence and three resistances multiply each other,
+  // about a third elsewhere. A step that pays from FREE_STAKE Chaos is never questioned.
+  const gainOf = id => (/hide$/.test(id) ? 1 / 2 : 1 / 3), FREE_STAKE = 5;
   const isExpensive = v => typeof v === 'number' && isFinite(v) && v >= EXPENSIVE_DIVINE;
   const SIDES = ['Prefix', 'Suffix'];
   const sideKey = s => (s === 'Prefix' ? 'prefix' : 'suffix');
@@ -202,10 +206,10 @@
     return {
       rarity: item.rarity, P: ax.mods.filter(a => a.side === 'Prefix').map(toEntry), S: ax.mods.filter(a => a.side === 'Suffix').map(toEntry),
       unknown: ax.mods.filter(a => !a.side).length, desecrated: item.mods.some(m => m.desecrated), fractured: item.mods.some(m => m.fractured), corrupted: item.flags.corrupted,
-      reforged: !!item.reforged
+      reforged: !!item.reforged, astrid: !!item.astrid
     };
   }
-  const clone = s => ({ rarity: s.rarity, P: s.P.slice(), S: s.S.slice(), unknown: s.unknown, desecrated: s.desecrated, fractured: s.fractured, corrupted: s.corrupted, reforged: s.reforged });
+  const clone = s => ({ rarity: s.rarity, P: s.P.slice(), S: s.S.slice(), unknown: s.unknown, desecrated: s.desecrated, fractured: s.fractured, corrupted: s.corrupted, reforged: s.reforged, astrid: s.astrid });
   function snapshot(ctx, s) {
     const cap = Data.capacityFor(ctx.itemClass, s.rarity) || { maxPrefixes: 0, maxSuffixes: 0, max: 0 };
     const count = s.P.length + s.S.length + s.unknown;
@@ -333,7 +337,7 @@
     return { ok: vals.length >= 2 && high.length * 2 >= vals.length, valuable: vals.length, high: high.length };
   }
   // 7.0.3: without the item's own price a better orb is advised only while it is cheap in absolute terms (Chaos).
-  const BLIND_ORB_MAX = 5;
+  const BLIND_ORB_MAX = 5, PETTY_ORB = 1;
   function orbChoice(ctx, state, base, sides, needed, opts) {
     const o = opts || {};
     const gate = qualityGate(ctx, state);
@@ -364,7 +368,9 @@
       else r.why = need.size ? 'narrower_pool' : 'higher_level_filler';
     }
     // Greater / Perfect are not automatic: by default only on an already good item (High Investment: always considered).
-    if (!o.ignoreGate && !gate.ok) for (const r of rows.slice(1)) if (r.usable) { r.usable = false; r.why = 'gate_low_quality'; }
+    // 7.6.0: with market prices a version that costs next to nothing (Greater Exalted ≈ 0.5 Chaos) needs no gate: every guide uses it from the start
+    const petty = r => ctx.optimizer && ctx.optimizer.mode === 'auto' && prices && typeof prices[r.id] === 'number' && prices[r.id] <= PETTY_ORB;
+    if (!o.ignoreGate && !gate.ok) for (const r of rows.slice(1)) if (r.usable && !petty(r)) { r.usable = false; r.why = 'gate_low_quality'; }
     // with market prices: the higher version must not cost more per target share than the normal one
     const pr = r => prices && typeof prices[r.id] === 'number' ? prices[r.id] : null;
     const auto = ctx.optimizer && ctx.optimizer.mode === 'auto', stake = ctx.optimizer && typeof ctx.optimizer.stake === 'number' ? ctx.optimizer.stake : null;
@@ -643,7 +649,10 @@
       if (strategy === 'high') { const anc = by('ancient'); if (anc && (!ctx.pool || candidates(ctx, state, side, 40).targets > 0)) return anc; }
       return (ctx.ilvl && ctx.ilvl <= 64 && by('gnawed')) || by('preserved') || list[0];
     };
-    const abyssOK = st => abyssClass && st.rarity === 'Rare' && !st.desecrated && !st.corrupted;
+    // 7.6.0: a Collarbone for jewellery costs like eight Greater Exalted Orbs, so on a ring or amulet it needs an item that carries it: by
+    // its price, or, while that is unknown, by three high-tier mods. The Bones of armour and weapons are cheap and are never questioned.
+    const boneCarries = st => { const list = Data.bonesFor(ctx.itemClass, ctx.ilvl).filter(b => b.usable), b = list.find(x => x.grade === 'preserved') || list[0]; return !b || strategy === 'high' || carries(b.id) || (stake === null && qualityGate(ctx, st).high >= 3); };
+    const abyssOK = st => abyssClass && boneCarries(st) && st.rarity === 'Rare' && !st.desecrated && !st.corrupted;
     const revealStep = (side, minLevel) => {
       const u = [...s.P, ...s.S].find(m => m.unrevealed);
       const without = clone(s); const arr = side === 'Prefix' ? without.P : without.S; arr.splice(arr.indexOf(u), 1);
@@ -656,6 +665,14 @@
       push({ kind: 'reveal', components: echoes ? [comp('omen', 'omen-abyssal-echoes'), comp('place', 'well-of-souls')] : [comp('place', 'well-of-souls')], side, choice: true, echoes, est,
         wanted: miss.map(m => m.category), odds: (() => { const o = candidates(ctx, without, side, minLevel || 0); const df = desecratedFamilies(ctx, without, side, minLevel || 0); if (df && o.status) { const need = new Set(miss.map(m => m.category)), good = df.filter(f => need.has(f.category) && !(rej && rej(f))); o.total = df.length; o.targets = good.length; o.families = df.map(f => f.id); o.targetFamilies = good.map(f => f.id); o.desecratedPool = true; } return o; })(), minLevel: minLevel || 0, existingUnrevealed: !!u.existing }, n);
     };
+
+    // 7.6.0: is a dear one-off material worth this item? It pays from (its price ÷ gain). No prices loaded: nothing is judged. The item's
+    // own price unknown: only armour with three high-tier mods is trusted with it, the rest waits for a price check.
+    const priceOf = id => { const p = ctx.optimizer && ctx.optimizer.prices; return p && typeof p[id] === 'number' ? p[id] : null; };
+    const stake = ctx.optimizer && typeof ctx.optimizer.stake === 'number' ? ctx.optimizer.stake : null;
+    const paysFrom = id => { const p = priceOf(id); return p === null ? null : p / gainOf(id); };
+    let astridDear = null;
+    const carries = id => { const from = paysFrom(id); return from === null || from <= FREE_STAKE || (stake !== null ? stake >= from : gainOf(id) > 0.4 && qualityGate(ctx, s).high >= 3); };
 
     const forgeMats = Data.forgeFor(ctx.itemClass);
     const forgeOK = st => st.rarity === 'Rare' && !st.fractured && !st.reforged && !st.corrupted && forgeMats.some(f => f.kind === 'forgemark');
@@ -697,11 +714,16 @@
         if (need > 0) must.push(...bad.filter(m => !sure.includes(m)).sort((a, b) => worthOf(a) - worthOf(b)).slice(0, need));
         ask.push(...arr.filter(m => m.ask && m.existing && !m.fractured && !m.locked && !m.marker));
       }
-      return { must: must.sort((a, b) => worthOf(a) - worthOf(b)), ask };
+      // 7.6.0: a mark may cost more than the item gains. Then nothing is marked by itself: the marks stay in the plan as optional, with
+      // the item price they pay from. What the player or the trade condemned is marked anyway, and so is everything once a mark is on.
+      must.sort((a, b) => worthOf(a) - worthOf(b));
+      const wait = pendingMarks() || strategy === 'high' ? [] : must.filter(m => !m.decided && !carries(forgeFor(m.side, s).id));
+      return { must: must.filter(m => !wait.includes(m)), ask: wait.concat(ask), wait };
     };
     const markStep = (v, extra) => {
       const mat = forgeFor(v.side, s), key = v.side === 'Prefix' ? 'P' : 'S', stay = extra && extra.optional;
       const n2 = clone(s); n2[key][n2[key].indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
+      if (stay && extra.dear) extra = Object.assign({}, extra, { dear: { cost: priceOf(mat.id), from: paysFrom(mat.id), stake } });
       push(Object.assign({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], bench: v.bench || null,
         odds: candidates(ctx, Object.assign(clone(s), { [key]: s[key].filter(x => x !== v) }), v.side, mat.minModLevel || 0) }, extra), stay ? s : n2);
     };
@@ -802,7 +824,7 @@
         }
         // Magic → Rare
         const essAll = chooseEssence(ctx, s);
-        const ess = essAll && essAll.essence ? essAll : null;
+        const ess = essAll && essAll.essence ? essAll : null; // Regal instead (crafted slot kept for the skill Essence) was measured in 7.6.0: dearer and no better
         const n = clone(s); n.rarity = 'Rare';
         if (ess) {
           const e = ess.essence; put(n, e.side, { category: e.category, family: e.family, planned: true, guaranteed: true, crafted: true, range: e.byClass[ctx.itemClass] });
@@ -838,6 +860,9 @@
         if (ok) {
           const craftedUsed = [...s.P, ...s.S].filter(m => m.crafted).length;
           const limit = Data.CRAFTED.limit + (s.astrid ? Data.CRAFTED.astrid.extra : 0);
+          // 7.6.0: Astrid's Creativity costs far more than the rest of the plan (≈1.5 Divine), so a second crafted mod is bought only
+          // for a weapon whose own price carries it. Without prices nothing changes; High Investment is the player's own choice.
+          if (craftedUsed >= limit && !s.astrid && strategy !== 'high' && !carries(Data.CRAFTED.astrid.id)) { astridDear = { cost: priceOf(Data.CRAFTED.astrid.id), from: paysFrom(Data.CRAFTED.astrid.id), name: pe.name }; continue; }
           if (craftedUsed >= limit && !s.astrid) {
             const n0 = clone(s); n0.astrid = true;
             const comps = []; if (!item.sockets) comps.push(comp('currency', Data.CRAFTED.astrid.artificer)); comps.push(comp('currency', Data.CRAFTED.astrid.id));
@@ -856,9 +881,9 @@
       const fp = free(ctx, s, 'Prefix'), fs = free(ctx, s, 'Suffix');
       const mp = missingSlots(ctx, s, 'Prefix'), ms = missingSlots(ctx, s, 'Suffix');
       const doForge = () => {
-        const { must, ask } = benchPlan();
+        const { must, ask, wait } = benchPlan();
         for (const v of must) markStep(v);
-        for (const v of ask) markStep(v, { optional: true, ask: true });
+        for (const v of ask) markStep(v, { optional: true, ask: true, dear: wait.includes(v) });
         benchDone = true;
         reforgeStep();
       };
@@ -1048,6 +1073,11 @@
       }
     }
 
+    // 7.6.0: marks that cost more than the item is known to carry: offered at the end with the price they pay from, never as a must
+    if (!benchDone && strategy !== 'safe' && forgeOK(s) && !steps.some(x => x.kind === 'reforge')) for (const v of benchPlan().wait) markStep(v, { optional: true, ask: true, dear: true });
+
+    if (astridDear) { const n = x => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10); notes.push({ code: 'astrid_price', from: astridDear.from, text: astridDear.name + _T(' здесь не предлагается: место крафтового мода занято, а второе открывает только Astrid\'s Creativity (≈ ') + n(astridDear.cost) + _T(' Chaos). Это окупается, если оружие стоит от ≈ ') + n(astridDear.from) + ' Chaos.' }); }
+
     // High investment: fracture the core mod before the risky phase, if rules allow.
     if (strategy === 'high') {
       const startMods = item.mods.filter(m => !m.desecrated && !m.unrevealed);
@@ -1223,6 +1253,9 @@
       if (i === 0) hint = rows.filter(r => r.x.catalyst && r.paysFrom !== null && r.e.hits >= cur.e.hits * 1.15).sort((a, b) => a.paysFrom - b.paysFrom)[0] || null;
     }
     const ex = cur.plan.steps.find(z => z.kind === 'exalt');
+    // 7.6.0: a dearer item may also carry the Collarbone, and then the Catalysts are not the next thing to buy: the hint is shown only if the
+    // plan for an item of that price really takes them
+    if (hint && strategy === 'optimal' && !op.probe && !optimalRoute(item, Object.assign({}, ax, { optimizer: Object.assign({}, op, { stake: hint.paysFrom * 1.6 + 5, probe: true }) })).steps.some(z => z.steer && z.steer.use)) hint = null;
     if (hint && ex && !ex.steer) ex.steer = Object.assign({ use: false, other: brief(nth(hint.plan, 0)), from: opts0[0].base.chance, fromCost: opts0[0].base.cost, paysFrom: hint.paysFrom, plan: hint.e, planFrom: e0 }, hint.x);
     cur.plan.steering = { tried, cost: cur.e.cost, hits: cur.e.hits, stake: v, used: cur.plan.steps.some(z => z.steer && z.steer.use) };
     return cur.plan;

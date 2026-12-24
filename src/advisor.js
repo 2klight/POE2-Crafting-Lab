@@ -367,6 +367,14 @@
         // 7.0.2: the item was filled first — its misses are marked together with this mod
         if (step.before && (step.before.planned || []).length) d.action += _T(' Так же отметьте и другие лишние моды, если они выпали при заполнении слотов: перековка одна.');
         // 7.5.0: why this very mod — its roll against a random mod of the bench; a good roll is marked only after a price check
+        if (step.ask && step.dear) { // 7.6.0: the material against the price of the item
+          const D = step.dear, n = x => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
+          d.title = _T('По желанию: ') + d.title;
+          d.action = (D.stake === null ? _T('Только если предмет стоит от ≈ ') + n(D.from) + _T(' Chaos: сначала узнайте его цену. ') : _T('Только если предмет нужен вам самому: на продажу метка не окупится. ')) + d.action + _T(' Все метки ставьте до перековки: она одна на предмет.');
+          d.reason = _T('Метка стоит ≈ ') + n(D.cost) + (D.from < D.cost * 2.5 ? _T(' Chaos. Один хороший мод добавляет к цене такого предмета примерно половину, поэтому метка окупается, если предмет стоит от ≈ ') : _T(' Chaos. Один хороший мод добавляет к цене предмета примерно треть, поэтому метка окупается, если предмет стоит от ≈ ')) + n(D.from) + ' Chaos. '
+            + (D.stake === null ? _T('Цена предмета пока неизвестна — нажмите «Узнать цену», и план решит сам.') : _T('Сейчас он стоит ≈ ') + n(D.stake) + _T(' Chaos — выгоднее продать как есть.'));
+          break;
+        }
         if (step.ask) {
           d.title = _T('По желанию: ') + d.title; d.action = _T('Сначала нажмите «Сравнить цены» в карточке «Проверка замены» (вкладка «Рынок»). Отметьте «') + v + _T('», только если замена окупается: этот мод можно и оставить.');
           const fq = ((an.quality || []).find(q => q.index === step.removes.index) || {}).factors || {};

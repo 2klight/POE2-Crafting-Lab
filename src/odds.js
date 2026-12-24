@@ -37,7 +37,8 @@
   }
   /** Omen of Catalysing Exaltation: families with a matching client tag weigh × mult (7.1.0, community formula). */
   const boosted = (f, b) => (b && b.mult > 1 && (f.tags || []).some(t => b.tags.includes(String(t).toLowerCase())) ? b.mult : 1);
-  const weight = (f, i, cls) => { const p = pattern(f, cls); if (p) { const v = p(i); return [v, v]; } return [LO, HI]; };
+  // f.rate: a patch changed how often the family rolls (Data.PATCH_VALUES), relative to the measured weights
+  const weight = (f, i, cls) => { const p = pattern(f, cls), r = f.rate || 1; if (p) { const v = p(i) * r; return [v, v]; } return [LO * r, HI * r]; };
 
   /** Families → [low, high] weight sums; hit(f, tier, index) marks the wanted entries. Returns the chance of ONE added mod. */
   function single(families, o) {

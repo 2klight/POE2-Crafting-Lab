@@ -268,7 +268,7 @@
     if (sg && sg.code === 'sell' && v.code === 'invest') { v.title = sg.why; v.action = _T('Крафт не добавит цены больше, чем стоит — продайте как есть.'); }
     const cell = (label, val, cls) => '<div class="mny ' + (cls || '') + '"><small>' + esc(label) + '</small><b>' + esc(val) + '</b></div>';
     const cost = ec.cost, spend = cost.marketValue > 0 || cost.complete ? (cost.complete ? '' : '≥ ') + money(cost.marketValue, book) : '—';
-    const cells = v.code === 'sell' ? '' : [cell(_T('Затраты по плану'), spend),
+    const cells = v.code === 'sell' || v.code === 'price' ? '' : [cell(_T('Затраты по плану'), spend),
       ec.measured && ec.target !== null ? cell(_T('Сейчас → готовый'), money(ec.now, book) + ' → ' + money(ec.target, book)) : ec.measured && ec.now !== null ? cell(_T('Предмет сейчас'), money(ec.now, book)) : '',
       ec.measured && ec.profit !== null ? cell(_T('Прибыль при удаче'), ec.profit === null ? '—' : (ec.profit > 0 ? '+' : '') + money(ec.profit, book), ec.profit === null ? '' : ec.profit > 0 ? 'up' : 'down') : '',
       ec.measured && ec.cap !== null ? cell(_T('Потолок затрат'), money(Math.max(0, ec.cap), book)) : ''].join('');
@@ -732,7 +732,7 @@
     }).join('');
     const finished = !plan.steps.some(s => !s.optional);
     const planNotes = (plan.notes || []).filter(n => n.text).map(n => '<div class="notice inline">' + esc(n.text) + '</div>').join('');
-    $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : (an.completion.grade === 'GOALS_MET' ? _T('Цели билда выполнены: обязательных шагов нет, свободные слоты — по желанию.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.'))) + '</div>' : '');
+    $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe && !plan.steps.some(x => x.dear) ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : (an.completion.grade === 'GOALS_MET' ? _T('Цели билда выполнены: обязательных шагов нет, свободные слоты — по желанию.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.'))) + '</div>' : '');
     $('#planNote').textContent = sd.name.toUpperCase() + _T(' · ревизия #') + S.rev.seq;
     const val = plan.validation;
     if (val) {

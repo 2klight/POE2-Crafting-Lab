@@ -59,7 +59,8 @@
     for (const t of family.tiers) {
       if (t.ranges.every((r, i) => values[i] !== undefined && values[i] >= r[0] - 1e-9 && values[i] <= r[1] + 1e-9)) return t;
     }
-    return null;
+    // an item made before a patch keeps its old roll (Data.PATCH_VALUES)
+    return family.tiers.find(t => t.was && t.was.every((r, i) => values[i] >= r[0] - 1e-9 && values[i] <= r[1] + 1e-9)) || null;
   }
 
   function matchFamilyAt(family, lines, i) {
@@ -450,6 +451,8 @@
       baseType: item.baseConfidence, sides: unknownSide ? (prefixes + suffixes ? 'partial' : 'unknown') : (mods.every(m => m.sideConfidence === 'verified') ? 'verified' : 'detected'),
       tiers: mods.length && mods.every(m => m.tierConfidence === 'verified' || m.unrevealed || m.family === 'abyssal_mark') ? 'verified' : mods.some(m => m.tier) ? 'partial' : 'unknown'
     };
+    // 7.6.0: Astrid's Creativity in a socket ("Can have 1 additional Crafted Modifier"): without it the plan asked for the rune again
+    if ((item.runeMods || []).some(x => /additional Crafted Modifier/i.test(x))) item.astrid = true;
     item.errors = errors; item.warnings = warnings;
     item.fingerprint = fingerprint(item);
     return item;

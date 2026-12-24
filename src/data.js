@@ -108,6 +108,27 @@
       effect: _T('Непредсказуемо меняет предмет и делает его Corrupted. Источники расходятся в списке исходов.'), source: 'craftman_how', verified: false, handler: false }),
   ];
 
+  /**
+   * 7.6.0: values changed by a game patch that is newer than the data snapshot. A tier is changed only while it still has the old numbers, so a
+   * later import that already contains the patch is left alone. `was` keeps the old range: items made before the patch keep their roll
+   * until a Divine Orb updates them. `rate`: how much more often the family rolls since the patch (used by the odds estimate).
+   */
+  const PATCH_VALUES = { version: '1.0.1', date: '2026-12-23', source: 'https://patchbot.io/games/path-of-exile-2/articles/2837-101-patch-notes', values: [
+    { itemClass: 'Rings', match: /^#% increased (Fire|Cold|Lightning|Chaos) Damage$/, tiers: [[[8, 12], [12, 14]], [[13, 17], [15, 18]], [[18, 22], [19, 23]], [[23, 28], [24, 28]]], rate: 1.5 },
+    { itemClass: 'Amulets', match: /^#% increased Spell Damage$/, tiers: [[[9, 14], [14, 18]], [[15, 20], [19, 23]], [[21, 26], [24, 28]], [[27, 32], [29, 34]], [[33, 38], [35, 41]], [[39, 45], [42, 48]]] },
+    { itemClass: 'Rings', match: /^#% increased Cast Speed$/, rate: 1.25 }, { itemClass: 'Amulets', match: /^#% increased Cast Speed$/, rate: 1.25 },
+    { itemClass: 'Rings', match: /^# Life Regeneration per second$/, rate: 0.8 }, { itemClass: 'Amulets', match: /^# Life Regeneration per second$/, rate: 0.8 }
+  ] };
+  function applyPatchValues(itemClass, families) {
+    for (const e of PATCH_VALUES.values) if (e.itemClass === itemClass) for (const f of families) {
+      if ((f.text || []).length !== 1 || !e.match.test(f.text[0])) continue;
+      if (!e.tiers) { f.rate = e.rate; continue; }
+      let n = 0; const same = (r, x) => r.length === 1 && r[0][0] === x[0] && r[0][1] === x[1];
+      f.tiers = f.tiers.map(t => { const c = e.tiers.find(([old]) => same(t.ranges, old)); if (!c) return t; n += 1; return Object.assign({}, t, { ranges: [c[1].slice()], was: [c[0].slice()] }); });
+      if (n && e.rate) f.rate = e.rate;
+    }
+  }
+
   /** Corrections applied to imported family categories (evidence: client stat text; same category as the built-in data). */
   const CATEGORY_ERRATA = [
     { id: 'armour-applies-elemental', match: /of (Armour|Evasion Rating) also applies to (Elemental|Chaos) Damage/i, to: 'defence_utility', status: 'VERIFIED_DATA', note: 'defensive conversion stat, not a damage modifier' },
@@ -360,7 +381,7 @@
     forge('crimson-leather', 'Sanguar Thread', 'upgrade', null, ARMOUR_BELT, null, { formerName: 'Crimson Leather', renamedIn: '1.0.0c', maxItemLevel: 35, acts: '1–2', effect: 'Apply an Upgrading Forgemark to a modifier of your choice on an Armour or Belt' }),
     forge('crimson-copper', 'Sanguar Resin', 'upgrade', null, WEAPON_QUIVER, null, { formerName: 'Crimson Copper', renamedIn: '1.0.0c', maxItemLevel: 35, acts: '1–2', effect: 'Apply an Upgrading Forgemark to a modifier of your choice on a Weapon or Quiver' }),
     forge('crimson-silver', 'Sanguar Oil', 'upgrade', null, RING_AMULET, null, { formerName: 'Crimson Silver', renamedIn: '1.0.0c', maxItemLevel: 35, acts: '1–2', effect: 'Apply an Upgrading Forgemark to a modifier of your choice on an Amulet or Ring' }),
-    forge('bloodvial-of-eldra', 'Bloodvial of Eldra', 'bloodmark', null, ['Boots', 'Gloves', 'Helmets', 'Body Armours', 'Shields'], 'ezomytebossbloodvial.webp', { effect: 'Applies a Bloodmark in place of a suffix modifier of your choice on an Armour Item', usageNote: _T('Подсказка использования упоминает и Belt; эффект — только Armour.') }),
+    forge('bloodvial-of-eldra', 'Bloodvial of Eldra', 'bloodmark', null, ['Boots', 'Gloves', 'Helmets', 'Body Armours', 'Shields', 'Foci'], 'ezomytebossbloodvial.webp', { effect: 'Applies a Bloodmark in place of a suffix modifier of your choice on an Armour Item', usageNote: _T('Подсказка использования упоминает и Belt; эффект — только Armour.') }),
     forge('bloodvial-of-komaki', 'Bloodvial of Komaki', 'bloodmark', null, ['Weapons'], 'karuibossbloodvial.webp', { effect: 'Applies a Bloodmark in place of a suffix modifier of your choice on a Weapon', usageNote: _T('Подсказка использования упоминает и Quiver; эффект — только Weapon.') }),
     forge('bloodvial-of-rithva', 'Bloodvial of Rithva', 'bloodmark', null, RING_AMULET, 'marakethbossbloodvial.webp', { effect: 'Applies a Bloodmark in place of a suffix modifier of your choice on an Amulet or Ring' }),
     forge('bloodvial-of-sevira', 'Bloodvial of Sevira', 'bloodmark', null, ['Amulets', 'Belts'], 'vampirebossbloodvial1.webp', { effect: 'Applies a Bloodmark in place of a suffix modifier of your choice on an Amulet or Belt' })
@@ -543,7 +564,7 @@
     ORB_TIERS,
     orbTiers(base) { return (ORB_TIERS[base] || [base]).map(id => CURRENCIES.find(c => c.id === id)).filter(Boolean); },
     GAME_VERSION, DATA_SNAPSHOT, SOURCES, CAPACITY, CURRENCIES, OMENS, ESSENCES, ITEM_BASES, POOLS, GENERIC, PROFILES, CATEGORY_LABELS, CRAFTING_RULES,
-    CATEGORY_ERRATA, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, setMarketProof, marketProofFor: (cls, kind) => (marketProof[cls] || []).filter(e => kindFits(e, kind)), DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
+    CATEGORY_ERRATA, PATCH_VALUES, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, setMarketProof, marketProofFor: (cls, kind) => (marketProof[cls] || []).filter(e => kindFits(e, kind)), DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
     forgeMaterial(id) { return FORGE_MATERIALS.find(f => f.id === id) || null; },
     forgeFor(itemClass) { const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') && c !== 'Quivers' ? 'Weapons' : c; return FORGE_MATERIALS.filter(f => f.classes.includes(cls)); },
     bone(id) { return BONES.find(b => b.id === id) || null; },
@@ -661,6 +682,7 @@
     for (const [pid, p] of Object.entries(snap.pools || {})) {
       const used = new Set();
       const fams = (p.families || []).map(f => expand(table ? table[f] : f, used));
+      applyPatchValues(p.itemClass, fams);
       const special = {};
       for (const [k, list] of Object.entries(p.specialFamilies || {})) { const u = new Set(); special[k] = list.map(f => expand(table ? table[f] : f, u)); }
       POOLS[pid] = { itemClass: p.itemClass, label: p.label, source: 'repoe', version: ver, weightsAvailable: false,

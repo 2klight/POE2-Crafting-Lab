@@ -120,6 +120,13 @@
     if (def && def.share >= 0.75) why.push(_T('Высокая защита: ') + def.text + _T(' при 20% качества — ') + Math.round(def.share * 100) + _T('% от ориентира слота.'));
     // Rare: strong core 2, strong target 1.5, ok core 1, ok target 0.5; weak and junk hold a slot → −0.5 each
     const sum = r.strong.reduce((t, x) => t + (x.core ? 2 : 1.5), 0) + r.ok.reduce((t, x) => t + (x.core ? 1 : 0.5), 0) - 0.5 * (r.weak.length + r.junk.length) + syn.score + (def && def.share >= 0.75 ? 1 : 0);
+    // 7.6.0: only marks that may cost more than they bring are left — the price of the item decides, not the plan
+    const dear = !paid.length ? (plan.steps || []).filter(s => s.kind === 'forgemark' && s.optional && s.dear) : [];
+    if (dear.length && dear[0].dear.stake === null) {
+      if (sum < 1.5) return out('D', 'stop', _T('Не вкладывайтесь'), _T('Продайте как есть или разберите. План ниже — только если предмет нужен вам самому.'));
+      const n = x => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10), cost = dear.reduce((t, s) => t + s.dear.cost, 0), from = Math.max(...dear.map(s => s.dear.from));
+      return out(sum >= 5 ? 'A' : sum >= 3 ? 'B' : 'C', 'price', _T('Сначала узнайте цену'), _T('Осталась перековка: меток ') + dear.length + _T(', вместе ≈ ') + n(cost) + _T(' Chaos. Если предмет стоит от ≈ ') + n(from) + _T(' Chaos, ставьте их. Дешевле — продавайте как есть.'));
+    }
     if (!paid.length) {
       const g = sum >= 6 ? 'A' : sum >= 4 ? 'B' : sum >= 2 ? 'C' : 'D';
       return out(g, 'sell', _T('Крафт окончен — продавайте'), _T('Платных шагов больше нет: проверьте цену на трейде и выставляйте.'));
@@ -174,6 +181,16 @@
   /** Hits after a random step: families of the needed categories, the lowest tier of the better half. */
   function checkpoint(step, an) {
     if (!step || !step.random || !an || !an.pool) return null;
+    // 7.6.0: marks on both sides are two independent draws — the hits of both, and the chance that at least one of them lands
+    if (step.kind === 'reforge') {
+      const sd = [...new Set((step.marks || []).filter(m => m.marker === 'forgemark').map(m => m.side))];
+      if (sd.length === 2 && sd.every(Boolean)) {
+        const parts = sd.map(x => checkpoint(Object.assign({}, step, { marks: step.marks.filter(m => m.side === x) }), an)).filter(Boolean);
+        if (!parts.length) return null;
+        const ch = parts.map(p => p.chance).filter(Boolean), any = k => 1 - ch.reduce((t, c) => t * (1 - c[k]), 1);
+        return { hits: parts.flatMap(p => p.hits).sort((a, b) => b.weight - a.weight), miss: parts[0].miss, chance: ch.length ? Object.assign({}, ch[0], { lo: any('lo'), hi: any('hi') }) : null };
+      }
+    }
     if (step.kind === 'reforge') step = reforgeStep(step, an);
     if (!step.odds || !(step.odds.targetFamilies || []).length) return null;
     const ilvl = an.item.itemLevel, min = step.odds.minLevel || step.minLevel || 0;
@@ -248,7 +265,7 @@
     const v = invest(an); if (!v) return null;
     const has = x => typeof x === 'number' && isFinite(x);
     if (m && has(m.now) && has(m.target) && has(m.pass) && v.code !== 'sell') return m.target - m.now > m.pass ? S('craft', _T('Рынок: крафт окупается')) : S('sell', _T('Рынок: крафт не окупится'));
-    return S({ stop: 'drop', sell: 'sell', enough: 'sell' }[v.code] || 'craft', v.title);
+    return S({ stop: 'drop', sell: 'sell', enough: 'sell', price: 'sell' }[v.code] || 'craft', v.title);
   }
   /** What a mod does for the price: 'price' makes it, 'junk' lowers it, 'plain' neither. */
   function worth(an) {
