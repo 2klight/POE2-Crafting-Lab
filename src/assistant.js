@@ -1,5 +1,5 @@
 /*
- * The chat assistant (7.7.0). It answers questions about the plan the player sees: why a step is there, what it tries to roll, how likely it is,
+ * The chat assistant (7.7.0; general topics since 7.8.0, see assistant-kb.js). It answers questions about the plan the player sees: why a step is there, what it tries to roll, how likely it is,
  * what happens without it, why another Orb was not used, why a mod is kept or replaced; plus help with the app itself.
  *
  * It is NOT a language model. It recognises the question by keywords (Ukrainian, English and Russian) and answers with what the engine has
@@ -14,6 +14,7 @@
   const PCL = root.PCL = root.PCL || {};
   const req = m => (typeof require !== 'undefined' ? require(m) : null);
   const Data = PCL.Data || req('./data.js');
+  if (!PCL.AssistantKB) req('./assistant-kb.js');
   const X = (uk, en) => (PCL.I18N && PCL.I18N.lang === 'uk' ? uk : en);
   const L = c => (Data.CATEGORY_LABELS && Data.CATEGORY_LABELS[c]) || c;
 
@@ -21,7 +22,7 @@
   const norm = s => ' ' + String(s || '').toLowerCase().replace(/≈/g, ' приблизно ').replace(/ё/g, 'е').replace(/[’'`ʼ]/g, '').replace(/[^\p{L}\p{N}%+]+/gu, ' ').trim() + ' ';
   const has = (t, stems) => stems.some(s => t.includes(' ' + s));
   const INTENT = {
-    disagree: ['не згод', 'незгод', 'не соглас', 'несоглас', 'неправильн', 'неверн', 'невірн', 'помилк', 'помиля', 'ошиб', 'погана порад', 'погано рад', 'плохой совет', 'плохо совет', 'дурн', 'маячн', 'бред ', 'фігн', 'фигн', 'disagree', 'dont agree', 'do not agree', 'wrong', 'bad advice', 'incorrect', 'mistake', 'nonsense', 'makes no sense', 'не має сенсу', 'не имеет смысла', 'порада хрін', 'порада фіг', 'совет хрен', 'совет фиг', 'хрінова порад', 'погані порад', 'гімно план', 'план гімн', 'скарг', 'жалоб', 'complain', 'інакше', 'иначе ', 'по іншому', 'по другому', 'по инше', 'помилил', 'думаю це поган', 'це погано', 'это плохо', 'поганий план', 'план поган', 'плохой план', 'план плох', 'порада поган', 'совет плох', 'dumb', 'stupid', 'differently', 'this is bad', 'terrible', 'я б зробив', 'я бы сделал', 'i would do', 'i would rather', 'краще б ', 'лучше бы '],
+    disagree: ['тупий', 'тупой', 'тупо ', 'stupid', 'dumb', 'не згод', 'незгод', 'не соглас', 'несоглас', 'неправильн', 'неверн', 'невірн', 'помилк', 'помиля', 'ошиб', 'погана порад', 'погано рад', 'плохой совет', 'плохо совет', 'дурн', 'маячн', 'бред ', 'фігн', 'фигн', 'disagree', 'dont agree', 'do not agree', 'wrong', 'bad advice', 'incorrect', 'mistake', 'nonsense', 'makes no sense', 'не має сенсу', 'не имеет смысла', 'порада хрін', 'порада фіг', 'совет хрен', 'совет фиг', 'хрінова порад', 'погані порад', 'гімно план', 'план гімн', 'скарг', 'жалоб', 'complain', 'інакше', 'иначе ', 'по іншому', 'по другому', 'по инше', 'помилил', 'думаю це поган', 'це погано', 'это плохо', 'поганий план', 'план поган', 'плохой план', 'план плох', 'порада поган', 'совет плох', 'dumb', 'stupid', 'differently', 'this is bad', 'terrible', 'я б зробив', 'я бы сделал', 'i would do', 'i would rather', 'краще б ', 'лучше бы '],
     chance: ['шанс', 'імовірн', 'ймовірн', 'вероятн', 'chance', 'odds', 'probab', 'likel', 'how often', 'як часто', 'как часто', 'скільки спроб', 'сколько попыт', 'сколько раз', 'скільки раз', 'how many tr', 'how many times', 'how many att', 'attempts'],
     skip: ['не потріб', 'непотріб', 'не нужн', 'ненужн', 'пропуст', 'пропущ', 'без цього', 'без этого', 'без нього', 'без нее', 'обійти', 'обойтись', 'обовязков', 'обязательн', 'skip', 'without', 'нужен ли', 'нужна ли', 'нужно ли', 'чи потріб', 'чи треба', 'а треба', 'do i need', 'do i have to', 'need this', 'necessary', 'needed', 'useless', 'mandatory', 'required'],
     roll: ['нарол', 'нароли', 'ролит', 'ролл', 'вироли', 'випаст', 'выпаст', 'найкращ', 'найдорож', 'самый дорог', 'самые дорог', 'most valuable', 'most expensive', 'лучш', 'варіант', 'вариант', 'які мод', 'какие мод', 'що шука', 'что ищем', 'ціл', 'цел', 'намага', 'пыта', 'хочемо', 'хотим', 'надія', 'hope for', 'counts as', 'should i get', 'should i look', 'look for', 'сподіва', 'надеят', 'вважати', 'best', 'what are we', 'which mod', 'what mod', 'aim', 'target', 'trying', 'roll', 'goal', 'good result', 'what tier', 'який тір', 'який тир', 'какой тир', 'які тір', 'вдал', 'удач'],
@@ -44,14 +45,14 @@
     res_fire: ['fire res', 'вогн', 'вогон', 'огон', 'огн', 'фаєр', 'файер'], res_cold: ['cold res', 'холод', 'колд'], res_lightning: ['lightning res', 'блискавк', 'молни', 'лайтн'], res_chaos: ['chaos res', 'хаос рез', 'хаос опір', 'хаос сопр', 'опір хаос', 'сопротивление хаос', 'резист хаос'],
     speed_attack: ['attack speed', 'швидкість атак', 'швидкості атак', 'скорость атак', 'скорости атак', 'атакспід', 'атакспид'], speed_cast: ['cast speed', 'швидкість каст', 'скорость каст', 'касту', 'каста'],
     speed: ['movement', 'move speed', ' ms ', 'швидкість бігу', 'швидкість рух', 'швидкість перес', 'скорость бег', 'скорость перед', 'скорость движ', 'мувспід', 'мувспид', 'мувм', 'мс ', 'швидкіст', 'скорост'],
-    mana_regen: ['mana regen', 'реген ман', 'регенерація ман', 'регенерация ман'], regen: ['life regen', 'regen', 'реген', 'відновлення жит'], life: ['life ', 'health', 'hp ', 'хп ', 'життя', 'житт', 'жизн', 'здоров'], mana: ['mana ', 'мана ', 'ману ', 'мани ', 'маны '],
+    mana_regen: ['mana regen', 'реген ман', 'регенерація ман', 'регенерация ман'], regen: ['life regen', 'regen', 'реген', 'відновлення жит'], life: ['life ', 'health', 'hp ', 'хп ', 'життя', 'житт', 'жизн', 'здоров'], mana: ['mana ', 'мана ', 'ману ', 'мани ', 'мані ', 'маною ', 'маной ', 'мане ', 'маны '],
     attribute: ['attribute', 'intelligence', 'strength', 'dexterity', 'атрибут', 'інтелект', 'интеллект', 'інт ', 'инт ', 'сила ', 'силу ', 'спритн', 'ловкост', 'int ', 'str ', 'dex '],
     defence: ['armour', 'armor ', 'evasion', 'energy shield', 'es ', 'defence', 'defense', 'захист', 'защит', 'броня ', 'броню ', 'брон ', 'ухиля', 'уклон', 'енергощит', 'энергощит', 'енергетичн', 'энергетич', 'щит '],
-    crit: ['crit', 'крит'], accuracy: ['accuracy', 'влучн', 'точност', 'точніст'], spirit: ['spirit', 'дух ', 'духу ', 'спіріт', 'спирит'], rarity: ['rarity', 'рідкіст', 'рідкост', 'редкост', 'раріт', 'рарит'], skill_level: ['skill level', 'level of all', 'levels', '+level', '+lvl', 'gem lvl', 'gem level', 'рівень умін', 'рівні умін', 'рівень скіл', 'рівні скіл', 'уровень умен', 'уровни умен', 'уровень скил', 'уровни скил', 'скіл ', 'скіли', 'скілів', 'скилл', 'скилы', 'скил '],
+    crit: ['crit', 'крит'], accuracy: ['accuracy', 'влучн', 'точност', 'точніст'], spirit: ['spirit', 'дух ', 'духу ', 'спіріт', 'спирит'], rarity: ['rarity', 'рідкіст', 'рідкост', 'редкост', 'раріт', 'рарит'], skill_level: ['skill level', 'level of all', 'levels', '+level', '+lvl', 'gem lvl', 'gem level', 'рівень умін', 'рівні умін', 'рівень скіл', 'рівні скіл', 'рівень усіх', 'рівні усіх', 'рівень спел', 'рівні спел', 'уровень всех', 'уровень спел', 'уровень умен', 'уровни умен', 'уровень скил', 'уровни скил', 'скіл ', 'скіли', 'скілів', 'скилл', 'скилы', 'скил '],
     damage: ['damage', 'dps', 'урон', 'шкод', 'дамаг', 'phys', 'фіз', 'физ'], stun: ['stun', 'стан ', 'оглуш'], leech: ['leech', 'ліч', 'лич ', 'вампір', 'вампир'], minion: ['minion', 'мініон', 'міньй', 'минион', 'миньон', 'прислужн', 'приспешн'], block: ['block', 'блок ']
   };
   const RES = ['res_fire', 'res_cold', 'res_lightning', 'res_chaos', 'res_all'], ANY_RES = ['resist', ' res ', 'резист', 'рези ', 'резів', 'резов', 'опір', 'опор', 'спротив', 'сопротив'];
-  const CLASS = { Boots: ['boots', 'чобот', 'черевик', 'ботин', 'сапог', 'бутс'], Gloves: ['gloves', 'рукавиц', 'рукавич', 'перчат'], Helmets: ['helmet', 'helm ', 'шолом', 'шлем'], 'Body Armours': ['body armour', 'chest', 'нагрудник', 'тулуб', 'кірас', 'кирас'], Belts: ['belt', 'пояс ', 'пояси ', 'пояса ', 'поясу ', 'поясів', 'поясов', 'ремен', 'ремін'], Rings: ['ring', 'каблуч', 'перстен', 'перстн', 'кільц', 'кольц', 'колец'], Amulets: ['amulet', 'амулет'], Quivers: ['quiver', 'сагайдак', 'колчан'], Bows: ['bow ', 'bows', 'лук '], 'Two Hand Swords': ['two hand sword', '2h sword', 'дворучн', 'двуручн'], Quarterstaves: ['quarterst', 'бойов', 'боев'], Crossbows: ['crossbow', 'арбалет'], Spears: ['spear', 'спис', 'копь'], Wands: ['wand', 'жезл', 'паличк', 'палочк'], Staves: ['staff', 'staves', 'посох'], Foci: ['focus', 'foci', 'фокус'], Sceptres: ['sceptre', 'scepter', 'скіпетр', 'скипетр'] };
+  const CLASS = { Boots: ['boots', 'чобот', 'черевик', 'ботин', 'сапог', 'бутс'], Gloves: ['gloves', 'рукавиц', 'рукавич', 'перчат'], Helmets: ['helmet', 'helm ', 'шолом', 'шлем'], 'Body Armours': ['body armour', 'chest', 'нагрудник', 'тулуб', 'кірас', 'кирас'], Belts: ['belt', 'пояс ', 'пояси ', 'пояса ', 'поясу ', 'поясів', 'поясов', 'ремен', 'ремін'], Rings: ['ring', 'каблуч', 'перстен', 'перстн', 'кільц', 'кольц', 'колец'], Amulets: ['amulet', 'амулет'], Quivers: ['quiver', 'сагайдак', 'колчан'], Bows: ['bow ', 'bows', 'лук '], 'Two Hand Swords': ['two hand sword', '2h sword', 'дворучн', 'двуручн'], Quarterstaves: ['quarterst', 'бойов', 'боев'], Crossbows: ['crossbow', 'арбалет'], Spears: ['spear', 'спис ', 'списа ', 'списи ', 'списів ', 'списом ', 'копь'], Wands: ['wand', 'жезл', 'паличк', 'палочк'], Staves: ['staff', 'staves', 'посох'], Foci: ['focus', 'foci', 'фокус'], Sceptres: ['sceptre', 'scepter', 'скіпетр', 'скипетр'] };
 
   // Orbs and materials by the names players use. `is`: does a plan component belong here.
   const re = r => c => r.test(c.id) || r.test(c.name || '');
@@ -94,7 +95,8 @@
   const modLine = (an, i) => ((an.item.mods[i] || {}).lines || []).join(' / ');
   /** The mod the question is about: its own words first ("+14 to Intelligence"), then its category. */
   function modsIn(t, an) {
-    const nums = t.match(/\d+/g) || [], cats = categoriesIn(t), item = an && an.item; if (!item) return { mods: [], cats };
+    const nums = t.match(/\d+/g) || [], cats = categoriesIn(t); if (!cats.length && nums.length) for (const [w, c] of [['cold ', 'res_cold'], ['fire ', 'res_fire'], ['lightning ', 'res_lightning']]) if (has(t, [w])) cats.push(c);
+    const item = an && an.item; if (!item) return { mods: [], cats };
     const of = m => { const a = (an.mods || []).find(x => x.index === m.index); return (a && a.category) || m.category; };
     let mods = item.mods.filter(m => !m.unrevealed && !m.marker && cats.includes(of(m)));
     if (cats.includes('attribute')) { const w = [['intelligence', ['intel', 'інт', 'инт', 'int ']], ['strength', ['str', 'сил']], ['dexterity', ['dex', 'спритн', 'ловк']]].find(([, s]) => has(t, s)); if (w) mods = mods.filter(m => modLine(an, m.index).toLowerCase().includes(w[0])); }
@@ -357,7 +359,7 @@
   ];
 
   function unknown(ctx) {
-    return R('unknown', [X('Не впевнений, що правильно зрозумів, а вигадувати не хочу. Запитайте про крок («чому крок 2?»), про мод («чому прибираємо ману?») або про сферу («чому не Chaos?»). Або передайте запитання автору.', 'I am not sure I understood, and I do not want to make something up. Ask about a step (“why step 2?”), a mod (“why replace the mana?”) or an Orb (“why not Chaos?”). Or pass the question to the author.')],
+    return R('unknown', [X('Не впевнений, що правильно зрозумів, а вигадувати не хочу. Запитайте про крок («чому крок 2?»), мод («чому прибираємо ману?»), сферу («що робить Chaos?») або про програму («де журнал?»). Або передайте запитання автору.', 'I am not sure I understood, and I do not want to make something up. Ask about a step (“why step 2?”), a mod (“why replace the mana?”), an Orb (“what does a Chaos Orb do?”) or the app (“where is the journal?”). Or pass the question to the author.')],
       { actions: [{ id: 'feedback', label: X('Передати автору', 'Pass it to the author'), keep: true }], chips: ctx.an ? (planOf(ctx.an) && planOf(ctx.an).steps.length ? [X('Чому крок ', 'Why step ') + ((ctx.step || 0) + 1) + '?', X('Покажи план', 'Show the plan'), X('Що не так з предметом?', 'What is wrong with this item?'), X('Який ризик?', 'What is the risk?')] : [X('Що не так з предметом?', 'What is wrong with this item?'), X('Які моди тут найкращі?', 'What are the best mods here?')]) : [X('Як вставити предмет?', 'How do I paste an item?'), X('Що крафтити сьогодні?', 'What should I craft today?')] });
   }
   /** "I disagree": the reason of the thing they were talking about, then what they can change themselves, then the report. */
@@ -369,7 +371,7 @@
 
   function hello(ctx) {
     const an = ctx.an, i = ctx.step || 0, p = planOf(an);
-    if (!an) return R('hello', [X('Питайте про крафт: навіщо крок, що намагаємось наролити, чому не інша сфера. Якщо не згодні з порадою, просто напишіть про це.', 'Ask about the craft: why a step is there, what we are trying to roll, why not another Orb. If you disagree with the advice, just say so.'), SAY.noItem()], { chips: [X('Як вставити предмет?', 'How do I paste an item?'), X('Які моди найкращі для каблучок?', 'What are the best mods for rings?'), X('Що крафтити сьогодні?', 'What should I craft today?')] });
+    if (!an) return R('hello', [X('Питайте про крафт або про саму програму: як зробити предмет, який тир, сфера чи Omen потрібні, де що натиснути. Можна з помилками. Якщо не згодні з порадою, просто напишіть про це.', 'Ask about crafting or about the app itself: how to make an item, which tier, Orb or Omen you need, where to press. Typing mistakes are fine. If you disagree with the advice, just say so.'), SAY.noItem()], { chips: [X('Як вставити предмет?', 'How do I paste an item?'), X('З чого почати крафт новачку?', 'How do I start crafting?'), X('Що ти вмієш?', 'What can you do?'), X('Що крафтити сьогодні?', 'What should I craft today?')] });
     return R('hello', [{ b: an.item.name || an.item.baseType, t: p && p.steps.length ? X('У плані кроків: ', 'Steps in the plan: ') + p.steps.length + X('. Питайте про будь-який, про мод або про сферу, якої тут немає.', '. Ask about any of them, about a mod, or about an Orb that is not here.') : X('Кроків у плані немає. Питайте про моди предмета.', 'The plan has no steps. Ask about the mods of the item.') }],
       { chips: p && p.steps.length ? [X('Чому крок ' + (i + 1) + '?', 'Why step ' + (i + 1) + '?')].concat(chipsFor(an, i)) : [X('Які моди тут найкращі?', 'What are the best mods here?'), X('Чи варто крафтити?', 'Is it worth crafting?')] });
   }
@@ -383,13 +385,65 @@
   let VOCAB = null;
   function repair(t) {
     if (!VOCAB) { const all = [].concat(...Object.values(INTENT), ...Object.values(CATEGORY), ...Object.values(CLASS), ...MATERIAL.map(m => m.w), ...TERM.map(x => x.w), ...HELP.map(h => h.w)); VOCAB = [...new Set(all.map(s => s.trim()).filter(s => s.length >= 5 && !s.includes(' ')))]; }
-    let hit = false; const out = t.trim().split(' ').map(w => { if (w.length < 5 || /^(робит|робот|працю|работ|making|пишу|скільк|скольк|стільк|тільки|только|потім|потом|буде|будет|можна|можно|weather|about|there|their|which|these|would|could)/.test(w) || VOCAB.some(v => w.startsWith(v))) return w; const max = w.length >= 9 ? 2 : 1;
+    let hit = false; const out = t.trim().split(' ').map(w => { if (w.length < 5 || /^(робит|робот|працю|работ|making|пишу|скільк|скольк|стільк|тільки|только|потім|потом|буде|будет|можна|можно|weather|about|there|their|which|these|would|could)/.test(w) || VOCAB.some(v => w.startsWith(v)) || PCL.AssistantKB && PCL.AssistantKB.knows(w, KBH)) return w; const max = w.length >= 9 ? 2 : 1;
       const v = VOCAB.filter(v => v[0] === w[0] && [0, 1, -1].some(d => near(w.slice(0, v.length + d), v, v.length >= 8 ? max : 1))).sort((a, b) => b.length - a.length)[0]; if (v) hit = true; return v || w; });
     return hit ? out.join(' ') : null;
   }
+  // ------------------------------------------------------------------ two ways to an answer: the plan of this item (answer) and the topics (assistant-kb.js)
+  const KBH = { CATEGORY, CLASS, named: t => named(norm(t)), best: cls => { const an = bestFor(cls); return an ? best(an) : null; } };
+  const LAT = { a: 'а', b: 'б', v: 'в', g: 'г', d: 'д', e: 'е', z: 'з', i: 'и', j: 'й', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', r: 'р', s: 'с', t: 'т', u: 'у', f: 'ф', h: 'х', c: 'ц', y: 'ы', w: 'в', x: 'кс', q: 'к' }, PAIR = { shch: 'щ', sch: 'щ', zh: 'ж', kh: 'х', ch: 'ч', sh: 'ш', yu: 'ю', ya: 'я', ju: 'ю', ja: 'я', yo: 'е', ye: 'е', yi: 'и', ts: 'ц' };
+  const KEYB = { q: 'й', w: 'ц', e: 'у', r: 'к', t: 'е', y: 'н', u: 'г', i: 'ш', o: 'щ', p: 'з', '[': 'х', ']': 'ї', a: 'ф', s: 'і', d: 'в', f: 'а', g: 'п', h: 'р', j: 'о', k: 'л', l: 'д', ';': 'ж', "'": 'є', z: 'я', x: 'ч', c: 'с', v: 'м', b: 'и', n: 'т', m: 'ь', ',': 'б', '.': 'ю' }, KEYL = Object.fromEntries(Object.entries(KEYB).map(([a, b]) => [b, a]).concat([['ы', 's'], ['э', "'"], ['ъ', ']']]));
+  /** The same letters typed in the other keyboard layout ("rfr dcnfdbnb"), or Ukrainian / Russian written in Latin ("yak vstavyty"). */
+  function rewrites(text) {
+    const s = String(text).toLowerCase(), lat = (s.match(/[a-z]/g) || []).length, cyr = (s.match(/[а-яіїєґ]/g) || []).length, out = [];
+    if (lat > cyr) { out.push(s.replace(/shch|sch|zh|kh|ch|sh|yu|ya|ju|ja|yo|ye|yi|ts|[a-z]/g, m => PAIR[m] || LAT[m] || m)); out.push([...s].map(c => KEYB[c] || c).join('')); } else if (cyr) out.push([...s].map(c => KEYL[c] || c).join(''));
+    return out;
+  }
+  const act = a => (!a ? null : a.tool ? { id: 'tool', tool: a.tool, label: a.label() } : a.settings ? { id: 'settings', label: a.label() } : a.card ? { id: 'tab', tab: a.card, label: a.label() } : a.tour ? { id: 'tour', label: a.label() } : a.price ? { id: 'price', label: a.label() } : null);
+  const WEAK = r => ['unknown', 'no_item'].includes(r.intent) || !!r.vague;
+  function topic(m, k, ctx) {
+    const KB = PCL.AssistantKB, e = m.list[k].e, more = m.list.filter((x, i) => i !== k && x.score > 0.42 && !!x.e.ui === !!e.ui).map(x => x.e); let a, acts = [], ask;
+    if (e.help) { const h = HELP.find(x => x.id === e.id); a = { p: [{ t: h.a(ctx) }] }; if (h.act) acts = [h.act()]; ask = h.ask || h.id === 'contact' ? 'feedback' : undefined; } else a = e.a(m.q);
+    if (!a) return null; if (e.act && !((e.act.card || e.act.price) && !(ctx.an && ctx.an.item))) acts = [act(e.act)]; if (a.act) acts = [Object.assign(act({ label: () => '', ...a.act }), { label: X('Подивитися всі', 'See them all') })];
+    const next = (e.chips || []).map(KB.byId).concat(more).filter((x, i, l) => x && x !== e && l.indexOf(x) === i).slice(0, 2).map(x => x.title());
+    if (ctx.an && planOf(ctx.an) && planOf(ctx.an).steps.length) next.push(X('Що далі?', 'What next?'));
+    return R(e.help ? 'help' : 'topic', a.p, { id: e.id, topic: HELP.some(h => h.id === e.id) ? { help: e.id } : { kb: e.id }, list: a.list || [], after: a.after || null, actions: acts, chips: next, ask });
+  }
+  /** Is the question about this very item or step? Then the plan answers it, not a general article. */
+  const HERE = ['цей', 'ця ', 'це ', 'цьому', 'цього', 'цим ', 'тут', 'мій', 'моя', 'моє', 'мої', 'моєму', 'мого', 'моїх', 'этот', 'эта ', 'это ', 'этом', 'этого', 'здесь', 'мой', 'мое ', 'мои', 'моем', 'моего', 'this', 'here', 'my ', 'these', 'those', 'крок', 'кроц', 'шаг', 'step', 'план', 'plan', 'тебе', 'тобі', 'твоя', 'твой', 'your', 'саме', 'именно', 'we ', 'ми ', 'мы ', 'us '];
+  const because = t => has(t, ['чому', 'чом ', 'чого ', 'навіщо', 'нащо', 'нашо', 'для чого', 'почему', 'зачем', 'нахіба', 'нафіга', 'нафига', 'why', 'what for']);
+  function choose(text, ctx) {
+    const t = norm(text), r = answer(text, ctx), KB = PCL.AssistantKB; if (!KB || !t.trim()) return r;
+    const m = KB.match(text, ctx, KBH), top = m.list[0]; r.near = m.list; r.solid = m.solid; if (!top) return r;
+    const own1 = !!(ctx.an && ctx.an.item), cls1 = own1 && ctx.an.item.itemClass, other = m.q.ents.cls && m.q.ents.cls !== cls1 || (m.q.C.has('jewel') && cls1 !== 'Jewels') || m.q.C.has('othercls') || m.q.C.has('weaponish') && !/Sword|Axe|Mace|Bow|Staves|Spear|Wand|Quarterst|Sceptre/.test(cls1 || ''), has1 = own1 && !other; // a question about another item type
+    const here = has1 && has(t, HERE) && !['app', 'page', 'settings', 'journal', 'key', 'overlay', 'button'].some(c => m.q.C.has(c)) && !(top.e.ui && m.q.C.has('plan') && top.score >= 0.8 && top.e.sets.some(x => x.has('plan'))), general = ['term', 'help', 'material', 'best', 'want', 'hello', 'thanks'].includes(r.intent);
+    // with an item on screen "why the bone?" belongs to the plan, while "how do bones work?" and "which bone fits?" are general
+    const wide = (['how', 'which', 'howmany', 'can', 'diff', 'when', 'where', 'better'].some(c => m.q.C.has(c)) && !because(t) || m.q.C.has('notwork') || m.q.C.has('spent')) && !here || has1 && has(t, ['що таке', 'что такое', 'what is a', 'what is an', 'what are ']) && !here;
+    const about = [...m.q.C].filter(c => KB.weight(c) >= 0.5).length, exact = about >= 2 && top.score >= 0.76 && !because(t) && !here; // "which bone on a bow" names its subject
+    // an Orb the plan does not use ("what is the chance with a Fracturing Orb?"): the step on screen has nothing to say about it
+    const used = has1 && planOf(ctx.an) ? planOf(ctx.an).steps.flatMap(s => (s.components || []).map(c => (c.id + ' ' + (c.name || '')).toLowerCase())).join(' ') : '', gone = has1 && Object.entries({ fracture: 'fracturing', vaal: 'vaal', echoes: 'echoes', light: 'omen of light', whittling: 'whittling', lock: 'hinekora', mirror: 'mirror', alch: 'alchemy', chance: 'chance', catalyst: 'catalyst', annul: 'annul', divine: 'divine', astrid: 'astrid', bloodmark: 'bloodvial', upmark: 'sanguar', putre: 'putref', sanct: 'sanctif' }).some(([c, w]) => m.q.C.has(c) && !used.includes(w) && top.e.sets.some(x => x.has(c)));
+    const need = top.score === 2 && !(has1 && top.e.soft && ['material', 'why_step', 'where', 'term', 'cost', 'roll', 'chance'].includes(r.intent)) ? 0 : has1 && planOf(ctx.an) && stepIn(t, planOf(ctx.an).steps.length) !== null ? 2 : gone && !['material', 'term', 'disagree', 'why_mod', 'cost'].includes(r.intent) ? 0.6 : top.e.help && r.intent === 'help' ? 2 : !has1 ? (['hello', 'thanks'].includes(r.intent) ? (t.trim().split(' ').length > 3 ? 0.7 : 2) : WEAK(r) ? 0.55 : r.intent === 'disagree' ? (['button', 'journal', 'page', 'feedback'].some(c => m.q.C.has(c)) ? 0.7 : 0.85) : r.intent === 'best' && !top.e.need ? 0.9 : 0.62)
+      : top.e.soft && !wide && !exact && !WEAK(r) || top.e.soft && ['item', 'gone', 'plan', 'risk'].includes(r.intent) || ['roll', 'chance', 'miss'].includes(r.intent) && ['hitmiss', 'missed', 'uplow', 'chance_source', 'batch', 'calculator'].includes(top.e.id) && !(top.e.ui && top.score >= 0.95) || r.intent === 'why_mod' && !top.e.need && top.score < 0.86 || r.vague && here || r.intent === 'material' && because(t) && !m.q.C.has('notwork') ? 2 : WEAK(r) ? (r.vague ? 0.7 : 0.55) : ['hello', 'thanks'].includes(r.intent) ? (t.trim().split(' ').length > 3 ? 0.7 : 2) : r.intent === 'disagree' ? (['button', 'journal', 'page', 'feedback'].some(c => m.q.C.has(c)) ? 0.7 : 0.9) : top.e.ui && !here && r.intent !== 'why_step' && top.score >= 0.86 ? 0.86 : top.e.ui && !here && ['cost', 'item', 'gone', 'alt', 'risk', 'material', 'best', 'term', 'want', 'why_mod', 'next', 'help', 'roll'].includes(r.intent) ? 0.76 : ['best', 'roll'].includes(r.intent) ? (top.e.need ? 0.7 : exact ? 0.8 : 0.9) : r.intent === 'why_mod' && top.e.need && m.q.C.has('max') || general ? 0.7 : ['why_step', 'why_mod'].includes(r.intent) && because(t) && !m.q.C.has('notwork') ? 2 : exact && ['cost', 'skip', 'chance', 'miss'].includes(r.intent) ? 0.78 : here || ['item', 'gone', 'chance', 'miss', 'skip', 'risk', 'cost'].includes(r.intent) ? 0.9 : 0.8;
+    const guess = top.score < 0.7 && m.q.loose.size && [...m.q.C].filter(c => KB.weight(c) >= 0.5 && !m.q.loose.has(c)).length < 2; // one half-recognised word is not enough for an answer
+    if (top.score >= need && !guess) { const a = topic(m, 0, ctx || {}); if (a) { if (top.score < 0.66) a.p.unshift({ t: X('Здається, ви питаєте: «', 'I think you are asking: “') + top.e.title() + X('»', '”') }); return Object.assign(a, { near: m.list, score: top.score }); } }
+    return r;
+  }
   function reply(text, ctx) {
-    const r = answer(text, ctx); if (r.intent !== 'unknown' && !r.vague) return r; // vague: "why …" with nothing else recognised
-    const fixed = repair(norm(text)); if (!fixed) return r; const again = answer(fixed, ctx); return again.intent === 'unknown' ? r : Object.assign(again, { fixed });
+    ctx = ctx || {}; if (PCL.AssistantKB && PCL.AssistantKB.titled(text)) { const y = choose(text, ctx); delete y.near; delete y.solid; return y; }
+    const mend = repair(norm(text)), has1 = !!(ctx.an && ctx.an.item);
+    const KB = PCL.AssistantKB, tell = x => { const m = KB.match(x, ctx, KBH); return { u: m.unknown + m.fixed.length * 0.9, n: m.q.C.size, x }; };
+    if (KB && !/[<>{}]/.test(text)) { const a = tell(text), b = a.u ? rewrites(text).map(tell).filter(z => z.u < a.u && (z.n > a.n || z.n >= a.n - 1 && z.u === 0)).sort((p, q) => p.u - q.u || q.n - p.n)[0] : null; // "kak vstavit predmet", "rfr dcnfdbnm"
+      if (b) { const y = choose(b.x, ctx); if (!WEAK(y)) { delete y.near; delete y.solid; return Object.assign(y, { fixed: b.x }); } } else if (a.u && !a.n) { const y = rewrites(text).map(z => answer(z, ctx)).find(z => z.intent === 'hello'); if (y && String(text).trim().split(/\s+/).length <= 2) return y; } }
+    if (mend && has1 && WEAK(answer(text, ctx))) { const y = answer(mend, ctx); if (!WEAK(y)) return Object.assign(y, { fixed: mend }); } // a mistake in a question about this item
+    let r = choose(text, ctx); const clean = () => { delete r.near; delete r.solid; return r; }; if (!WEAK(r)) return clean();
+    if (r.vague && has(norm(text), HERE) && !mend) return clean();
+    const tries = [mend].filter(Boolean);
+    for (const x of tries) { const y = choose(x, ctx); if (!WEAK(y) && !['hello', 'thanks', 'disagree'].includes(y.intent)) { r = Object.assign(y, { fixed: x }); return clean(); } }
+    if (r.vague && (!r.solid || has(norm(text), HERE) || !(r.near || []).length || r.near[0].score < 0.45)) return clean();
+    if (r.vague) r = Object.assign(unknown(ctx), { near: r.near, solid: r.solid });
+    const l = !r.solid ? [] : (r.near || []).filter(x => x.score >= 0.34).slice(0, 3).map(x => x.e.title()); // not sure: the nearest topics instead of a dead end
+    if (l.length && (r.intent === 'unknown' || l.length > 1)) { r.intent = r.intent === 'unknown' ? 'unsure' : r.intent; if (r.intent === 'unsure') r.p = [{ t: X('Не впевнений, що правильно зрозумів. Можливо, ви про це?', 'I am not sure I understood. Did you mean one of these?') }]; r.chips = l; }
+    return clean();
   }
 
   /** ctx.last — the topic of the previous answer, so that "and the chance?" keeps talking about the same step. */
@@ -410,6 +464,8 @@
     if (term && (asksTerm || t.trim().split(' ').length <= 2 && !is('why') || asksHow(t, term)) && !is('chance') && !(rec && !['rarity', 'quality'].includes(term.id))) return R('term', [term.a(ctx)], { topic: ctx.last || null, chips: an && n ? [X('Чому крок ' + (cur + 1) + '?', 'Why step ' + (cur + 1) + '?'), X('Які моди тут найкращі?', 'What are the best mods here?')] : [] });
     const bug = HELP.find(h => h.id === 'bug'), iff = has(t, ['якщо', 'если', 'if ', 'what if']);
     if (has(t, bug.w)) return R('help', [bug.a(ctx)], { topic: { help: 'bug' }, ask: 'feedback' });
+    if (is('disagree') && mods.length && /\?\s*$/.test(text) && !has(t, ['не згод', 'не соглас', 'disagree'])) return aboutMod(mods[0], ctx); // "12 fire, is that bad?" is a question
+    if (n && typeof ctx.dearest === 'number' && ctx.dearest >= 0 && has(t, ['найдорожч', 'самый дорог', 'most expensive', 'dearest']) && has(t, ['крок', 'шаг', 'step'])) return aboutStep(ctx.dearest, ctx);
     if (is('disagree') && !(iff && is('miss')) && !(is('item') && !has(t, ['не згод', 'не соглас', 'disagree']))) return disagree(ctx, subject() || (n ? (last.mod !== undefined && an.item.mods[last.mod] ? aboutMod(an.item.mods[last.mod], ctx) : aboutStep(cur, ctx)) : null));
     const cls = Object.keys(CLASS).find(k => has(t, CLASS[k]));
     const help = HELP.find(h => has(t, h.w)), words = t.trim().split(' ').length;
@@ -451,7 +507,7 @@
     return unknown(ctx);
   }
 
-  const Assistant = { reply, hello, norm, best };
+  const Assistant = { reply, hello, norm, best, words: { CATEGORY, CLASS, named } };
   PCL.Assistant = Assistant;
   if (typeof module !== 'undefined' && module.exports) module.exports = Assistant;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

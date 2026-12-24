@@ -21,6 +21,7 @@
     const text = x => (!x || !(x.known > 0 || x.cost > 0) ? '' : x.cost !== null && x.cost !== undefined ? '≈ ' + UI.fmtC(x.cost) + ' Chaos' : X('від ', 'from ') + UI.fmtC(x.known) + ' Chaos');
     const st0 = (c && c.steps) || [], top = st0.reduce((b, x, i) => (x.known > (b < 0 ? 0 : st0[b].known) ? i : b), -1); // the dearest step, for "is there a cheaper way?"
     return { an: S.an, step: step(), dearest: top, last: M.last, desktop: !!S.svc, hotkey: one && st && st.saved ? st.saved.hotkey : null,
+      rate: name => { const e = S.priceClient && PCL.Prices ? PCL.Prices.lookup(S.priceClient.book(), name) : null; return e && e.chaos > 0 ? e.chaos : name === 'Chaos Orb' && S.priceClient && S.priceClient.book().sets.length ? 1 : null; },
       cost: i => text(c && c.steps && c.steps[i]), planCost: c && c.marketValue > 0 ? (c.complete ? '≈ ' : X('від ', 'from ')) + UI.fmtC(c.marketValue) + ' Chaos' : '' };
   }
 
@@ -56,6 +57,11 @@
     if (!a) return;
     if (a.id === 'goto') { home(); if (PCL.Skin && PCL.Skin.pick) PCL.Skin.pick(a.step); const t = $('#planCard'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (window.innerWidth < 760) close(); }
     if (a.id === 'price') { home(); const t = $('#priceCard'); if (t && !t.classList.contains('hidden')) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (window.innerWidth < 760) close(); }
+    if (a.id === 'settings') { const b = $('#settingsBtn'); if (window.innerWidth < 760) close(); if (b) b.click(); }
+    if (a.id === 'tour' && PCL.Tutorial) { close(); PCL.Tutorial.start(); }
+    if (a.id === 'tab') { // a tab under the plan; in the classic look the same card is on the page
+      home(); const c = $({ market: '#mvCard', target: '#targetCard', sims: '#emuCard' }[a.tab]); if (c) { if (c.tagName === 'DETAILS') c.open = true; if (PCL.Skin) PCL.Skin.reveal(c); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } if (window.innerWidth < 760) close();
+    }
     if (a.id === 'tool') { PCL.ToolsUI.open(a.tool); if (window.innerWidth < 760) close(); }
     if (a.id === 'label' && S.an) {
       const m = S.an.item.mods[a.mod]; if (!m) return; S.labels[UI.modKey(m)] = a.value; UI.recompute(); M.last = null; M.wait = false; drop();
@@ -75,7 +81,7 @@
     let r = null; try { r = A.reply(q, ctx()); } catch (e) { console.error(e); }
     if (!r) r = { intent: 'unknown', p: [{ t: X('Тут щось пішло не так, відповісти не вийшло. Передайте запитання автору.', 'Something went wrong and I could not answer. Pass the question to the author.') }], list: [], chips: [], actions: [{ id: 'feedback', keep: true, label: X('Передати автору', 'Pass it to the author') }] };
     // after "what is wrong?" the next message is the answer to it, unless it is clearly a new question
-    const asks = /\?\s*$/.test(q) && !['disagree', 'unknown'].includes(r.intent);
+    const asks = /\?\s*$/.test(q) && !['disagree', 'unknown', 'unsure'].includes(r.intent);
     if (waiting && !asks) return report(q);
     const d = answer(r);
     if (r.intent === 'disagree' && q.split(/\s+/).length >= 8) { report(q); return scroll(u); } // the complaint is already explained
@@ -104,7 +110,7 @@
   }
   function size() { const i = $('#asIn'); i.style.height = 'auto'; i.style.height = Math.min(120, i.scrollHeight + 2) + 'px'; }
   function label() {
-    M.fab.innerHTML = ico('message') + '<span>' + esc(X('Запитати', 'Ask')) + '</span>'; M.fab.setAttribute('aria-expanded', String(M.open)); $('#asTitle').textContent = X('Запитати про крафт', 'Ask about the craft');
+    M.fab.innerHTML = ico('message') + '<span>' + esc(X('Запитати', 'Ask')) + '</span>'; M.fab.setAttribute('aria-expanded', String(M.open)); $('#asTitle').textContent = X('Запитати помічника', 'Ask the assistant');
     $('#asClose').setAttribute('aria-label', X('Закрити', 'Close')); $('#asSend').setAttribute('aria-label', X('Надіслати', 'Send')); $('#asIn').setAttribute('aria-label', X('Ваше запитання', 'Your question')); hint();
     document.documentElement.style.setProperty('--asstep', '"' + X('Запитати про крок', 'Ask about this step') + '"');
   }

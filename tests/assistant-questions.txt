@@ -1,0 +1,974 @@
+## general A
+як почати крафтити з нуля|start
+с чего начать крафт новичку|start
+how do I start crafting|start
+i am new to crafting, where to begin|start
+что вообще делать чтоб скрафтить вещь|start order why_step
+в якому порядку юзати сфери|order start
+порядок крафта какой|order start plan
+what order do I use orbs in|order start plan
+яку базу купити|base
+какую базу брать для крафта|base
+what base should I buy|base
+де знайти хорошу базу|base
+яка база найкраща для чобіт|base bases best
+какая лучшая база под броню на энерго щит|bases base
+best base for boots|bases base
+крафтить з білої чи з меджик бази|basewhite base
+is it better to start from a white item or a magic one|basewhite base
+крафтить чи купити готове|buycraft cost
+что выгоднее, купить готовую вещь или крафтить|buycraft cost
+is it cheaper to buy than craft|buycraft
+коли зупинитись|stop
+когда остановиться и продать|stop
+when should I stop crafting|stop
+скільки валюти треба щоб почати|budget
+сколько нужно валюты для начала|budget
+how much currency do I need to start|budget
+як заробити на крафті|today money
+на чем заработать дивайны|today money
+how to make divines|today money
+який крафт зараз найприбутковіший|today money
+резист це префікс чи суфікс|side
+хп это префикс или суффикс|side
+is movement speed a prefix or suffix|side
+дух префикс или суфикс|side
+is life a prefix|side
+життя преіфкс чи суфікс|side
+скільки префіксів може бути на речі|affix
+сколько модов может быть на предмете|affix
+how many mods can an item have|affix
+скільки модів на джевелі|jewel affix
+какой айтем лвл нужен для т1 жизни|tiers ilvlfor
+який рівень предмета потрібен для 35 мувспіда|tiers ilvlfor
+what ilvl for T1 movement speed|tiers ilvlfor
+what item level do I need for t1 resistance|tiers ilvlfor
+скільки життя дає т1 на чоботах|tiers
+какой максимальный резист на кольце|tiers
+max movement speed on boots|tiers
+скока максимум хп на поясе|tiers
+what is the max life roll on body armour|tiers
+може на чоботах випасти швидкість атаки|canroll
+может ли на перчатках быть скорость бега|canroll
+can rings roll movement speed|canroll
+can gloves roll crit damage|canroll
+може бути два резиста одного типу|samemod
+можно ли два одинаковых мода|samemod
+can I have two life mods|samemod
+чи можна два рази резист на вогонь|samemod
+що робить екзальт|why_step orb_exalt material
+что делает хаос орб|orb_chaos material
+what does chaos orb do|orb_chaos material
+what does the regal do|orb_regal material
+для чого потрібен анул|orb_annul material
+зачем нужен дивайн орб|orb_divine material
+що робить алхімка|orb_alch
+что делает орб алхимии|orb_alch
+what does alchemy orb do|orb_alch
+що робить трансмут|why_step orb_transmute material
+what is augmentation for|orb_augment material why_step
+що таке ваал орб|orb_vaal material
+что будет если ваалнуть|orb_vaal material
+что такое фрактура|orb_fracture material term fractured
+як працює фрактуринг орб|orb_fracture material term
+how does fracturing work|orb_fracture material term
+скільки модів треба для фрактури|orb_fracture material
+what is hinekoras lock|orb_lock material
+навіщо лок хінекори|orb_lock material
+що таке міррор|orb_mirror
+what does mirror of kalandra do|orb_mirror
+что делает орб оф ченс|orb_chance
+what does orb of chance do|orb_chance
+чим перфект екзальт кращий за звичайний|orbgrade material why_step
+в чем разница между greater и perfect exalted|orbgrade material why_step
+greater vs perfect orbs|orbgrade
+який мінімальний рівень мода в перфект хаоса|orbgrade material
+як прибрати поганий мод|remove
+как убрать плохой мод с вещи|remove
+how do I remove a bad mod|remove
+как снять один мод|remove
+how to reroll the item completely|reroll
+можно ли сделать вещь снова белой|reroll
+is there a scouring orb|reroll
+як підняти числа модів|orb_divine material reroll_num
+как реролнуть значения|orb_divine reroll_num
+how to reroll values|orb_divine reroll_num
+що таке омени|omen material
+как использовать омен|omen omen_use
+how do omens work|omen omen_use
+як активувати омен|omen_use omen
+який омен додає тільки префікс|omen_side sides
+какой омен чтоб экзальт дал только суффикс|omen_side sides
+which omen adds only a suffix|omen_side sides
+какой омен дает два мода|omen_two material
+what omen gives two mods|omen_two material
+що робить вітлінг|material omen_whittling
+what does whittling do|material omen_whittling
+что делает омен лайт|why_step material
+можна юзати два омени одразу|omen_stack
+can I use two omens at once|omen_stack
+сколько оменов можно за раз|omen_stack
+що таке есенція|essence material
+чем отличается ессенция от перфект ессенции|ess_grade
+what is the difference between greater and perfect essence|ess_grade
+яка есенція дає хп|ess_for
+какая эссенция на резист холода|ess_for
+which essence gives movement speed|ess_for
+essence for fire resistance|ess_for
+essence for attack speed on gloves|ess_for
+яку есенцію юзати на чоботи|ess_for
+можна використати дві есенції|ess_two crafted
+can I use two essences on one item|ess_two crafted
+чи можна есенцію на рідкісний предмет|ess_rare material
+can i use essence on a rare item|ess_rare material
+есенція чи регал|ess_vs_regal material
+essence or regal what is better|ess_vs_regal material
+що таке сплави|alloy
+what are alloys|alloy
+як працюють кістки|bone material
+how does desecration work|bone material desecrated
+яку кістку на зброю|bone_for
+какую кость на кольцо|bone_for
+which bone for boots|bone_for
+what bone do I use on a bow|bone_for
+різниця між ancient і preserved|bone_grade
+чем отличается ancient rib от preserved|bone_grade
+де відкрити мод абіса|reveal material
+где находится колодец душ|reveal material
+where do I reveal the mod|reveal material why_step
+можна дві кістки на один предмет|bone_once material
+can I desecrate twice|bone_once material
+как убрать десекрейт мод|omen_light material
+how to remove a desecrated mod|omen_light material remove
+що якщо всі три варіанти погані|echoes miss
+what if all three options are bad|echoes miss
+how to reroll the three options|echoes material
+як працює верстак варріка|bench material
+how does the reforging bench work|bench material
+що таке форджмарк|bench material
+де знаходиться верстак|bench_where
+where is the reforging bench|bench_where
+где находится верстак варрика|bench_where
+скільки модів можна позначити|bench_many
+сколько меток можно поставить|bench_many plan
+how many marks can I put|bench_many plan
+чи можна перекувати двічі|bench_once material
+can I reforge twice|bench_once material
+який матеріал для верстака на кільце|forge_for
+what hide do I need for gloves|forge_for
+чем отличается scarlet hide от incurable hide|forge_grade
+difference between crimson and sanguine iron|forge_grade
+що таке бладмарк|bloodmark
+what is a bloodmark|bloodmark
+что такое апгрейд метка|upmark
+what is an upgrading forgemark|upmark
+що роблять каталісти|catalyst material
+how do catalysts work|catalyst material
+який каталіст на хп|cat_for
+какой каталист для маны|cat_for
+which catalyst for cast speed|cat_for
+what catalyst boosts resistances|cat_for
+скільки каталістів треба|cat_many
+сколько катализаторов нужно до 20|cat_many
+how many catalysts for 20 quality|cat_many
+можна каталіст на пояс|cat_where material
+can catalysts be used on belts|cat_where material
+як отримати якість більше 20|cat_max
+how to get more than 20 quality on ring|cat_max
+яку руну вставити|why_step rune material rune_which
+what rune should I put in|why_step rune material rune_which
+можно ли вытащить руну|rune material
+can I remove a rune|rune material
+як додати сокет|socket
+how do I add a socket|socket
+сколько сокетов может быть|socket_max socket
+як підняти якість броні|quality
+how to increase weapon quality|quality
+можна крафтити корапчений предмет|corrupted
+can I craft a corrupted item|corrupted
+можно ли улучшить уникальный предмет|unique
+can I craft uniques|unique
+чи можна крафтити унікальні|unique
+как крафтить джевелы|jewel
+how to craft jewels|jewel
+можна крафтити флаконы|classes
+do you support charms|classes
+які предмети підтримує програма|classes
+що таке іл вл|ilvl
+шо таке фрактуред|fractured
+что такое префикс|affix
+что значит гибрид|hybrid
+що таке гібридний мод|hybrid
+what is a hybrid mod|hybrid
+що таке плоский урон|flat
+flat vs percent|flat
+що таке мод|modword affix
+what is an affix|affix
+що краще whittling чи annul|cmp remove material
+омен экзальт или кость|cmp material bone why_step
+regal or alchemy|cmp orb_alch material
+скільки коштує дівайн|rate
+какой курс дивайна|rate prices
+how much is a divine|rate
+how much is a perfect exalted|rate
+цена омена вайтлинг|rate
+скільки екзальтів в дівайні|rate prices
+сколько хаосов в дивайне|rate prices
+price of mirror|rate
+де подивитися ціни на валюту|prices
+where can I see currency rates|prices
+де журнал крафтів|ledger
+как записать продажу|ledger
+how do I record a sale|ledger
+що таке журнал|ledger
+where do I see my profit|ledger home myprofit
+як подивитись скільки я заробив|ledger home myprofit
+что показывает обзор|home
+what is the overview page|home
+що таке покроковий помічник|coach
+how does the coach work|coach
+навіщо порівняння маршрутів|whatif
+what is compare routes for|whatif
+что такое массовая симуляция|batch
+how do I run a simulation|batch
+як зберегти план в пдф|export
+how to export the plan|export
+как скинуть план другу|export
+де гайди|guides
+where are the guides|guides
+як зберегти гайд в обране|guides guide_save
+где список всех модов|explorer
+where can I see all mods|explorer
+how do I look up mod tiers|explorer
+де моди абіса|abyss
+what is abyss mods page|abyss
+що таке що цінується|value
+what does the what sells page show|value
+де лут фільтри|filters
+where are loot filters|filters
+как открыть обучение|tour
+how to restart the tutorial|tour
+де подивитися версію|about
+which version do I have|about
+как проверить обновления|update about
+what do the prices at the top mean|toprates prices
+що за цифри вгорі|toprates prices
+як вставити предмет|paste
+как добавить вещь|paste
+how to add my item|paste
+шо копіювати в грі|paste
+де змінити білд|build
+how to change build to caster|build
+что такое назначение предмета|build
+як поміняти рішення по моду|verdict
+how do I change keep to replace|verdict
+что значит CONDITIONAL|verdict
+що таке нейтрал|verdict
+що означає зупинятися на цілях білда|six stopgoals
+what does stop at the build goals do|six stopgoals
+де історія предмета|history
+how do I go back to the previous item|history
+как вернуть прошлый предмет|history
+як відмінити останній крок|history
+що таке item price now|itemprice
+куда вписать цену предмета|itemprice
+where do I type my item price|itemprice
+навіщо вписувати ціну|itemprice
+як дізнатися ціну предмета|pricecheck price_missing
+как проверить цену на трейде|pricecheck
+how do I check the price of my item|pricecheck cost
+що таке market valuation|valuation
+what is market valuation|valuation
+что такое проверка замены|swap
+what does the replacement check do|swap
+як порівняти ціни мода|swap
+що таке hit і miss|hitmiss
+что значит hit|hitmiss
+what do hit and miss mean|hitmiss
+что такое safe craft|strategy
+different between optimal and high investment|strategy
+де змінити стратегію|strategy
+що таке бюджет і інвентар|budgetbox
+how to tell the app what currency I have|budgetbox
+что такое эмулятор|emulator
+where is the calculator|calculator
+що таке симулятор|simulator batch
+як скинути предмет|clear
+how do I clear the item|clear
+можна кілька предметів одразу|many
+can I load several items|many
+як змінити гарячу клавішу|hotkey
+how do I change the hotkey|hotkey
+как поменять кнопку|hotkey
+яка клавіша зараз|hotkey
+як змінити кольори|theme
+how to change colors|theme
+хочу старый интерфейс|theme classic
+bring back the old look|theme classic
+як вимкнути сніг|snow
+убрать гирлянду|snow
+що таке міні оверлей|overlay
+как убрать маленькое окно|overlay
+how do I turn off the overlay|overlay
+вікно саме вилазить поверх гри як вимкнути|overlay front
+stop the app popping up over my game|front overlay
+автоматична перевірка ціни|autocheck
+how to check prices automatically|autocheck
+як скинути налаштування|resetset
+how to reset settings|resetset
+змінити мову на англійську|language
+как поменять язык|language
+як змінити лігу|league
+how do I change league|league
+не та ліга показує|league
+де зберігаються мої дані|data
+where is my data stored|data
+чи потрібен інтернет|offline
+how do I update the app|update
+чем портативная отличается от установщика|portable
+setup or portable which one|portable
+антивірус свариться|smartscreen
+is this safe to run|smartscreen safe
+мене забанять?|safe
+програма не відкривається|bug
+не вставляется предмет|pastefail hotkey_broken
+the app does not read my item|pastefail hotkey_broken
+item text not recognized|pastefail
+ціна стара, як оновити|refresh prices
+prices are outdated|refresh prices
+чому трейд не працює|price_missing trade429
+trade says rate limit|price_missing trade429
+скільки коштує програма|free
+є версія для телефону|platform
+как написать разработчику|contact
+as для гри потрібен адмін|admin
+does it need admin rights|admin
+звідки ви берете моди|datasource
+where does the mod data come from|datasource
+яка версія патчу|patch
+is it updated for the latest patch|patch
+## general B
+як почть крафтіть|start
+з чого взагалі починають крафт|start
+яку базу краше взяти|base
+яку взяти основу під каблучку|base bases
+де шукати бази з добрим модом|base
+який ілвл треба на т1 резист|tiers
+скіки максимум дає резист вогню на кільці|tiers
+на яких речах буває мувспід|wherestat tiers canroll
+чи буває крит на рукавицях|canroll tiers
+швидкість атаки може бути на кільці?|canroll tiers
+енерго щит це префікс?|side
+крит шанс префікс чи суфікс|side
+рідкість предметів це суфікс?|side
+чи може бути 4 суфікса|affix
+скільки всього афіксів на рарі|affix
+що таке імплісіт|implicit
+як діє хаос орб|orb_chaos material
+шо дає екзальтед|orb_exalt material why_step
+екзальти закінчились, чим замінити|alt orb_exalt order why_step
+навіщо мені регал якщо є есенція|ess_vs_regal material why_step
+чи варто юзати перфект екзальт|orbgrade material
+коли брати грейтер екзальт|orbgrade material why_step
+як зробити рідкісний предмет з магічного|ess_vs_regal orb_regal order start material why_step plan
+як з білого зробити синій|orb_transmute start basewhite material
+чим зняти поганий префікс|remove
+як прибрати непотрібний резист|remove why_mod
+хочу поміняти один мод на інший|remove
+як не втратити хороший мод коли міняю поганий|protect remove risk
+чи є сенс ваалити|orb_vaal material
+що буде якщо корапнути|orb_vaal material corrupted
+як закріпити мод назавжди|orb_fracture fractured material bench_how
+який шанс зафіксувати потрібний мод фрактурою|orb_fracture material
+омен куди класти|omen_use
+омен не спрацював чому|omen_use
+чи витрачається омен|omen_use
+омен на два модифікатори за один екзальт|omen_two
+як примусити екзальт дати суфікс|omen_side
+що таке сіністрал|term omen_side
+де взяти есенцію|where_get where ess_what
+яка есенсія для рукавиць|ess_for
+есенція на швидкість атаки яка|ess_for
+що дає есенція опуленс|material ess_for
+есенція стирає моди?|ess_what ess_rare ess_grade material
+чому есенцію не можна двічі|ess_two material
+що за сплави адаптив|alloy material
+де використати кістку|where_get bone_for bone reveal material why_step
+яка кістка на пояс|bone_for
+що краще gnawed чи preserved|bone_grade
+кістка стирає моди?|bone material
+три варіанта всі сміття|echoes miss
+як перекинути варіанти в колодязі|echoes reveal material
+як прибрати абіс мод|omen_light
+що таке мод лордів абісу|omen_lords bone material abyss
+на що ставити мітку|bench_how material why_step
+скільки коштує перековка|rate bench_how forge_for material plancost cost
+чи можна мітку зняти|mark_undo bench_how material
+після перековки можна ще крафтити?|after_reforge bench_once material
+де взяти інкурабл хайд|where_get where forge_for material forge_grade
+каталісти на амулет для спелів|cat_for
+який каталіст на рідкість|cat_for
+каталіст стакається?|cat_what cat_many material cat_max
+навіщо робити якість перед екзальтом|omen_catal quality cat_what why_step
+скільки сокетів в нагруднику|socket
+руну можна поміняти?|rune_remove
+яка руна на захист|rune_which
+точило скільки треба|quality
+чи можна підняти якість корапченого|corrupted
+як крафтити амулет|craft_cls best start guides why_step order kb
+як скрафтити чоботи з мувспідом|craft_cls best start guides order tiers today
+що важливо на рукавицях для атаки|best value want
+за які моди платять на кільцях|best value
+що таке магік файнд|unknown unsure build rarity_mf mf
+скільки хаосів коштує анул|rate
+почому зараз міррор|rate
+курс екзальта до хаоса|rate
+діви по чому|rate
+как правильно крафтить чтоб не слить валюту|start order stop risk money
+сколько модов влазит на редкую вещь|affix
+почему не ролится третий резист|samemod affix uplow pool unsure why_mod want
+какие моды считаются префиксами|sidelist affix side
+какой максимум энергощита на шлеме|tiers
+что ставить первым трансмут или аугмент|order orb_transmute why_step
+можно ли пропустить ессенцию и юзать регал|ess_vs_regal skip material
+что лучше алхимка или регал|orb_alch
+чем аннул отличается от хаоса|remove orb_annul orb_chaos material
+почему фрактура опасна|orb_fracture material fractured
+как узнать уровень мода|explorer tiers ilvl
+зачем нужен ехо омен|echoes material
+какое железо брать на оружие|forge_for
+а на пояс какая шкура|forge_for
+реально ли сделать +4 на амулет|cat_max tiers cat_what guides
+можно крафтить вейстоуны|classes
+а фласки можно?|classes
+почему на трейде дороже чем в проге|pricewrong
+прога показывает не ту цену|pricewrong price_missing
+не могу найти цену предмета|price_missing pricecheck
+как сделать чтоб цена сама искалась|autocheck
+куда делся мой предмет|history
+как посмотреть прошлые крафты|history ledger
+как стереть запись в журнале|ledger_del
+где включается окошко поверх игры|overlay
+окошко мешает|overlay front unsure
+программа вылезает поверх игры и мешает|front overlay
+как поставить другую кнопку вместо альт g|hotkey
+альт g не срабатывает|hotkey_broken
+какие есть цвета|theme
+можно сделать красный интерфейс|theme classic
+как включить украинский|language
+что нового в обновлении|about update whatsnew
+почему не обновляется|update portable refresh
+где скачать|portable author unsure
+как работает помощник|coach abilities ai
+откуда ты знаешь|chance_source datasource ai unsure sure
+игра на русском, работает?|gamelang language
+можно ли на стимдеке|platform
+это не вирус?|smartscreen
+за это банят?|safe
+whats the best way to learn crafting|start guides tour
+i have 10 divines what should i craft|today money budget
+cheap craft for beginners|start today guides budget
+best ilvl for crafting|ilvl base
+how high should item level be|ilvl base tiers
+can boots have spirit|canroll tiers
+what mods can roll on belts|explorer best
+max energy shield on helmet|tiers
+is attack speed suffix|side
+does exalt remove mods|orb_exalt material
+how do i make a magic item rare|ess_vs_regal orb_regal order material why_step
+difference between annul and chaos|remove orb_annul orb_chaos material
+wat does fractring orb do|orb_fracture material fractured
+do omens get consumed|omen_use omen material
+omen for suffix only|omen_side
+how to force a prefix|omen_side
+what is dextral|term omen_side
+essnce for lightning res|ess_for
+is perfect essence worth it|ess_grade cost material
+which essences for gloves|ess_for
+what is a runic alloy|alloy material
+can i put a bone on a magic item|bone material
+ancient collarbone vs preserved collarbone|bone_grade material
+where to reveal abyss mod|reveal
+can i reroll the reveal|echoes
+how do i get rid of a desecrated mod|omen_light
+is reforging permanent|bench_once fractured bench_how material
+can i use the bench after fracturing|after_reforge bench_once material fractured orb_fracture
+where do i get incurable hide|where_get where forge_for material
+which gold for amulet reforge|forge_for
+catalysts for mana ring|cat_for
+does quality carry over when i regal|quality cat_what material unsure
+how many sockets can boots have|socket
+swap a rune|rune_remove
+can i craft a mirrored item|orb_mirror corrupted
+sanctified what is it|sanct
+how to price my item|pricecheck
+sell my ring for how much|pricecheck cost
+why cant i find a price|price_missing
+wheres the profit tracker|ledger myprofit home
+how to delete a craft from journal|ledger_del
+save plan as image|export
+send plan to my friend|export
+what is the seed|seed batch unsure unknown
+where is batch sim|batch
+undo last paste|history
+load example item|example
+does it support jewels|jewel classes
+the overlay is annoying|overlay front
+overlay does not show up|overlay
+change palette|theme
+where is the update button|update about
+app wont start|bug
+how do I uninstall|uninstall
+does it steal my account|privacy safe
+is there a discord|contact author
+who made this|author
+is it open source|author free unsure
+what league is it using|league
+game language must be english?|gamelang
+yak pochaty kraftyty|start
+yak vstavyty predmet|paste
+kak vstavit predmet|paste
+chto takoe omen|omen_use material term
+kakaya essenciya na zhizn|ess_for
+skolko stoit divine|rate
+gde zhurnal|ledger
+rfr dcnfdbnm ghtlvtn|paste
+zr dcnfdbnb ghtlvtn|paste
+xnj nfrjt jvty|omen_use material term
+руддщ|hello
+црфе шы ф зкуашч|affix term
+## general C
+можна зробити 6 модів на магічному предметі|affix
+навіщо взагалі потрібні префікси і суфікси|affix side sidelist
+що сильніше т1 чи т5|tier tier term range
+т1 це найкращий чи найгірший|tier tier term range
+який ролл життя вважається нормальним на поясі|tiers best
+бувають резисти на зброї|canroll wherestat tiers
+де можна знайти спіріт|wherestat canroll tiers
+на амулеті можна отримати рівень скілів?|canroll tiers
+чи дає есенція батл рівні скілів|ess_for material
+що робить есенція хейст|ess_for material
+перфект есенція на хп скільки дає|ess_for tiers ess_grade
+скільки екзальтів треба щоб заповнити предмет|howmany_exalt material slot budget order orb_exalt plancost affix start
+навіщо брати маджік базу з одним модом|basewhite base
+з якого рівня почати крафтити|start ilvl base
+хочу скрафтити кільце на продаж, що робити|craft_cls best today money
+як зробити пояс з трьома резистами|craft_cls best
+найдешевший спосіб зробити рарку|cheaper budget start orb_alch order ess_vs_regal alt cost
+чому всі радять есенцію|ess_what material ess_vs_regal
+регал дав сміття, далі що|missed miss orb_regal remove unsure order
+що робити якщо всі слоти забиті|full_slots remove protect no_item affix bench_how miss after_reforge
+усі місця зайняті а мод поганий|full_slots remove
+анул зняв хороший мод|missed material miss orb_annul protect remove
+хаос чи анул|remove orb_annul orb_chaos
+фрактура чи верстак|orb_fracture bench_how bench_once fractured material
+верстак чи хаос|remove bench_how
+чи зникне мод при перековці|why_step bench_how bench_once protect material
+який мод краще позначити|bench_how bench_many material forge_for verdict
+скільки коштує інкурабл хайд|rate
+де відкривається верстак|bench_where
+в якому акті верстак|bench_where
+в каком акте колодец душ|reveal
+що таке колодязь душ|reveal
+чи можна пропустити ревіл|reveal skip material echoes
+омен оф лайт для чого|omen_light material
+що дає сінестрал некромансі|omen_side material
+що робить омен хомогенайзінг|unknown unsure material
+що таке катализінг екзальтейшн|omen_catal material
+каталіст перед екзальтом чи після|omen_catal cat_what
+який каталізатор на блискавку|cat_for
+какой катализатор для атаки|cat_for
+каталист на касты|cat_for
+якість на кільце чим робити|quality cat_what cat_max cat_many
+можна руну в кільце|socket rune_which canroll material
+чи потрібен сокет для продажу|skip socket rune_which
+руна лорд астрід|astrid
+що краще продати чи крафтити далі|stop buycraft valuation cost whysell
+мій предмет ніхто не купує|whysell
+як правильно поставити ціну|pricecheck itemprice whysell
+чому дешевше ніж на трейді|pricewrong
+показало дуже високу ціну|pricewrong
+ціна невідома чому|price_missing
+шукає не ті моди на трейді|pricewrong pricecheck
+можна вибрати які моди шукати на трейді|pricecheck pricewrong
+як відкрити трейд з пошуком|pricecheck
+скільки разів можна перевіряти ціну|trade429 pricecheck autocheck
+де подивитись скільки витратив|ledger myprofit
+як додати крафт в журнал|ledger
+журнал не записує|ledger bug
+що значить C 4.2|unsure unknown grade
+що таке грейд B|grade term
+чому D|grade term
+що означає pays if a hit adds|hitmiss
+скільки буде коштувати весь крафт|plancost cost
+як змінити мету крафта|goals build
+хочу щоб план був дешевший|cheaper strategy alt budgetbox plancost
+план занадто дорогий|cheaper strategy alt budgetbox plancost cost
+вкладка бенч що там|tabs bench_how
+що таке вкладка дані|tabs
+що таке симулятори|tabs emulator batch
+спробувати крафт безкоштовно|emulator
+як повернутися назад у калькуляторі|history emulator calculator unsure
+як закрити навчання|tour
+показати навчання ще раз|tour
+де кнопка налаштувань|settings
+не бачу кнопку оновити|update
+програма англійською, як українською|language
+текст предмета російською не читає|gamelang pastefail
+скопіював а нічого не зʼявилось|pastefail hotkey_broken
+після натискання alt g нічого|hotkey_broken
+хочу щоб вікно завжди було зверху|overlay front
+як зменшити вікно|overlay front unsure unknown
+де взяти нову версію|update portable author
+видали програму як|uninstall
+програма бачить мій пароль|privacy
+чи офіційна програма|safe
+программа читает память игры?|safe privacy
+это бот или человек|ai
+ты можешь посчитать шанс|calculator chance_source abilities no_item uplow
+how do i use this app|tour abilities
+what is this app for|about_app tour abilities unsure home
+where do i begin|start tour
+show me how it works|tour
+what are the letters a b c d|grade
+what does the percentage under the step mean|chance_source hitmiss planread uplow no_item unsure
+what does the green button do|unsure unknown theme
+which currency is worth the most|prices rate
+is chaos better than exalt|remove orb_chaos orb_exalt material unsure orbgrade
+exalt slam meaning|orb_exalt material unsure
+what is slamming|orb_exalt unknown unsure
+how to hit t1|tier uplow orbgrade tiers ilvl range tier term
+why is t1 so rare|uplow pool tiers tier term
+how do i get plus 5 to spells|cat_max tiers explorer best wherestat
+can i add a third resistance|samemod canroll affix no_item unsure tiers side wherestat want
+how to get rid of accuracy|remove
+do i need a magic base|basewhite base
+is alchemy good for profit|orb_alch
+what to do with a bad rare|missed remove whysell stop corrupted verdict unsure base
+is crafting gambling|gamble unknown unsure uplow orb_vaal
+what is a slot|slot affix unsure socket
+how do i free up a slot|remove
+does divine raise tier|orb_divine material reroll_num
+is there a way to preview the result|orb_lock emulator
+preview next currency|orb_lock
+copy an item in game mirror|orb_mirror paste
+how to craft bow|craft_cls
+craft wand for spells|craft_cls
+what bases for energy shield body armour|bases base
+evasion helmet base|bases base
+best base for ring|bases base
+which ring base gives more quality|cat_max bases
+whats the max quality|cat_max quality
+increase quality of bow|quality
+where can i farm bones|where_get
+how to get fracturing orb|where_get orb_fracture
+## general E
+в чому сенс крафту взагалі|whycraft start money gamble about_app buycraft
+чим крафт краще ніж покупка|buycraft
+скільки часу займає крафт|crafttime unsure unknown start budget
+що спочатку есенція чи кістка|order start why_step exalt_or_bone
+порадь крафт для початківця|start today guides budget
+які орби найважливіші|mainorbs order prices rate start unsure cheaper
+чи є в пое2 скаурінг|reroll
+як почати заново з цією базою|reroll clear
+мод з мінімальним роллом як покращити|reroll_num
+низькі числа на хорошому тирі|reroll_num range orb_divine
+який діапазон у т2 резиста|tiers
+на скільки більше дає т1 ніж т2|tiers tier
+є сенс у життя на енергощит базі|unsure build why_mod want hybrid flat base bases tiers side
+що краще ес чи евейжн|cmpstat unsure bases base build goals want flat tiers
+мувспід 35 який ілвл|tiers
+можна отримати швидкість касту на рукавицях|canroll
+де дають рівень усіх спелів|wherestat cat_max tiers canroll
+чи є есенція на спіріт|ess_for
+есенція швидкості атаки на лук|ess_for
+яка есенція найдорожча|rate prices ess_for
+що дає сплав рунік|alloy material
+рідкісний мод з безодні як отримати|material bone omen_lords abyss
+кістка на пояс|bone_for
+анцієнт чи презервд кістка|bone_grade
+омен ехо треба тримати до ревіла?|echoes material
+можна омен викинути якщо не потрібен|omen_use unsure unknown
+омен діє на всі сфери?|omen_use omen_stack
+грейтер екзальтейшн і декстрал разом|omen_stack omen_two omen_side material
+мітки зникли після кістки|mark_undo
+яким матеріалом мітити амулет|forge_for
+фрактурований мод можна прибрати|fractured
+після фрактури верстак працює?|bench_once orb_fracture fractured after_reforge material
+двадцять відсотків якості де взяти|quality cat_what cat_many cat_max
+каталіст змінить інший каталіст?|material cat_what
+якість пропаде після екзальта?|omen_catal quality cat_what
+руни на зброю які|rune_which
+другий сокет на чоботи|socket
+корапт додає сокет?|corrupted orb_vaal socket material
+унік можна ваалити|orb_vaal unique corrupted material
+крафт джевелів варто чи ні|jewel
+програма вміє пояси?|classes craft_cls
+шо означає приблизно біля шансу|chance chance_source pool term
+чому ви не показуєте точний шанс|chance_source uplow
+план каже одне а гайд інше|planguide unsure disagree plan_changed wrong guides
+порада змінилась після вставки|plan_changed unsure
+як сказати програмі що мод мені потрібен|verdict
+як прибрати кроки з верстаком|planedit unsure cheaper strategy planread skip
+чи враховує план мої запаси|budgetbox
+як працює сторінка що крафтити|today
+рейтинг довго рахує|ranking today unsure
+рейтинг показує мінус|ranking today unsure unknown
+де мої збережені гайди|guide_save guides
+як знайти мод за назвою|explorer
+показати тири швидкості бігу|why_mod tiers explorer wherestat
+як порівняти два варіанти крафту|whatif
+запустити 10000 спроб|batch
+як порівняти дві версії предмета|history
+зберегти картинку плану|export
+кнопка порада неправильна що робить|wrong
+куди йде мій фідбек|wrong contact privacy unsure
+чи треба мені акаунт гітхаб|author contact wrong privacy unsure
+як поставити alt f замість alt g|hotkey
+міні вікно не зʼявляється|overlay
+вікно програми перекриває гру|front overlay
+сніг лагає вимкни|snow
+зробити темнішим|theme unsure
+зелений колір не подобається|theme
+переклад модів українською буде?|language
+чи працює для консолі|platform
+скільки місця займає програма|appsize unsure unknown portable free
+чи буде оновлення бази на новий патч|patch update
+хто робить цю програму|author
+донат як кинути|free contact author unsure
+what's better life or energy shield|cmpstat unsure bases base build want tiers flat goals side why_mod
+how do i know if a base is good|base grade
+should i vendor or craft this|buycraft cost stop why_step whysell
+what mods should i look for on gloves|best craft_cls value
+do i lose the base if it fails|unsure protect missed risk miss
+how much life is t3|tiers
+is 30 move speed enough|want tiers unsure why_mod
+can helmets get move speed|canroll
+does whittling hit prefixes|omen_whittling material
+sinistral means what|omen_side term
+chaos orb with omen|orb_chaos omen_side omen_whittling material omen_use
+annul or bench|material remove
+does the essence replace a mod|ess_what ess_rare ess_grade material
+how do i choose between three abyss options|echoes reveal abyss
+how do i make the plan ignore the bench|planedit unsure cheaper strategy planread bench_how
+where do i put my budget|budgetbox
+show prices in divine|prices rate unsure
+prices from which site|price_source prices
+is poe ninja down|unsure refresh price_missing price_source
+what do i do after the plan is finished|stop pricecheck planread unsure plan next whysell no_item
+app shows old league|league
+how to record that i bought the base|ledger
+my journal is wrong|ledger ledger_del unsure
+how do i see the full list of steps|planread coach plan no_item
+turn off auto copy|autocopy
+resize the window|unsure unknown overlay
+keyboard shortcuts|hotkey
+чо по цінах|prices refresh rate pricecheck
+крч як юзать цю прогу|tour
+поясніть для дебіла як крафтити|start simple
+памагите ничего непанятна|simple abilities tour unsure start
+## general F
+як не бути нубом в крафті|start guides tour learn
+перший раз граю, що купити щоб крафтити|buycraft start base mainorbs budget
+айтем левел 75 нормально?|ilvl
+чи має значення рівень бази|ilvl base
+80 ілвл вистачить на т1 мувспід|tiers ilvl
+скільки мани макс на амулеті|tiers
+які резисти можуть бути на поясі|canroll tiers craft_cls best
+сила може впасти на кільце?|canroll
+точність де брати|wherestat
+чи варто залишати точність|unsure verdict no_item want why_mod remove
+екзальт випав сміття|missed material orb_exalt
+скільки екзальтів витрачати на одну річ|howmany_exalt stop budget orb_exalt material slot
+хаосити річ до переможного можна?|orb_chaos material unsure
+перфектний хаос орб для чого|orbgrade orb_chaos material
+дівайн не міняє тир?|orb_divine
+анул орб дорогий, чи є заміна|remove rate orb_annul material alt
+який омен для анула щоб зняло суфікс|omen_side
+омени сторони як працюють|omen_side omen_use
+чи можна омен і есенцію разом|omen_stack ess_grade omen_side material
+есенція зіпсувала предмет|missed ess_grade material
+грейтер есенція на рарку не ставиться чому|ess_rare
+скільки разів можна есенсити|ess_two
+яка кістка для меча|bone_for
+кістку не дає використати чому|bone_once bone material bone_for
+колодязь де|reveal
+форджмарк на кільце чим|forge_for
+перекував а стало гірше|missed bench_once material miss
+сангвін айрон це що|forge_grade forge_for material
+блад марк навіщо|bloodmark
+каталіст на фізу|cat_for
+каталіст на вогонь як звати|cat_for
+шкіттерінг каталіст|material cat_for cat_what
+брич рінг якість до скількох|cat_max
+порожній сокет залишати?|rune_which socket finished material
+руна резиста чи залізна|rune_which
+зброю точити перед продажем|quality
+цілі білда де змінити|goals build
+мод позначений зеленим що значить|unsure verdict tier theme unknown
+кіп і реплейс це що|verdict
+програма радить продати а я не хочу|grade disagree unsure verdict stop
+впиши ціну сам|itemprice pricecheck autocheck unsure
+перевір ціну|pricecheck
+скільки дадуть за мій пояс|pricecheck cost
+трейд висить|trade429 bug price_missing
+курси не оновлюються|refresh
+де чаос до дівайна|rate prices
+покажи всі ціни на омени|prices
+де історія моїх цін|unsure history prices ledger
+куди тиснути щоб почати|tour start paste
+відкрий налаштування|settings
+зміни мову|language
+сховай оверлей|overlay
+вікно з наступним кроком|overlay
+прога сама розгортається|front
+прибери ялинки|snow
+де старий дизайн|classic
+скинь все до заводських|resetset
+чи збережуться дані якщо оновлю|data update
+портативка не оновилась|portable update
+дефендер видалив файл|smartscreen
+помилка при запуску|bug
+а в тебе є голос|unknown unsure ai
+ти з інтернету відповідаєш?|offline ai privacy abilities
+що ти не вмієш|abilities ai
+можна тебе питати про білди|abilities build unsure
+which armor sells best|value craft_cls best today money
+make mirror tier item|unsure unknown orb_mirror start guides
+how to craft 6 mod rare|affix start order craft_cls ess_vs_regal full_slots slot
+first thing to buy|base start budget mainorbs unsure
+is ilvl 82 needed|ilvl
+life regen on ring possible|canroll tiers
+how many resists on boots max|tiers samemod affix canroll craft_cls
+suffix with attack speed on gloves|canroll tiers side ess_for
+what beats chaos spam|remove orb_chaos protect material
+perfect regal worth|orbgrade orb_regal material
+omen not consumed|omen_use
+how to activate|unsure omen_use unknown
+essence with spirit|ess_for
+bone gave me junk|missed echoes material
+echo omen worth it|echoes material
+where is varric|bench_where
+mark limit|bench_many
+vermilion gold use|forge_for forge_grade material
+flesh catalyst on what|cat_for material cat_what
+greater iron rune|rune_which material
+two runes in chest|socket
+wheres my old item|history
+stop suggesting expensive stuff|cheaper strategy budgetbox disagree
+price looks fake|pricewrong
+app says unknown price|price_missing itemprice
+how accurate are the chances|chance_source
+app uses too much memory|unsure bug unknown safe appsize
+does it auto detect items|autocopy paste autocheck
+hotkey conflicts with another program|hotkey hotkey_broken
+make text bigger|unsure unknown theme
+where do i read patch notes|about patch
+kak pomenyat ligu|league
+yaka kistka na kiltse|bone_for
+gde lut filtry|filters
+ghbdtn|hello
+de zhurnal kraftiv|ledger
+## general G
+підкажи що крафтити з одним дівайном|today money budget
+чи окупається крафт чобіт|today cost craft_cls whysell buycraft money
+почати краще з чобіт чи з кілець|today unsure start craft_cls bases money
+який предмет найлегше скрафтити|start today unsure budget
+де продати скрафчену річ|pricecheck whysell unsure
+скільки модів додає регал|orb_regal affix material
+що буде якщо кинути екзальт на синій предмет|orb_exalt material unsure
+алхімка дає 4 моди?|orb_alch
+скільки коштує перфект регал|rate
+мені не вистачає префікса|unsure omen_side slot affix item best remove why_mod
+вільний суфікс чим заповнити|omen_side orb_exalt slot howmany_exalt material why_step order full_slots
+як гарантовано отримати резист|ess_for ess_what omen_side
+як гарантувати хп|ess_for ess_what tiers
+резист вогню є а треба холоду|unsure ess_for why_mod want remove
+есенція замість регала|ess_vs_regal
+що таке абісал ехо|echoes material
+кранієм для чого|bone_for bone material
+чим деcекрейт відрізняється від звичайного мода|bone desecrated term
+чи впливає омен на кістку|omen_side omen_use bone material exalt_or_bone omen_stack
+мітка не ставиться|bench_once bench_how forge_for unsure material mark_undo
+скільки разів можна кувати|bench_once
+шкура для шолома|forge_for
+золото для кільця верстак|forge_for bench_how
+чи варто фрактурити перед крафтом|orb_fracture material
+лок хінекора ціна|rate orb_lock
+якість амулета до 40|cat_max cat_many tiers quality
+джевел з трьома модами можливо?|jewel affix
+корапт кільце можна каталістом|corrupted cat_where
+що робить кнопка чому|buttons unsure wrong planread tabs unknown
+де видно тір мода|explorer tiers tier planread
+що означає ключовий біля мода|unsure verdict unknown
+сірий мод це що|verdict theme unsure unknown
+моя ціна не зберігається|itemprice pricewrong price_missing unsure bug pricecheck
+звідки береться лінійка ліг|league unsure
+чому показує стандарт лігу|league
+вкладка ринок|tabs valuation
+як перейти на головну|home unsure clear tour
+закрити цей чат|unsure unknown tour abilities assistant
+можна писати російською|language abilities unsure gamelang
+кнопка запитати де|buttons abilities unsure
+на другому моніторі як|monitor unsure unknown
+звук вимкнути|unsure unknown
+скопіювати план текстом|export
+імпорт з pob|unsure paste unknown
+можна зберегти декілька білдів|unsure build many
+wheres exalted orb price|rate prices
+can i craft in campaign|unsure start upmark unknown
+which act unlocks essence|unsure where_get reveal bench_where unknown
+do i need rune before selling|rune_which finished quality socket whysell skip
+what order for suffixes|order omen_side affix side
+chance to get t1 life|uplow chance_source tiers calculator tier
+can chaos remove fractured|orb_chaos fractured material orb_fracture remove
+is desecrated mod removable|omen_light
+best jewelry craft|craft_cls today money best
+profit per hour|money today myprofit unsure ledger
+min ilvl for t2 life|tiers
+whats good on quivers|best craft_cls value
+bow crit chance max|tiers canroll best
+do sceptres get spirit|canroll wherestat
+stop at 4 mods ok?|stop stopgoals
+refund craft|unsure unknown history
+## item
+чому перший крок верстак|why_step
+навіщо стільки міток|bench_many why_step plan
+що буде після перековки|why_step after_reforge plan bench_how material
+скільки кроків лишилось|plan
+який мод тут найгірший|item gone
+чи залишати холод рез|why_mod
+резист вогню слабкий?|why_mod
+що робити з маною|why_mod
+12 вогню це погано?|why_mod
+почему хп удаляем|why_mod
+інтелект комусь потрібен?|why_mod want
+чого бракує цьому предмету|item
+скільки коштує перший крок|why_step cost
+який шанс що вийде добре|chance
+а якщо перековка дасть сміття|miss
+можна без руни|skip why_step
+можна обійтись без верстака|skip material
+що якщо я зупинюсь зараз|stop cost skip
+чи варто взагалі це крафтити|cost
+чи є сенс вкладати сюди дівайни|cost material why_step orb_divine
+як зробити дешевше|cheaper alt
+який ризик|risk
+чи можу я зіпсувати цей предмет|risk miss
+я б краще продав|cost disagree stop pricecheck
+план тупий|disagree
+мані не чіпай|why_mod
+залиш ману|why_mod
+що далі після міток|why_step plan next
+explain the plan in short|plan simple planread
+which step is the most expensive|alt cost why_step plancost plan
+why hide and not chaos|material why_step
+is 38 cold good|why_mod
+what should this item look like at the end|plan
+how much will it sell for|cost pricecheck
+is it a good base|cost item base
+why not annul the int|material why_mod
+do i have to mark everything|skip why_step plan bench_many
+what am i missing here|item
+i think life is fine|why_mod disagree
+i want to keep mana|why_mod
