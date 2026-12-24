@@ -4,9 +4,9 @@
 
 [English](README.md) · **Українська**
 
-<a href="https://github.com/2klight/POE2-Crafting-Lab/releases/latest/download/PoE2-Crafting-Lab-Setup.exe"><img src="docs/img/btn-download-uk.png" height="50" alt="Завантажити для Windows"></a>&nbsp;
-<a href="https://2klight.github.io/POE2-Crafting-Lab/uk/"><img src="docs/img/btn-site-uk.png" height="50" alt="Сайт"></a>&nbsp;
-<a href="https://www.tiktok.com/@poe2craftinglab"><img src="docs/img/btn-tiktok.png" height="50" alt="TikTok"></a>
+<a href="https://github.com/2klight/POE2-Crafting-Lab/releases/latest/download/PoE2-Crafting-Lab-Setup.exe"><img src="docs/img/btn-download-uk.png" height="58" alt="Завантажити для Windows"></a>&nbsp;
+<a href="https://2klight.github.io/POE2-Crafting-Lab/uk/"><img src="docs/img/btn-site-uk.png" height="58" alt="Сайт"></a>&nbsp;
+<a href="https://www.tiktok.com/@poe2craftinglab"><img src="docs/img/btn-tiktok.png" height="58" alt="TikTok"></a>
 
 </div>
 
@@ -15,6 +15,8 @@
 Безкоштовний **помічник крафту Path of Exile 2** для Windows 10 і 11. Наведіть на предмет у грі, натисніть **Alt+G** — і отримаєте покроковий план: що використати, скільки це коштує, який шанс і коли зупинитися.
 
 ![Демонстрація: предмет додано однією клавішею, застосунок показує оцінку й ланцюжок кроків](docs/img/demo.gif)
+
+❄️ *У грудні та січні застосунок прикрашений снігом і гірляндою. Нічого не рухається, а вимикається все однією галочкою в налаштуваннях.*
 
 ## Що вміє
 

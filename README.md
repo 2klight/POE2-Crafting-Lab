@@ -4,9 +4,9 @@
 
 **English** · [Українська](README.uk.md)
 
-<a href="https://github.com/2klight/POE2-Crafting-Lab/releases/latest/download/PoE2-Crafting-Lab-Setup.exe"><img src="docs/img/btn-download-en.png" height="50" alt="Download for Windows"></a>&nbsp;
-<a href="https://2klight.github.io/POE2-Crafting-Lab/"><img src="docs/img/btn-site-en.png" height="50" alt="Website"></a>&nbsp;
-<a href="https://www.tiktok.com/@poe2craftinglab"><img src="docs/img/btn-tiktok.png" height="50" alt="TikTok"></a>
+<a href="https://github.com/2klight/POE2-Crafting-Lab/releases/latest/download/PoE2-Crafting-Lab-Setup.exe"><img src="docs/img/btn-download-en.png" height="58" alt="Download for Windows"></a>&nbsp;
+<a href="https://2klight.github.io/POE2-Crafting-Lab/"><img src="docs/img/btn-site-en.png" height="58" alt="Website"></a>&nbsp;
+<a href="https://www.tiktok.com/@poe2craftinglab"><img src="docs/img/btn-tiktok.png" height="58" alt="TikTok"></a>
 
 ![Latest version](https://img.shields.io/github/v/release/2klight/POE2-Crafting-Lab?style=flat-square&label=version&color=2f8a5d&labelColor=12201a)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2f8a5d?style=flat-square&labelColor=12201a)
@@ -19,6 +19,8 @@
 A free **Path of Exile 2 crafting helper** for Windows. Point at an item in the game, press **Alt+G**, and get a step-by-step plan: what to use, what it costs in Chaos, how likely it is to work and when to stop.
 
 ![Demo: an item is added with one key, the app shows a verdict and a chain of crafting steps](docs/img/demo.gif)
+
+❄️ *In December and January the app wears snow and lights. Nothing moves, and one check box in Settings turns it off.*
 
 ## What it does
 

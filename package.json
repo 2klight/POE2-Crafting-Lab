@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "7.3.0",
+  "version": "7.4.0",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "7.4.0 — новорічне оформлення. На кнопках, картках і гніздах плану лежить сніг, під шапкою горить гірлянда, внизу — засніжений ліс. Нічого не рухається й не відволікає. З'являється саме у грудні та січні; вимкнути або залишити: Налаштування → Інтерфейс. Зі святами!",
+      "en": "7.4.0 — a winter look. Snow lies on the buttons, panels and plan sockets, lights hang under the header and a snowy forest stands at the bottom. Nothing moves or distracts. It turns on by itself in December and January; switch it off or keep it in Settings → Interface. Happy holidays!"
+    },
     {
       "uk": "7.3.0 — точніший пошук ціни. Застосунок шукає по всьому класу предметів, а не лише по такій самій базі, і сам послаблює пошук, якщо знайшлося мало. Один продавець рахується один раз, підозріло дешеві лоти не враховуються. Видно схожі предмети з відсотком схожості та наскільки надійна оцінка. У «Налаштувати пошук» можна самому обрати моди й мінімуми. Тепер ціну можна дізнатися і для незавершених Rare, і для Unique.",
       "en": "7.3.0 — a more accurate price search. The app searches the whole item class, not only the same base, and widens the search by itself when little is found. One seller counts once and suspiciously cheap listings are left out. You see the similar items with their likeness and how reliable the estimate is. Under “Adjust the search” you can pick the mods and minimums yourself. Unfinished Rare items and Unique items can now be priced too."

@@ -204,6 +204,7 @@ type Settings struct {
 	TradeAuto    bool              `json:"tradeAuto"`           // trade searches start without a click (off by default since 7.0.3)
 	Colors       map[string]string `json:"colors,omitempty"`    // the "custom" theme
 	UI           string            `json:"ui"`                  // interface: new (default since 7.2.0) | old
+	Snow         string            `json:"snow"`                // winter look (7.4.0): auto (December and January) | on | off
 	AutoCopy     *bool             `json:"autoCopy"`            // the hotkey copies the item in the game itself (7.2.0); nil in a file = written by an older version
 }
 
@@ -222,7 +223,7 @@ func (s Settings) CopiesItem() bool { return s.AutoCopy == nil || *s.AutoCopy }
 // DefaultSettings are the first-start values.
 func DefaultSettings() Settings {
 	on := true
-	return Settings{Hotkey: DefaultHotkey, Theme: "workshop", BringToFront: true, UI: "new", AutoCopy: &on}
+	return Settings{Hotkey: DefaultHotkey, Theme: "workshop", BringToFront: true, UI: "new", Snow: "auto", AutoCopy: &on}
 }
 
 func validTheme(t string) bool {
@@ -268,6 +269,9 @@ func (s *Service) loadSettings() Settings {
 	st.TradeAuto = f.TradeAuto
 	if f.UI == "old" {
 		st.UI = "old"
+	}
+	if f.Snow == "on" || f.Snow == "off" {
+		st.Snow = f.Snow
 	}
 	if validUpdateURL(f.UpdateURL) {
 		st.UpdateURL = f.UpdateURL
@@ -527,6 +531,7 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 		TradeAuto    *bool             `json:"tradeAuto"`
 		Colors       map[string]string `json:"colors"`
 		UI           *string           `json:"ui"`
+		Snow         *string           `json:"snow"`
 		AutoCopy     *bool             `json:"autoCopy"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
@@ -566,6 +571,13 @@ func (s *Service) settingsAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		next.UI = *in.UI
+	}
+	if in.Snow != nil {
+		if *in.Snow != "auto" && *in.Snow != "on" && *in.Snow != "off" {
+			reply(400, map[string]any{"error": "bad_snow"})
+			return
+		}
+		next.Snow = *in.Snow
 	}
 	if in.UpdateURL != nil {
 		u := strings.TrimSpace(*in.UpdateURL)

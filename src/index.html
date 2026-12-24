@@ -10,7 +10,10 @@
 <style id="skinNew">
 /*__SKIN__*/
 </style>
-<script>(function(){var u='new',c=/[?&]view=compact/.test(location.search);try{if(JSON.parse(localStorage.getItem('pcl-settings-v1')||'{}').ui==='old')u='old'}catch(e){}if(c)u='old';document.documentElement.dataset.ui=u;document.getElementById('skinNew').media=u==='new'?'all':'not all'})()</script>
+<style id="skinSnow">
+/*__SNOW__*/
+</style>
+<script>(function(){var u='new',s='auto',m=new Date().getMonth(),c=/[?&]view=compact/.test(location.search);try{var v=JSON.parse(localStorage.getItem('pcl-settings-v1')||'{}');if(v.ui==='old')u='old';s=v.snow||s}catch(e){}if(c)u='old';if(!c&&(s==='on'||(s!=='off'&&(m===11||m===0))))document.documentElement.dataset.snow='';document.documentElement.dataset.ui=u;document.getElementById('skinNew').media=u==='new'?'all':'not all'})()</script>
 </head>
 <body>
 <div class="shell">

@@ -26,7 +26,7 @@ for (const k of ['I18N', 'Data', 'Parser', 'State', 'Emulator', 'Calc', 'Omens',
 
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const crypto = await import('node:crypto');
-const buildId = crypto.createHash('sha1').update(MODULES.map(m => src(m)).join('') + (existsSync(join(here, 'src', 'data-icons.js')) ? src('data-icons.js').length : '') + src('styles.css') + src('skin.css') + src('index.html')).digest('hex').slice(0, 8);
+const buildId = crypto.createHash('sha1').update(MODULES.map(m => src(m)).join('') + (existsSync(join(here, 'src', 'data-icons.js')) ? src('data-icons.js').length : '') + src('styles.css') + src('skin.css') + src('snow.css') + src('index.html')).digest('hex').slice(0, 8);
 const BUILD = { appVersion: pkg.version, buildId, buildDate: new Date().toISOString().slice(0, 10), releaseNotes: pkg.releaseNotes || null };
 const core = '/* ---- build info ---- */\n(function (r) { (r.PCL = r.PCL || {}).BUILD = ' + JSON.stringify(BUILD) + '; })(typeof globalThis !== \'undefined\' ? globalThis : this);\n' + CORE.map(m => '/* ---- ' + m + ' ---- */\n' + src(m)).join('\n');
 const ui = src('ui.js');
@@ -38,8 +38,8 @@ let html = src('index.html');
 const iconsJs = existsSync(join(here, 'src', 'data-icons.js')) ? src('data-icons.js') : '';
 if (/<\/script/i.test(iconsJs)) { console.error('Icons bundle contains </script'); process.exit(1); }
 if (iconsJs) html = html.replace('<script id="pcl-core">', () => '<script id="pcl-icons">\n' + iconsJs + '\n</script>\n<script id="pcl-core">');
-html = html.replace('/*__STYLES__*/', () => (existsSync(join(here, 'src', 'fonts.css')) ? src('fonts.css') : '') + src('styles.css')).replace('/*__SKIN__*/', () => (existsSync(join(here, 'src', 'fonts-skin.css')) ? src('fonts-skin.css') : '') + src('skin.css')).replace('/*__CORE__*/', () => core).replace('/*__UI__*/', () => ui).replace('/*__TOOLSUI__*/', () => toolsUi).replace('/*__SETTINGSUI__*/', () => settingsUi);
-if (/__(STYLES|SKIN|CORE|UI|TOOLSUI|SETTINGSUI)__/.test(html)) { console.error('Template placeholders not replaced'); process.exit(1); }
+html = html.replace('/*__STYLES__*/', () => (existsSync(join(here, 'src', 'fonts.css')) ? src('fonts.css') : '') + src('styles.css')).replace('/*__SKIN__*/', () => (existsSync(join(here, 'src', 'fonts-skin.css')) ? src('fonts-skin.css') : '') + src('skin.css')).replace('/*__SNOW__*/', () => src('snow.css')).replace('/*__CORE__*/', () => core).replace('/*__UI__*/', () => ui).replace('/*__TOOLSUI__*/', () => toolsUi).replace('/*__SETTINGSUI__*/', () => settingsUi);
+if (/__(STYLES|SKIN|SNOW|CORE|UI|TOOLSUI|SETTINGSUI)__/.test(html)) { console.error('Template placeholders not replaced'); process.exit(1); }
 
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist', 'poe2-crafting-lab.html'), html);

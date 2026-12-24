@@ -13,7 +13,7 @@
   if (!UI) return;
   const S = UI.state, esc = UI.esc, $ = s => document.querySelector(s);
   const KEY = 'pcl-settings-v1';
-  const DEFAULTS = { hotkey: 'Alt+G', autoCopy: true, theme: 'workshop', bringToFront: true, overlay: false, tradeAuto: false, colors: null, ui: 'new' };
+  const DEFAULTS = { hotkey: 'Alt+G', autoCopy: true, theme: 'workshop', bringToFront: true, overlay: false, tradeAuto: false, colors: null, ui: 'new', snow: 'auto' };
   const THEMES = [
     { id: 'workshop', name: 'Workshop Green' },
     { id: 'amber', name: 'Dark Amber' },
@@ -71,7 +71,10 @@
   }
 
   /** Interface and colours together: both are previewed while the dialog is open and go back on Cancel. */
-  function look(v) { applyTheme(v.theme, v.colors); if (PCL.Skin) PCL.Skin.apply(v.ui); }
+  function look(v) { applyTheme(v.theme, v.colors); if (PCL.Skin) PCL.Skin.apply(v.ui); snow(v); }
+  /** 7.4.0, the winter look: 'auto' = on in December and January; the user's own choice ('on' | 'off') always wins. The overlay window stays plain. */
+  const snowOn = v => v.snow === 'on' || (v.snow !== 'off' && [11, 0].includes(new Date().getMonth()));
+  function snow(v) { document.documentElement.toggleAttribute('data-snow', snowOn(v) && !UI.compact); }
 
   // ------------------------------------------------------------------ service
   const svc = () => S.svc;
@@ -171,7 +174,7 @@
       (svc() ? '<label class="setcheck"><input type="checkbox" id="tradeAuto"' + (d.tradeAuto ? ' checked' : '') + '> ' + esc(_T('Проверять цены на трейде без нажатия кнопки (приложение будет отправлять больше запросов на сайт игры)')) + '</label>' : '') +
       '<p class="muted small">' + esc(_T('Ctrl+V работает в любом месте окна. Приложение не читает память игры и не вмешивается в её процесс — только текст предмета из буфера обмена.')) + '</p></section>' +
       '<section class="setsec"><h3>' + esc(_T('Интерфейс')) + '</h3><div class="uigrid">' + [['new', _T('Новый'), _T('План цепочкой гнёзд, подробности — по нажатию.')], ['old', _T('Старый'), _T('Прежний вид: шаги списком, все карточки на экране.')]].map(([id, t, p]) =>
-        '<label class="themecard uicard' + (d.ui === id || (id === 'new' && d.ui !== 'old') ? ' on' : '') + '"><input type="radio" name="uimode" value="' + id + '"' + (d.ui === id || (id === 'new' && d.ui !== 'old') ? ' checked' : '') + '><span class="uipre ' + id + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>' + esc(t) + '</b><small>' + esc(p) + '</small></label>').join('') + '</div></section>' +
+        '<label class="themecard uicard' + (d.ui === id || (id === 'new' && d.ui !== 'old') ? ' on' : '') + '"><input type="radio" name="uimode" value="' + id + '"' + (d.ui === id || (id === 'new' && d.ui !== 'old') ? ' checked' : '') + '><span class="uipre ' + id + '" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>' + esc(t) + '</b><small>' + esc(p) + '</small></label>').join('') + '</div><label class="setcheck"><input type="checkbox" id="snowOn"' + (snowOn(d) ? ' checked' : '') + '> ' + esc(_T('Новогоднее оформление: снег на кнопках и карточках')) + '</label></section>' +
       '<section class="setsec"><h3>' + esc(_T('Цветовая палитра')) + '</h3><div class="themegrid">' +
       THEMES.map(t => '<label class="themecard' + (d.theme === t.id ? ' on' : '') + '" data-theme-card="' + t.id + '"><input type="radio" name="theme" value="' + t.id + '"' + (d.theme === t.id ? ' checked' : '') + '><span class="swatches" data-theme="' + t.id + '"><i class="sw-bg"></i><i class="sw-panel"></i><i class="sw-line"></i><i class="sw-acc"></i><i class="sw-text"></i></span><b>' + esc(t.name) + '</b>' + (t.id === 'workshop' ? '<small class="muted">' + esc(_T('по умолчанию')) + '</small>' : '') + '</label>').join('') +
       '<label class="themecard' + (d.theme === 'custom' ? ' on' : '') + '" data-theme-card="custom"><input type="radio" name="theme" value="custom"' + (d.theme === 'custom' ? ' checked' : '') + '><span class="swatches own">' + ['bg', 'bad', 'info', 'accent', 'text'].map(k => '<i data-own="' + k + '" style="background:' + Pal.normal(d.colors)[k] + '"></i>').join('') + '</span><b>' + esc(_T('Свои цвета')) + '</b><small class="muted">RGB</small></label>' +
@@ -234,6 +237,7 @@
     const ta = $('#tradeAuto'); if (ta) ta.addEventListener('change', e => { ST.draft.tradeAuto = e.target.checked; });
     document.querySelectorAll('#settingsBody input[name="theme"]').forEach(r => r.addEventListener('change', () => { if (r.value === 'custom' && !ST.draft.colors) ST.draft.colors = themeColors(); ST.draft.theme = r.value; applyTheme(r.value, ST.draft.colors); render(); }));
     document.querySelectorAll('#settingsBody input[name="uimode"]').forEach(x => x.addEventListener('change', () => { ST.draft.ui = x.value; if (PCL.Skin) PCL.Skin.apply(x.value); render(); }));
+    $('#snowOn').addEventListener('change', e => { ST.draft.snow = e.target.checked ? 'on' : 'off'; snow(ST.draft); });
     wirePal();
     $('#setCancel').addEventListener('click', () => closeDlg(true));
     $('#setSave').addEventListener('click', save);
@@ -246,7 +250,7 @@
     const c = comboOf(e); if (!c) return; // a lone modifier: wait for the key
     ST.recording = false; ST.draft.hotkey = c; ST.draft.err = validate(c) || null; render();
   }
-  const pickSettings = d => ({ hotkey: d.hotkey, autoCopy: d.autoCopy !== false, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null, ui: d.ui === 'old' ? 'old' : 'new' });
+  const pickSettings = d => ({ hotkey: d.hotkey, autoCopy: d.autoCopy !== false, theme: d.theme, bringToFront: d.bringToFront, overlay: !!d.overlay, tradeAuto: !!d.tradeAuto, colors: d.colors || null, ui: d.ui === 'old' ? 'old' : 'new', snow: ['on', 'off'].includes(d.snow) ? d.snow : 'auto' });
   async function save() {
     const d = ST.draft;
     const v = validate(d.hotkey);

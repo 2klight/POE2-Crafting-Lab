@@ -93,6 +93,16 @@ try {
   // the overlay always stays classic and compact
   const ov = await browser.newPage({ viewport: { width: 400, height: 240 } }); ov.on('pageerror', e => errs.push(e.message)); await ov.goto(U + '?view=compact'); await sleep(1200); check('KC7 the overlay never asks', !(await asks(ov))); check('SK13 the overlay is not restyled', (await ui(ov)) === 'old', await ui(ov));
   check('no page errors', !errs.length, errs);
+  // 7.4.0: the winter look
+  { const q = await open(); const on = () => q.evaluate(() => document.documentElement.hasAttribute('data-snow')), cap = () => q.evaluate(() => getComputedStyle(document.querySelector('.card'), '::before').borderImageSource.startsWith('url'));
+    const season = [11, 0].includes(new Date().getMonth());
+    const tick = async v => { await q.click('#settingsBtn'); await sleep(250); if ((await q.isChecked('#snowOn')) !== v) await q.click('#snowOn'); };
+    check('SN1 snow follows the season until the user decides', (await on()) === season && (await cap()) === season);
+    await tick(!season); check('SN2 the check box is previewed at once', (await on()) === !season); await q.click('#setCancel'); check('SN2 Cancel puts it back', (await on()) === season);
+    await tick(false); await q.click('#setSave'); await sleep(400); await q.reload(); await sleep(1200); check('SN3 off is kept after a restart, nothing is drawn', !(await on()) && !(await cap()));
+    await tick(true); await q.click('#setSave'); await sleep(400); await q.reload(); await sleep(1200); check('SN3 on is kept after a restart', (await on()) && (await cap()));
+    check('SN4 the snow never catches a click and never moves', await q.evaluate(() => [...document.querySelectorAll('.card, .btn, .nbsock, .top')].every(e => ['::before', '::after'].every(x => { const c = getComputedStyle(e, x); return c.content === 'none' || c.position !== 'absolute' || c.pointerEvents === 'none' && c.animationName === 'none'; }))));
+    const c = await q.context().newPage(); await c.goto(U + '?view=compact'); await sleep(900); check('SN5 the overlay window stays plain', !(await c.evaluate(() => document.documentElement.hasAttribute('data-snow')))); await q.context().close(); }
 } catch (e) { check('exception: ' + e.message.slice(0, 300), false); }
 await browser.close(); srv.kill(); rmSync(DATA, { recursive: true, force: true });
 console.log(failed ? failed + ' skin e2e checks FAILED' : passed + '/' + passed + ' new-interface e2e checks passed'); process.exit(failed ? 1 : 0);

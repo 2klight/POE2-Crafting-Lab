@@ -97,12 +97,22 @@ func TestSettingsHotkeyConflictKeepsPreviousAndPersists(t *testing.T) {
 	if w := post(s, "/api/settings", `{"ui":"glass"}`); w.Code != 400 {
 		t.Fatalf("unknown interface accepted")
 	}
+	// 7.4.0: the winter look follows the season until the user decides
+	if s.Settings().Snow != "auto" {
+		t.Fatalf("default snow: %q", s.Settings().Snow)
+	}
+	if w := post(s, "/api/settings", `{"snow":"off"}`); w.Code != 200 || s.Settings().Snow != "off" {
+		t.Fatalf("snow not saved: %d %q", w.Code, s.Settings().Snow)
+	}
+	if w := post(s, "/api/settings", `{"snow":"blizzard"}`); w.Code != 400 {
+		t.Fatalf("unknown snow value accepted")
+	}
 	if w := post(s, "/api/settings", `{"theme":"pink"}`); w.Code != 400 {
 		t.Fatalf("bad theme accepted")
 	}
 	// persisted: a new service on the same data folder (= app restart / update) reads it back
 	s2 := New(Config{DataRoot: s.cfg.DataRoot, Token: "tok"})
-	if got := s2.Settings(); got.Hotkey != "Alt+F9" || got.Theme != "blue" || got.UI != "old" || got.BringToFront {
+	if got := s2.Settings(); got.Hotkey != "Alt+F9" || got.Theme != "blue" || got.UI != "old" || got.Snow != "off" || got.BringToFront {
 		t.Fatalf("not persisted: %+v", got)
 	}
 	w = post(s, "/api/settings/reset", ``)
