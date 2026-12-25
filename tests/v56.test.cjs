@@ -85,6 +85,9 @@ test('V56-FB-1 report: versions, settings, item text, plan, verdicts, comment; i
   assert.ok(u.length <= Feedback.MAX_URL);
   const big = Feedback.issueUrl(Object.assign({}, r, { item: Object.assign({}, r.item, { raw: 'x'.repeat(20000) }), comment: 'y'.repeat(9000) }));
   assert.ok(big.length <= Feedback.MAX_URL, 'long reports are cut in the URL (the file keeps everything)');
+  // 7.9.1: GitHub answers "something went wrong" when /login?return_to=<link> gets longer than ≈ 6000 characters; Windows opens at most 2083
+  for (const c of ['Порада неправильна, цей мод треба залишити. '.repeat(90), '😀'.repeat(900), '%&#+ "<>'.repeat(300), '']) for (const t of [raw, 'Зброя 😀\n'.repeat(400), '']) { const z = Feedback.issue(Object.assign({}, r, { comment: c, item: Object.assign({}, r.item, { raw: t }) })); assert.ok(z.url.length <= 2000 && ('https://github.com/login?return_to=' + encodeURIComponent(z.url)).length < 4500, z.url.length + ''); const q = new URL(z.url).searchParams; assert.ok(q.get('comment') && q.get('item')); assert.ok(!/\ufffd/.test(z.url + q.get('comment') + q.get('item') + q.get('title'))); if (c.length > 800) assert.equal(z.cut, true); if (z.cut) assert.equal(q.get('attachments'), 'Ctrl+V'); }
+  const full = Feedback.reportText(Object.assign({}, r, { comment: 'y'.repeat(4000) })); assert.ok(full.includes('y'.repeat(4000)) && full.includes(raw.split('\n')[1]));
   assert.match(Feedback.fileName(r), /^poe2-advice-Rusted-Cuirass-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.json$/);
 });
 

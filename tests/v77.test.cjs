@@ -95,7 +95,7 @@ test('V77-14 a Corrupted item: the reason from the engine; an item in one look; 
 });
 test('V77-10 the report carries the comment, the item and what was asked; its link stays within the limit', () => {
   const an = rare(), chat = [{ who: 'user', text: 'чому прибираємо інтелект' }, { who: 'bot', text: 'x'.repeat(5000) }], r = Feedback.build({ an, raw: 'Item Class: Boots', comment: 'Інтелект тут потрібен', chat });
-  assert.equal(r.chat.length, 2); assert.equal(r.chat[1].text.length, 600); const u = Feedback.issueUrl(r); assert.ok(u.length <= Feedback.MAX_URL); assert.ok(decodeURIComponent(u).includes('Інтелект тут потрібен') && decodeURIComponent(u).includes('> чому прибираємо інтелект'));
+  assert.equal(r.chat.length, 2); assert.equal(r.chat[1].text.length, 600); const u = Feedback.issueUrl(r).replace(/\+/g, ' '); assert.ok(u.length <= Feedback.MAX_URL); assert.ok(decodeURIComponent(u).includes('Інтелект тут потрібен') && decodeURIComponent(u).includes('> чому прибираємо інтелект'));
   assert.ok(decodeURIComponent(Feedback.issueUrl(Feedback.build({ comment: 'де ціна?', chat }))).includes('item=—')); assert.equal(Feedback.build({ an, comment: 'x' }).chat.length, 0);
 });
 console.log(`\n${ok}/${ok + bad} v7.7 checks passed${skip ? ' (' + skip + ' need the imported snapshot)' : ''}`); if (bad) process.exit(1);

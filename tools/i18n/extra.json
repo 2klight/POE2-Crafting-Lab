@@ -5226,5 +5226,17 @@
  "Слабых модов много, и метки для них обычно дороже пользы. Узнайте цену предмета и впишите её: если метки окупятся, план вернётся. Иначе продавайте как есть.": [
   "Слабких модів багато, і мітки для них зазвичай дорожчі за користь. Дізнайтеся ціну предмета й впишіть її: якщо мітки окупляться, план повернеться. Інакше продавайте як є.",
   "There are many weak mods, and the marks for them usually cost more than they bring. Check the price of the item and type it in: if the marks pay off, the plan comes back. Otherwise sell it as it is."
+ ],
+ "Форма открыта в браузере. Проверьте её и нажмите Create.": [
+  "Форму відкрито в браузері. Перевірте її й натисніть Create.",
+  "The form is open in your browser. Check it and press Create."
+ ],
+ "Форма открыта в браузере, полный отчёт скопирован. Вставьте его в последнее поле (Ctrl+V) и нажмите Create.": [
+  "Форму відкрито в браузері, повний звіт скопійовано. Вставте його в останнє поле (Ctrl+V) і натисніть Create.",
+  "The form is open in your browser and the full report is copied. Paste it into the last field (Ctrl+V) and press Create."
+ ],
+ "Форма открыта в браузере. Сохраните файл отчёта, перетащите его в последнее поле и нажмите Create.": [
+  "Форму відкрито в браузері. Збережіть файл звіту, перетягніть його в останнє поле й натисніть Create.",
+  "The form is open in your browser. Save the report file, drag it into the last field and press Create."
  ]
 }

@@ -130,7 +130,7 @@ try {
   // "Advice is wrong" report
   await page.click('#fbOpen'); await sleep(300);
   await page.fill('#fbComment', 'Тест: тут має бути Essence of the Body');
-  const issueHref = await page.getAttribute('#fbIssue', 'href');
+  const issueHref = (await page.getAttribute('#fbIssue', 'href')).replace(/\+/g, '%20');
   check('FEEDBACK 1: issue link opens the wrong-advice form with the item and the comment', /^https:\/\/github\.com\/2klight\/POE2-Crafting-Lab\/issues\/new\?template=wrong-advice\.yml/.test(issueHref) && /Kraken%20Track|Faithful/.test(issueHref) && /Essence%20of%20the%20Body/.test(issueHref), issueHref.slice(0, 200));
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#fbSave')]);
   let rep = null; if (dl) { try { rep = JSON.parse(readFileSync(await dl.path(), 'utf8')); } catch (e) { /* none */ } }

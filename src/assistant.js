@@ -309,7 +309,7 @@
       whittling: X('Omen of Whittling змушує Chaos Orb прибрати мод з найнижчим рівнем. Це точно, але дорого, тому план радить його лише для предметів від 15 Divine.', 'An Omen of Whittling makes the Chaos Orb remove the mod with the lowest level. It is precise but dear, so the plan suggests it only for items worth 15 Divine or more.')
     };
     const eff = effectOf(rec), text = T[id] || eff || ''; if (!text) return null;
-    return R('material', [{ b: rec ? rec.name : null, t: text }, an && planOf(an) && !inPlan && X('У плані для цього предмета його зараз немає.', 'The plan for this item does not use it right now.')], { topic: { material: id }, chips: [X('Що далі?', 'What next?'), X('Я не згоден', 'I disagree')] });
+    return R('material', [{ b: rec ? rec.name : null, t: text }, an && planOf(an) && !inPlan && X('У плані для цього предмета такого кроку зараз немає.', 'The plan for this item does not use it right now.')], { topic: { material: id }, chips: [X('Що далі?', 'What next?'), X('Я не згоден', 'I disagree')] });
   }
 
   // ------------------------------------------------------------------ words of the game and of the app
@@ -373,15 +373,18 @@
       { actions: [{ id: 'feedback', label: X('Передати автору', 'Pass it to the author'), keep: true }], chips: ctx.an ? (planOf(ctx.an) && planOf(ctx.an).steps.length ? [X('Чому крок ', 'Why step ') + ((ctx.step || 0) + 1) + '?', X('Покажи план', 'Show the plan'), X('Що не так з предметом?', 'What is wrong with this item?'), X('Який ризик?', 'What is the risk?')] : [X('Що не так з предметом?', 'What is wrong with this item?'), X('Які моди тут найкращі?', 'What are the best mods here?')]) : [X('Як вставити предмет?', 'How do I paste an item?'), X('Що крафтити сьогодні?', 'What should I craft today?')] });
   }
   /** "I disagree": the reason of the thing they were talking about, then what they can change themselves, then the report. */
+  /** The first sentences up to about `max` characters: the reason is a reminder here, not the whole explanation again. */
+  const brief = (t, max) => { t = String(t || ''); if (t.length <= max) return t; const m = t.slice(0, max).match(/^.*[.!?](?=\s)/s); return m && m[0].length > 40 ? m[0] : t.slice(0, max).replace(/\s+\S*$/, '') + '…'; };
   function disagree(ctx, base) {
-    const bits = base ? base.p.filter(x => x.t).slice(0, 3) : [], acts = base ? base.actions.filter(a => a.id === 'label') : [];
-    return R('disagree', [X('Можливо, ви маєте рацію. Ось на що спирається порада:', 'You may well be right. This is what the advice is based on:')].concat(bits.length ? bits : [X('план порівнює варіанти за шансом, ризиком для хороших модів і ціною.', 'the plan compares the options by chance, by the risk to good mods and by price.')])
-      .concat([X('Напишіть одним повідомленням, що не так і як зробили б ви. Я додам предмет і план, а автор це перевірить.', 'Tell me in one message what is wrong and what you would do instead. I will add the item and the plan, and the author will check it.')]), { topic: base ? base.topic : null, ask: 'feedback', actions: acts });
+    const bits = base ? base.p.filter(x => x.t).slice(0, 3).map(x => ({ b: x.b, t: brief(x.t, 190) })) : [], acts = base ? base.actions.filter(a => a.id === 'label') : [];
+    return R('disagree', [X('Можливо, ви маєте рацію. Напишіть одним повідомленням, що не так і як зробили б ви. Я додам предмет і план, а автор це перевірить.', 'You may well be right. Tell me in one message what is wrong and what you would do instead. I will add the item and the plan, and the author will check it.'), X('Ось на що спирається порада:', 'This is what the advice is based on:')]
+      .concat(bits.length ? bits : [X('План порівнює варіанти за шансом, ризиком для хороших модів і ціною.', 'The plan compares the options by chance, by the risk to good mods and by price.')]), { topic: base ? base.topic : null, ask: 'feedback', actions: acts });
   }
 
   function hello(ctx) {
     const an = ctx.an, i = ctx.step || 0, p = planOf(an);
     if (!an) return R('hello', [X('Питайте про крафт або про саму програму: як зробити предмет, який тир, сфера чи Omen потрібні, де що натиснути. Можна з помилками. Якщо не згодні з порадою, просто напишіть про це.', 'Ask about crafting or about the app itself: how to make an item, which tier, Orb or Omen you need, where to press. Typing mistakes are fine. If you disagree with the advice, just say so.'), SAY.noItem()], { chips: [X('Як вставити предмет?', 'How do I paste an item?'), X('З чого почати крафт новачку?', 'How do I start crafting?'), X('Що ти вмієш?', 'What can you do?'), X('Що крафтити сьогодні?', 'What should I craft today?')] });
+    if (halt(an)) { const v = halt(an); return R('hello', [{ b: an.item.name || an.item.baseType, t: X('застосунок радить далі не витрачати ресурси. ', 'the app advises not to spend more on it. ') + v.action }], { chips: [X('Чи варто продовжувати?', 'Should I continue?'), X('Які моди тут слабкі?', 'Which mods are weak here?'), X('Я не згоден', 'I disagree')] }); }
     return R('hello', [{ b: an.item.name || an.item.baseType, t: p && p.steps.length ? X('У плані кроків: ', 'Steps in the plan: ') + p.steps.length + X('. Питайте про будь-який, про мод або про сферу, якої тут немає.', '. Ask about any of them, about a mod, or about an Orb that is not here.') : X('Кроків у плані немає. Питайте про моди предмета.', 'The plan has no steps. Ask about the mods of the item.') }],
       { chips: p && p.steps.length ? [X('Чому крок ' + (i + 1) + '?', 'Why step ' + (i + 1) + '?')].concat(chipsFor(an, i)) : [X('Які моди тут найкращі?', 'What are the best mods here?'), X('Чи варто крафтити?', 'Is it worth crafting?')] });
   }
@@ -476,7 +479,7 @@
     if (has(t, bug.w)) return R('help', [bug.a(ctx)], { topic: { help: 'bug' }, ask: 'feedback' });
     if (is('disagree') && mods.length && /\?\s*$/.test(text) && !has(t, ['не згод', 'не соглас', 'disagree'])) return aboutMod(mods[0], ctx); // "12 fire, is that bad?" is a question
     if (n && typeof ctx.dearest === 'number' && ctx.dearest >= 0 && has(t, ['найдорожч', 'самый дорог', 'most expensive', 'dearest']) && has(t, ['крок', 'шаг', 'step'])) return aboutStep(ctx.dearest, ctx);
-    if (is('disagree') && !(iff && is('miss')) && !(is('item') && !has(t, ['не згод', 'не соглас', 'disagree']))) return disagree(ctx, subject() || (n ? (last.mod !== undefined && an.item.mods[last.mod] ? aboutMod(an.item.mods[last.mod], ctx) : aboutStep(cur, ctx)) : null));
+    if (is('disagree') && !(iff && is('miss')) && !(is('item') && !has(t, ['не згод', 'не соглас', 'disagree']))) return disagree(ctx, subject() || (n ? (last.mod !== undefined && an.item.mods[last.mod] ? aboutMod(an.item.mods[last.mod], ctx) : last.material || last.kb || last.help ? null : last.step === undefined && num === null && halt(an) ? aboutStop(ctx) : aboutStep(cur, ctx)) : null));
     const cls = Object.keys(CLASS).find(k => has(t, CLASS[k]));
     const help = HELP.find(h => has(t, h.w)), words = t.trim().split(' ').length;
     // "what is an omen" with no other subject: the word itself, not the step that uses one

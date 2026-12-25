@@ -1,6 +1,6 @@
 {
   "name": "poe2-crafting-lab",
-  "version": "7.9.0",
+  "version": "7.9.1",
   "description": "Path of Exile 2 crafting assistant: parser, data engine, calculation engine, advisor, Omen Optimizer, Modifier Quality Analyzer and six Crafting Tools.",
   "private": true,
   "scripts": {
@@ -16,6 +16,10 @@
     "playwright": "^1.50.0"
   },
   "releaseNotes": [
+    {
+      "uk": "7.9.1 — виправлено скаргу автору. Кнопка в чаті відкривала сторінку GitHub з помилкою «something went wrong», якщо ви не були там у акаунті. Тепер форма відкривається заповненою. Якщо в неї не влазить усе, повний звіт копіюється сам: вставте його в останнє поле. Чат став зручнішим: коротша відповідь на «не згоден», скаргу можна скасувати словом «ні», новий предмет чат помічає одразу, а кнопка «Показати крок» відкриває план, навіть якщо він схований.",
+      "en": "7.9.1 — reporting a problem works again. The button in the chat opened a GitHub page that said “something went wrong” when you were not signed in there. Now the form opens filled in. If not everything fits, the full report is copied for you: paste it into the last field. The chat is easier to use: a shorter answer to “I disagree”, a report can be called off with “no”, a new item is noticed at once, and “Show the step” opens the plan even when it is hidden."
+    },
     {
       "uk": "7.9.0 — застосунок каже, коли зупинитися. Якщо крафт іде погано, наприклад на предметі самі T4, замість плану ви побачите «Далі ресурси не витрачайте»: чому так, скільки коштує решта кроків і скільки вже витрачено. План можна відкрити однією кнопкою, якщо предмет потрібен вам самому. Коли зупинитися варто пізніше, на ланцюжку кроків є позначка «стоп». Те саме кажуть оверлей, покроковий тренер і помічник: спитайте його «чи варто продовжувати?». Оцінка модів стала суворішою: рахується сила мода відносно найкращого тира, тому T4 більше не вважається хорошим. Кнопка «Запитати» тепер унизу ліворуч.",
       "en": "7.9.0 — the app tells you when to stop. If a craft goes badly, for example every mod is T4, you see “Do not spend more on this item” instead of the plan: why, what the remaining steps cost and how much is already spent. One button opens the plan if you want the item for yourself. When the right place to stop is later, the chain of steps has a “stop” mark. The overlay, the step-by-step coach and the assistant say the same: ask it “should I continue?”. Mods are judged more strictly: what counts is how strong a mod is next to the best tier, so T4 no longer counts as good. The Ask button is now at the bottom left."

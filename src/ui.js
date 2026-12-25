@@ -1391,17 +1391,27 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = PCL.Feedback.fileName(r); document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return a.download;
   }
+  /** 7.9.1: the clipboard API is refused in some windows; the old way still works there. → Promise<boolean> */
+  function copyText(t) {
+    const old = () => { const a = document.createElement('textarea'), f = document.activeElement; a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; (document.querySelector('dialog[open]') || document.body).appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* refused */ } a.remove(); if (f && f.focus) f.focus({ preventScroll: true }); return ok; };
+    return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t).then(() => true, old) : Promise.resolve(old());
+  }
+  /** The link itself opens the page. What did not fit into it is copied, and the player is told where to paste it. → Promise<text> */
+  function fbOpened(r) {
+    if (!PCL.Feedback.issue(r).cut) return Promise.resolve(_T('Форма открыта в браузере. Проверьте её и нажмите Create.'));
+    return copyText(PCL.Feedback.reportText(r)).then(ok => (ok ? _T('Форма открыта в браузере, полный отчёт скопирован. Вставьте его в последнее поле (Ctrl+V) и нажмите Create.') : _T('Форма открыта в браузере. Сохраните файл отчёта, перетащите его в последнее поле и нажмите Create.')));
+  }
   function fbRefresh() { const a = $('#fbIssue'); if (a && S.an) a.href = PCL.Feedback.issueUrl(fbReport()); }
   document.addEventListener('click', ev => {
     const t = ev.target && ev.target.closest ? ev.target.closest('#fbOpen,#fbClose,#fbSave,#fbCopy,#fbIssue') : null; if (!t) return;
     const dlg = $('#fbDlg');
     if (t.id === 'fbOpen') { if (!S.an) return; $('#fbStatus').textContent = ''; fbRefresh(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
     if (t.id === 'fbClose') dlg.close ? dlg.close() : dlg.removeAttribute('open');
-    if (t.id === 'fbIssue') fbRefresh(); // the click itself opens the link (default browser in the desktop app)
+    if (t.id === 'fbIssue') { fbRefresh(); fbOpened(fbReport()).then(m => { $('#fbStatus').textContent = m; }); } // the click itself opens the link (default browser in the desktop app)
     if (t.id === 'fbSave') $('#fbStatus').textContent = _T('Файл сохранён в папку загрузок: ') + fbSaveFile(fbReport());
     if (t.id === 'fbCopy') {
       const txt = JSON.stringify(fbReport(), null, 2);
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { $('#fbStatus').textContent = _T('Отчёт скопирован.'); }, () => { $('#fbStatus').textContent = _T('Не удалось скопировать — сохраните файл.'); });
+      copyText(txt).then(ok => { $('#fbStatus').textContent = ok ? _T('Отчёт скопирован.') : _T('Не удалось скопировать — сохраните файл.'); });
     }
   });
   document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'fbComment') fbRefresh(); });
@@ -1548,5 +1558,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, halted, goOn, haltHTML, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, halted, goOn, haltHTML, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, openedReport: fbOpened, copyText, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

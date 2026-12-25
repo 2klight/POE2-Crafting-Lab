@@ -32,7 +32,7 @@
   function drop() { document.querySelectorAll('#asLog .aschips').forEach(x => x.remove()); } // only the newest answer offers the next questions
   function scroll(node) { const l = $('#asLog'); l.scrollTop = node ? Math.max(0, node.offsetTop - l.offsetTop - 12) : l.scrollHeight; }
   function answer(r) {
-    drop(); if (r.topic) M.last = r.topic; M.wait = r.ask === 'feedback';
+    drop(); if (r.topic) M.last = r.topic; M.wait = r.ask === 'feedback'; r.actions = (r.actions || []).filter(usable);
     const d = push('bot', r.p.map(para).join('') + (r.list && r.list.length ? '<ul>' + r.list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + (r.after ? para(r.after) : '') +
       (r.actions && r.actions.length ? '<div class="asacts">' + r.actions.map((a, i) => '<button type="button" class="btn mini" data-act="' + i + '">' + esc(a.label) + '</button>').join('') + '</div>' : '') +
       (r.chips && r.chips.length ? '<div class="aschips">' + r.chips.slice(0, 4).map(c => '<button type="button">' + esc(c) + '</button>').join('') + '</div>' : ''), plain(r));
@@ -44,23 +44,36 @@
 
   function report(comment) {
     M.wait = false; drop();
-    const r = UI.report(comment, M.log.slice(0, -1)); // the last line is the comment itself
-    const d = push('bot', para({ b: X('Повідомлення готове.', 'The message is ready.'), t: S.an ? X('Я додав предмет, план і ваші запитання. Поки нічого не надіслано.', 'I have added the item, the plan and your questions. Nothing has been sent yet.') : X('Поки нічого не надіслано.', 'Nothing has been sent yet.') }) +
-      '<div class="asacts"><a class="btn primary mini" target="_blank" rel="noopener noreferrer" href="' + esc(PCL.Feedback.issueUrl(r)) + '">' + ico('external') + '<span>' + esc(X('Надіслати через GitHub', 'Send through GitHub')) + '</span></a><button type="button" class="btn mini" data-r="save">' + esc(X('Зберегти файл', 'Save the file')) + '</button><button type="button" class="btn mini ghost" data-r="copy">' + esc(X('Копіювати', 'Copy')) + '</button></div>' +
-      '<p class="assub">' + esc(X('Відкриється сторінка GitHub із заповненою формою: увійдіть у свій акаунт і натисніть Create. Звернення там публічне.', 'A GitHub page opens with the form filled in: sign in to your account and press Create. The message is public there.')) + '</p>', X('Повідомлення готове.', 'The message is ready.'));
-    d.querySelector('[data-r="save"]').addEventListener('click', () => UI.toast(X('Файл збережено: ', 'File saved: ') + UI.saveReport(r)));
-    d.querySelector('[data-r="copy"]').addEventListener('click', () => { const t = JSON.stringify(r, null, 2); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => UI.toast(X('Скопійовано', 'Copied')), () => UI.toast(X('Не вдалося скопіювати. Збережіть файл.', 'Could not copy. Save the file instead.'))); });
+    const r = UI.report(comment, M.log.filter((x, i) => !(i === M.log.length - 1 && x.who === 'user' && x.text === comment))); // the comment goes apart, the answer it is about stays
+    const parts = [S.an && X('предмет', 'the item'), r.plan.length && X('план', 'the plan'), r.chat.length && X('цю розмову', 'this conversation')].filter(Boolean);
+    const d = push('bot', '<div class="asrep"><b class="asreph">' + esc(X('Скарга готова', 'Your report is ready')) + '</b><blockquote>' + esc(comment.length > 240 ? comment.slice(0, 240) + '…' : comment) + '</blockquote>' +
+      (parts.length ? '<p>' + esc(X('Додано: ', 'Attached: ') + parts.join(', ') + '.') + '</p>' : '') +
+      '<a class="btn primary" target="_blank" rel="noopener noreferrer" data-r="open" href="' + esc(PCL.Feedback.issueUrl(r)) + '">' + ico('external') + '<span>' + esc(X('Відкрити форму на GitHub', 'Open the form on GitHub')) + '</span></a>' +
+      '<p class="assub" data-r="note" role="status">' + esc(X('Форма вже заповнена: увійдіть в акаунт GitHub і натисніть Create. Поки нічого не надіслано. Скаргу там бачать усі.', 'The form is already filled in: sign in to GitHub and press Create. Nothing has been sent yet. Everyone can see the report there.')) + '</p>' +
+      '<div class="asrow"><button type="button" class="btn mini ghost" data-r="copy">' + ico('copy') + '<span>' + esc(X('Копіювати', 'Copy')) + '</span></button><button type="button" class="btn mini ghost" data-r="save">' + ico('download') + '<span>' + esc(X('Зберегти файл', 'Save the file')) + '</span></button></div></div>', X('Скарга готова.', 'Your report is ready.'));
+    const note = t => { d.querySelector('[data-r="note"]').textContent = t; };
+    d.querySelector('[data-r="open"]').addEventListener('click', () => { UI.openedReport(r).then(note); });
+    d.querySelector('[data-r="save"]').addEventListener('click', () => note(X('Файл збережено: ', 'File saved: ') + UI.saveReport(r)));
+    d.querySelector('[data-r="copy"]').addEventListener('click', () => UI.copyText(PCL.Feedback.reportText(r)).then(ok => note(ok ? X('Скаргу скопійовано.', 'The report is copied.') : X('Не вдалося скопіювати. Збережіть файл.', 'Could not copy. Save the file instead.'))));
     hint(); scroll(d);
   }
 
+  /** A button that leads to a card which is not on the page now is not offered at all. */
+  const CARD = { market: '#mvCard', target: '#targetCard', sims: '#emuCard' };
+  const shown = q => { const c = $(q); return !!c && !c.classList.contains('hidden'); };
+  function usable(a) { return a.id === 'price' ? !!S.an && shown('#priceCard') : a.id === 'tab' ? !!S.an && shown(CARD[a.tab]) : a.id === 'goto' ? !!(planNow() && planNow().steps[a.step]) : a.id === 'tour' ? !!PCL.Tutorial : true; }
+
   function act(a) {
     if (!a) return;
-    if (a.id === 'goto') { home(); if (PCL.Skin && PCL.Skin.pick) PCL.Skin.pick(a.step); const t = $('#planCard'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (window.innerWidth < 760) close(); }
+    if (a.id === 'goto') {
+      home(); if (UI.halted(S.an)) UI.goOn(true); // the plan is hidden behind the stop advice: he asked for the step, so it opens
+      setTimeout(() => { const on = PCL.Skin && PCL.Skin.state.on, st = [...document.querySelectorAll('#timeline > .step:not(.done)')][a.step]; if (on && PCL.Skin.pick) PCL.Skin.pick(a.step); const t = on || !st ? $('#planCard') : st; if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); if (window.innerWidth < 760) close();
+    }
     if (a.id === 'price') { home(); const t = $('#priceCard'); if (t && !t.classList.contains('hidden')) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (window.innerWidth < 760) close(); }
     if (a.id === 'settings') { const b = $('#settingsBtn'); if (window.innerWidth < 760) close(); if (b) b.click(); }
     if (a.id === 'tour' && PCL.Tutorial) { close(); PCL.Tutorial.start(); }
     if (a.id === 'tab') { // a tab under the plan; in the classic look the same card is on the page
-      home(); const c = $({ market: '#mvCard', target: '#targetCard', sims: '#emuCard' }[a.tab]); if (c) { if (c.tagName === 'DETAILS') c.open = true; if (PCL.Skin) PCL.Skin.reveal(c); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } if (window.innerWidth < 760) close();
+      home(); const c = $(CARD[a.tab]); if (c) { if (c.tagName === 'DETAILS') c.open = true; if (PCL.Skin) PCL.Skin.reveal(c); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } if (window.innerWidth < 760) close();
     }
     if (a.id === 'tool') { PCL.ToolsUI.open(a.tool); if (window.innerWidth < 760) close(); }
     if (a.id === 'label' && S.an) {
@@ -81,8 +94,9 @@
     let r = null; try { r = A.reply(q, ctx()); } catch (e) { console.error(e); }
     if (!r) r = { intent: 'unknown', p: [{ t: X('Тут щось пішло не так, відповісти не вийшло. Передайте запитання автору.', 'Something went wrong and I could not answer. Pass the question to the author.') }], list: [], chips: [], actions: [{ id: 'feedback', keep: true, label: X('Передати автору', 'Pass it to the author') }] };
     // after "what is wrong?" the next message is the answer to it, unless it is clearly a new question
-    const asks = /\?\s*$/.test(q) && !['disagree', 'unknown', 'unsure'].includes(r.intent);
-    if (waiting && !asks) return report(q);
+    const asks = /\?\s*$/.test(q) && !['disagree', 'unknown', 'unsure'].includes(r.intent), few = q.split(/\s+/).length;
+    if (waiting && few <= 3 && /^(ні|нi|нет|no|не треба|не надо|скасу|отмен|cancel|never ?mind|забудь|передумав|передумал)/i.test(q)) { M.wait = false; const d = answer({ p: [{ t: X('Гаразд, нічого не надсилаю. Питайте далі.', 'All right, nothing is sent. Ask away.') }], list: [], actions: [], chips: S.an ? [X('Що далі?', 'What next?')] : [] }); scroll(u); return d; }
+    if (waiting && !asks && !(few <= 3 && ['disagree', 'thanks', 'hello'].includes(r.intent))) return report(q);
     const d = answer(r);
     if (r.intent === 'disagree' && q.split(/\s+/).length >= 8) { report(q); return scroll(u); } // the complaint is already explained
     scroll(u); return d;
@@ -121,6 +135,7 @@
   function close() { if (!M.open) return; M.open = false; M.box.classList.add('hidden'); document.body.classList.remove('asopen'); label(); M.fab.focus({ preventScroll: true }); }
 
   build();
+  if (S.hooks) S.hooks.push(() => { if (M.open) { const n = $('#asLog').children.length; item(); if ($('#asLog').children.length > n) { answer(A.hello(ctx())); scroll(); } } }); // a new item while the chat is open: the talk moves on to it at once
   if (PCL.I18N && PCL.I18N.onChange) PCL.I18N.onChange(() => { label(); if (M.log.length) { M.log = []; M.last = null; M.wait = false; $('#asLog').innerHTML = ''; if (M.open) answer(A.hello(ctx())); } });
   PCL.AssistantUI = { open, close, ask, state: M };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
