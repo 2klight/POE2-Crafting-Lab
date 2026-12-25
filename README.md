@@ -31,7 +31,7 @@ A free **Path of Exile 2 crafting helper** for Windows. Point at an item in the 
 
 Also inside:
 
-- **A clear verdict.** Items are graded A to D, so you know whether to craft, sell or leave them alone.
+- **A clear verdict.** Items are graded A to D. When a craft goes badly, the app says stop and hides the remaining steps, so you do not pour currency into a bad item.
 - **A built-in assistant.** Press *Ask* and write in plain words: why this step, what you are trying to roll, what the chance is, why not another Orb. It also knows the rules of crafting (tiers, Item Levels, Essences, Omens, bones, Catalysts, the bench) and every page of the app, and typing mistakes are fine. It answers from the plan and the game data, works offline and is free. It is not a language model, so it does not make up mods or odds.
 - **What to craft today.** Compares crafting routes by the price of the base, the currency and the finished item.
 - **Current mechanics.** Essences, Omens, Abyss bones and the Well of Souls, Catalysts, Varric's Reforging Bench.

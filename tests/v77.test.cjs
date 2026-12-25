@@ -77,8 +77,8 @@ const ITEMS = () => ({ magic: magic(), full: rare(), ring: Engine.evaluate(I('Ri
 // since 7.8.0 the general topics (assistant-kb.js) answer many of these: a topic is as good as a term, help or a material
 const fits = (e, r) => { const l = e.split('|'); return l.includes(r.intent) || r.intent === 'topic' && l.some(x => ['term', 'help', 'material', 'best', 'alt'].includes(x)) || r.intent === 'unsure' && l.includes('unknown'); };
 if (real) test('V77-11 real wordings: ' + (T.length + TALK.reduce((a, x) => a + x[2].length, 0)) + ' questions reach the right kind of answer', () => {
-  const an = ITEMS(), miss = []; I18N.set('uk'); for (const k of ['magic', 'full']) for (const [q, e] of T) { const r = A.reply(q, { an: an[k], step: 0 }); if (!fits(e, r) && !(k === 'full' && /есенц|эссенц|essence/.test(q) && r.intent === 'material')) miss.push(k + ': ' + q + ' → ' + r.intent); }
-  for (const [l, k, qs] of TALK) { I18N.set(l); for (const [q, e] of qs) { const r = A.reply(q, { an: an[k], step: 0 }); if (!fits(e, r)) miss.push(k + ': ' + q + ' → ' + r.intent); } } I18N.set('uk');
+  const an = ITEMS(), miss = []; I18N.set('uk'); for (const k of ['magic', 'full']) for (const [q, e] of T) { const r = A.reply(q, { an: an[k], step: 0 }), stop = r.intent === 'stop' && (/вкладат|stop here/.test(q) || !!PCL.Profit.halt(an[k])); /* 7.9.0: an item not worth the money answers "what next?" with a stop */ if (!stop && !fits(e, r) && !(k === 'full' && /есенц|эссенц|essence/.test(q) && r.intent === 'material')) miss.push(k + ': ' + q + ' → ' + r.intent); }
+  for (const [l, k, qs] of TALK) { I18N.set(l); for (const [q, e] of qs) { const r = A.reply(q, { an: an[k], step: 0 }); if (!fits(e, r) && !(r.intent === 'stop' && PCL.Profit.halt(an[k]))) miss.push(k + ': ' + q + ' → ' + r.intent); } } I18N.set('uk');
   assert.ok(miss.length <= 2, miss.join(' ; '));
 });
 test('V77-12 every suggested question has a real answer, on every item, in both languages', () => {

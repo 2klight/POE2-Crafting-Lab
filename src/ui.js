@@ -225,6 +225,18 @@
   }
 
   function slotsBar(filled, max, desec) { let s = ''; for (let i = 0; i < max; i++) s += '<i class="' + (i < filled ? 'f' : '') + (desec && i === filled - 1 ? ' d' : '') + '"></i>'; return '<div class="slots">' + s + '</div>'; }
+  /** 7.9.0: the craft goes badly → the paid steps are hidden until the player asks for them; the choice stays with the item. */
+  const goKey = () => (S.rev ? S.rev.lineage || S.rev.id : '');
+  const haltOf = an => (an && an.canPlan ? PCL.Profit.halt(an, marketOf(an)) : null);
+  const halted = an => { const v = haltOf(an); return v && S.goOn !== goKey() ? v : null; };
+  function goOn(yes) { S.goOn = yes ? goKey() : null; render(); }
+  function haltHTML(an, v) {
+    const plan = currentPlan(an), at = v.stop ? v.stop.at : 0, cost = Prices.planCost({ steps: plan.steps.slice(at) }, S.priceClient.book(), manualPrices(), {}), ac = S.rev && S.rev.actual, LG = PCL.Profit.Ledger;
+    const spent = (LG.load(localStorage).crafts.find(c => c.id === goKey()) || {}).spent || 0, got = ac && ac.verdict === 'off_target' ? (ac.added || []).map(x => (x.lines || [x.text || '']).join(' / ')).filter(Boolean).slice(0, 2).join(' · ') : '';
+    const rows = [got && _T('Последний шаг не удался: выпало «') + got + '».', cost.marketValue > 0 && _T('Остальные шаги стоят ') + (cost.complete ? '≈ ' : '≥ ') + money(cost.marketValue, S.priceClient.book()) + _T(' за одну попытку. Оставьте их для лучшей заготовки.'),
+      spent > 0 && _T('Уже потрачено ≈ ') + money(Math.round(spent * 10) / 10, S.priceClient.book()) + _T(': их не вернуть, поэтому решают только следующие шаги.')].filter(Boolean);
+    return '<div class="haltico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg></div><div class="halttext"><b>' + esc(_T('Дальше ресурсы не тратьте')) + '</b><p>' + esc(rows.join(' ') || v.action) + '</p></div><button class="btn mini" type="button" data-halt="1">' + esc(_T('Показать план всё равно')) + '</button>';
+  }
   function currentPlan(an) { return an.strategies ? an.strategies[an.recommended] : null; }
 
   function renderProgress(an) {
@@ -244,7 +256,7 @@
     const first = plan && (plan.steps.find(s => !s.optional) || plan.steps.find(s => s.finishing));
     const nd = first ? Advisor.describeStep(first, an) : null;
     const later = plan ? plan.steps.filter(s => !s.optional).length - 1 : 0;
-    $('#nextAction').innerHTML = '<div class="nextaction ' + (first && first.kind === 'reveal' ? 'reveal' : first && first.kind === 'reforge' ? 'bench' : '') + '">' + (nd ? '<span class="naicons">' + nd.components.map(x => iconHTML(x)).join('') + '</span>' : '') +
+    $('#nextAction').innerHTML = halted(an) ? '' : '<div class="nextaction ' + (first && first.kind === 'reveal' ? 'reveal' : first && first.kind === 'reforge' ? 'bench' : '') + '">' + (nd ? '<span class="naicons">' + nd.components.map(x => iconHTML(x)).join('') + '</span>' : '') +
       '<div class="natext"><small>' + esc(_T('Следующий шаг')) + '</small><b>' + esc(nd ? nd.title : an.canPlan ? _T('Крафт завершён') : _T('Действий нет')) + '</b>' + (nd ? '<span>' + esc(nd.components.map(x => x.name).join(' + ')) + '</span>' : '') + '</div>' + (nd && later > 0 ? '<em class="naleft">' + esc(_T('ещё шагов: ') + later) + '</em>' : '') + '</div>';
     renderInvest(an); renderOwnPrice(an);
     $('#progressNote').textContent = (item.baseType || '') + (item.itemLevel ? ' · iLvl ' + item.itemLevel : '') + _T(' · ревизия #') + S.rev.seq;
@@ -268,7 +280,7 @@
     if (sg && sg.code === 'sell' && v.code === 'invest') { v.title = sg.why; v.action = _T('Крафт не добавит цены больше, чем стоит — продайте как есть.'); }
     const cell = (label, val, cls) => '<div class="mny ' + (cls || '') + '"><small>' + esc(label) + '</small><b>' + esc(val) + '</b></div>';
     const cost = ec.cost, spend = cost.marketValue > 0 || cost.complete ? (cost.complete ? '' : '≥ ') + money(cost.marketValue, book) : '—';
-    const cells = v.code === 'sell' || v.code === 'price' ? '' : [cell(_T('Затраты по плану'), spend),
+    const cells = v.code === 'sell' || v.code === 'price' || (v.code === 'stop' && !ec.measured) ? '' : [cell(_T('Затраты по плану'), spend),
       ec.measured && ec.target !== null ? cell(_T('Сейчас → готовый'), money(ec.now, book) + ' → ' + money(ec.target, book)) : ec.measured && ec.now !== null ? cell(_T('Предмет сейчас'), money(ec.now, book)) : '',
       ec.measured && ec.profit !== null ? cell(_T('Прибыль при удаче'), ec.profit === null ? '—' : (ec.profit > 0 ? '+' : '') + money(ec.profit, book), ec.profit === null ? '' : ec.profit > 0 ? 'up' : 'down') : '',
       ec.measured && ec.cap !== null ? cell(_T('Потолок затрат'), money(Math.max(0, ec.cap), book)) : ''].join('');
@@ -587,7 +599,7 @@
     const chTxt = d.pos === 'later' && d.rowOdds && d.check && d.check.chance && d.check.chance.hi > 0 ? '<span class="stepodds" title="' + esc(_T('Оценка шанса удачи')) + '">' + esc(PCL.Odds.text(d.check.chance)) + '</span>' : '';
     const runTxt = d.run && d.run.total > 0 && d.pos === 'later' ? '<span class="steprun" title="' + esc(_T('Потрачено всего к концу этого шага')) + '">Σ ' + (d.run.exact ? '' : '≥ ') + fmtC(d.run.total) + ' c</span>' : '';
     const steer = d.steer && d.steer.text ? '<p class="steerline' + (d.steer.use ? ' on' : '') + '">' + esc(d.steer.text) + '</p>' : '';
-    const short = '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + chTxt + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + (d.pos === 'later' ? '' : steer) + warn + chk;
+    const short = (d.halt ? '<p class="haltline' + (d.halt.first ? ' first' : '') + '">' + esc(d.halt.text) + '</p>' : '') + '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + chTxt + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + (d.pos === 'later' ? '' : steer) + warn + chk;
     const det = d.pos === 'later' && steer ? [steer] : []; // a collapsed row keeps one line
     det.push(_T('<dl class="stepgrid"><dt>Количество</dt><dd>') + esc(amount) + _T('</dd><dt>Состояние</dt><dd class="state">') + esc(d.requiredState) + _T('</dd><dt>Причина</dt><dd>') + esc(d.reason) + _T('</dd><dt>Ожидается</dt><dd>') + esc(d.expected) + _T('</dd><dt>Риск</dt><dd class="riskt">') + esc(d.risk) + '</dd>' +
       (d.failures.length ? _T('<dt>Если неудача</dt><dd>') + d.failures.map(esc).join('<br>') + '</dd>' : '') + _T('<dt>Следующее</dt><dd class="state">') + esc(d.nextState) + _T('</dd><dt>Дальше</dt><dd>') + esc(d.next) + '</dd></dl>');
@@ -696,6 +708,9 @@
   const CHECK_LABEL = { A: _T('состояние предмета'), B: _T('допустимость действий'), C: _T('слоты и стороны'), D: _T('доступность модов'), E: _T('доказательность правил'), F: _T('запрещённые рецепты') };
   function renderPlan(an) {
     const card = $('#planCard'); card.classList.remove('hidden');
+    const hv = haltOf(an), hide = !!hv && !!halted(an), hb = $('#haltBox'); card.classList.toggle('halted', hide); hb.className = 'haltbox' + (hv ? hide ? '' : ' open' : ' hidden');
+    hb.innerHTML = !hv ? '' : hide ? haltHTML(an, hv) : '<p>' + esc(_T('План показан по вашей просьбе. Для продажи этот предмет лучше дальше не крафтить.')) + '</p><button class="btn mini ghost" type="button" data-halt="0">' + esc(_T('Скрыть план')) + '</button>';
+    const hbtn = hb.querySelector('[data-halt]'); if (hbtn) hbtn.addEventListener('click', () => goOn(hbtn.dataset.halt === '1'));
     if (!an.canPlan) {
       $('#tabs').innerHTML = ''; $('#totals').innerHTML = '';
       $('#timeline').innerHTML = _T('<div class="empty">План не строится: ') + esc(an.blocked.map(b => b.text).join(' ') || _T('недостаточно данных.')) + (an.completion.grade === 'CAPACITY_LIMITED' ? '<br><b>CAPACITY LIMITED:</b> ' + esc(an.completion.lockedReason || '') + _T(' Текущее количество модов — окончательное.') : '') + '</div>';
@@ -715,7 +730,7 @@
     const cost = Prices.planCost(plan, book, manual, bud.inventory);
     const costBy = new Map(cost.steps.map(c => [c.n, c]));
     const ec = PCL.Profit.economics({ cost }), runBy = new Map(ec.steps.map(x => [x.n, x]));
-    const nowIdx = Math.max(0, plan.steps.findIndex(x => !x.optional)); let split = false; const cap = (economicsOf(an) || {}).cap;
+    const nowIdx = Math.max(0, plan.steps.findIndex(x => !x.optional)); let split = false; const vi = hv ? null : PCL.Profit.invest(an), stopAt = vi && vi.stop && !vi.stop.now ? vi.stop : null; const cap = (economicsOf(an) || {}).cap;
     const steps = plan.steps.map((st, i) => {
       const d = Advisor.describeStep(st, an); d.cost = costBy.get(st.n) || null; d.run = runBy.get(st.n) || null; d.pos = i === nowIdx ? 'now' : 'later'; d.check = PCL.Profit.checkpoint(st, an);
       // The money goes into the marks, the luck comes at the bench: the mark step shows the odds and the payback of its Reforging.
@@ -728,6 +743,7 @@
       if (d.check && an.item.rarity === 'Rare') d.payback = PCL.Profit.payback(paid, d.check.chance, cap);
       const sep = d.conditional && !split ? '<div class="stepsplit"><span>' + esc(_T('Дальше — только если шаг выше удался. Иначе вставьте предмет: план перестроится.')) + '</span></div>' : '';
       if (d.conditional) split = true;
+      if (stopAt && i >= stopAt.at && !st.finishing) d.halt = { first: i === stopAt.at, text: stopAt.why === 'light' ? _T('Остановитесь перед этим шагом: он почти никогда не окупается.') : stopAt.why === 'marks' ? _T('Остановитесь перед этим шагом: слабых модов много, метки дороже пользы. Сначала узнайте цену.') : _T('Дальше — только если до этого выпал сильный мод. Иначе остановитесь здесь.') };
       return sep + stepHTML(d, false);
     }).join('');
     const finished = !plan.steps.some(s => !s.optional);
@@ -1489,7 +1505,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
     const left = plan ? plan.steps.filter(x => !x.optional).length : 0, iv = PCL.Profit.invest(an), sg = PCL.Profit.signal(an, marketOf(an)), ck = first ? PCL.Profit.checkpoint(first, an) : null;
     box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' + (sg ? '<div class="cpsig sg-' + sg.code + '"><b>' + esc({ craft: _T('Крафтить'), sell: _T('Продать'), drop: _T('Бросить') }[sg.code]) + '</b><span>' + esc(sg.why) + (iv ? ' · ' + iv.grade : '') + '</span></div>' : '') +
-      (sg && sg.code === 'drop' ? '' : d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + '</p>' : '') + '</div>'
+      (iv && iv.code === 'stop' && sg && sg.code !== 'craft' ? '<p class="cphalt">' + esc(iv.action) + '</p>' : d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + '</p>' : '') + '</div>'
         : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
       (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
     wireIcons(box);
@@ -1532,5 +1548,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { compact: S.compact, halted, goOn, haltHTML, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

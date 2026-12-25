@@ -209,3 +209,7 @@ background:linear-gradient(135deg,color-mix(in srgb,var(--n99) 46%,transparent) 
 @media (max-width:860px){.appgrid{grid-template-columns:minmax(0,1fr)}.nbmore,.nbmore *{min-width:0}}
 @media (max-width:760px){.shell{padding:10px 12px 40px}.invest{padding:16px;gap:14px}.ivgrade{width:54px;height:54px;font-size:25px}.ivtext b{font-size:19px}.nbone .checkpt{grid-template-columns:minmax(0,1fr)}.nbtabs button span{display:none}.nbtabs button[aria-selected=true] span{display:inline}.nbtool{display:none}.top{padding-bottom:12px}.wsTitle{flex-wrap:wrap}.nbrailbox{padding:14px 12px 4px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 7.9.0: where the spending ends */
+#planCard>.haltbox{order:1}.nbrail>li.cut .nbsock{filter:grayscale(.85) brightness(.6)}.nbrail>li.cut b,.nbrail>li.cut small,.nbrail>li.cut em{color:var(--n56)}.nbrail>li.cut::before{opacity:.35}
+.nbstop{position:absolute;left:0;top:28px;transform:translateX(-50%);padding:2px 8px;border-radius:9px;background:var(--r32);color:var(--n98);font:600 12px/1.4 var(--ui);font-style:normal;pointer-events:none}

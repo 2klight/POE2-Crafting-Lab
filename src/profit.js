@@ -22,6 +22,18 @@
   const WEAPON_KEY = ['damage', 'skill_level'];
   const keyOf = cls => KEY[cls] || (Data.WEAPON_CLASSES && Data.WEAPON_CLASSES.test(cls || '') && cls !== 'Quivers' ? WEAPON_KEY : null);
   const STRONG = 0.6, OK = 0.35;
+  /**
+   * How strong a mod is for a buyer (7.9.0): the middle of its tier against the middle of the best tier, 0…1; null when the pool does not know it.
+   * The place in the tier list alone is misleading: T4 of eight tiers is "the upper half", yet it gives only about 60% of T1 and nobody
+   * pays for it. Below Item Level 65 (campaign gear) the best tier is the best one that level can roll.
+   */
+  const FULL = 0.82, HALF = 0.68; // on armour and jewellery that is T1–T2 and T3; T4 and lower is weak
+  function power(an, a) {
+    const m = an.item.mods[a.index], f = m && an.pool && an.pool.families.find(x => x.id === (m.familyId || m.family)), il = an.item.itemLevel; if (!f || !a.tier) return null;
+    const t = f.tiers.find(x => x.tier === a.tier), top = il && il < 65 ? f.tiers.find(x => x.ilvl <= il) || f.tiers[0] : f.tiers[0]; if (!t || !(top.ranges || []).length) return null;
+    const mid = r => Math.abs(r[0] + r[1]) / 2, l = top.ranges.map((r, i) => (t.ranges[i] && mid(r) ? Math.min(1, mid(t.ranges[i]) / mid(r)) : null)).filter(x => x !== null);
+    return l.length ? l.reduce((x, y) => x + y, 0) / l.length : null;
+  }
 
   function rate(an) {
     const item = an.item, strong = [], ok = [], weak = [], junk = [];
@@ -31,8 +43,9 @@
       const f = q.factors || {}, row = { index: a.index, line: (m.lines || []).join(' / '), category: a.category, side: a.side, tier: a.tier || null, core: a.verdict === 'core' };
       if (a.junk || f.junk) { junk.push(row); continue; }
       if (a.verdict !== 'core' && a.verdict !== 'target') { if (q.rec === 'REPLACE') junk.push(row); continue; }
-      const tq = typeof f.tierQuality === 'number' ? f.tierQuality : 0.5;
-      (tq >= STRONG ? strong : tq >= OK ? ok : weak).push(row);
+      const pw = power(an, a), tq = typeof f.tierQuality === 'number' ? f.tierQuality : 0.5;
+      if (pw === null) (tq >= STRONG ? strong : tq >= OK ? ok : weak).push(row);
+      else (pw >= FULL || (a.tier <= 2 && pw >= 0.7) || (a.category === 'spirit' && a.tier <= 3) ? strong : pw >= HALF ? ok : weak).push(row);
     }
     return { strong, ok, weak, junk };
   }
@@ -81,6 +94,36 @@
     return n >= 4 && top.length === 1 ? { n, line: top[0].line } : null;
   }
 
+  /**
+   * Is it time to stop spending (7.9.0)? → null, or { now, at, why }: at = index of the first plan step that is not worth its money,
+   * now = that is already the next step. Measured on 8000 simulated crafts of 20 classes (the plan followed to the end against the same
+   * crafts stopped by these rules): a third of the spending and a better result. The rules look only at the mods on the item:
+   *   weak   nothing strong and nothing middling is on the item: the rest of the plan costs more than it adds
+   *   try    one middling mod among weak ones: only steps that cost next to nothing
+   *   marks  three or more mods for the bench and the price of the item is unknown: the marks cost more than such an item brings
+   *   light  an Omen of Light to take out a revealed Abyss mod almost never comes back
+   */
+  const PENNY = 1.3; // Chaos
+  function stopping(an, r) {
+    const item = an.item, plan = an.strategies && an.strategies[an.recommended], steps = (plan && plan.steps) || [], opt = an.optimizer || {};
+    if (item.mods.some(m => m.unrevealed || m.marker)) return null; // a started step is finished first
+    const skip = s => s.optional || s.finishing || s.kind === 'rune' || s.kind === 'catalyst' || s.kind === 'restart', first = steps.findIndex(s => !skip(s)); if (first < 0) return null;
+    const s = r.strong.length, o = r.ok.length, w = item.mods.filter(m => m.side).length - s - o, stake = typeof opt.stake === 'number' ? opt.stake : null;
+    const cost = x => (x.components || []).filter(c => c.type !== 'place').reduce((t, c) => { const p = opt.prices && opt.prices[c.id]; return t === null || typeof p !== 'number' ? null : t + p * (c.qty || 1); }, 0);
+    const cheap = x => { if (['transmute', 'augment', 'reveal'].includes(x.kind)) return true; if (!['exalt', 'desecrate'].includes(x.kind)) return false; const c = cost(x); return c !== null ? c <= PENNY : !(x.components || []).some(q => /Perfect|Ancient|Collarbone|Catalysing|Homogen/.test(q.name || '')); };
+    const from = f => steps.findIndex((x, i) => i >= first && !skip(x) && f(x)), out = [];
+    if (item.rarity === 'Magic') { if (!s && !o) out.push([from(x => !cheap(x)), 'weak']); }
+    else {
+      const rich = stake !== null && stake >= 20; // the player knows a price that our tiers do not explain
+      if (!s && !o && !rich) out.push([first, 'weak']); else if (!s && o === 1 && w >= 2 && !rich) out.push([from(x => !cheap(x)), 'try']);
+      if (stake === null && w >= 3) out.push([from(x => x.kind === 'forgemark'), 'marks']);
+      out.push([from(x => x.kind === 'light_annul'), 'light']);
+    }
+    const hit = out.filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0]; if (!hit) return null;
+    let left = 0; for (const x of steps.slice(hit[0])) if (!skip(x)) { const c = cost(x); left = left === null || c === null ? null : left + c; }
+    return { now: hit[0] === first, at: hit[0], n: hit[0] + 1, why: hit[1], left };
+  }
+
   function invest(an) {
     if (!an || !an.item || !an.canPlan || !an.strategies || an.revealOnly) return null;
     const item = an.item, plan = an.strategies[an.recommended];
@@ -89,7 +132,7 @@
     const ilvlCap = (an.ilvlNotes || []).filter(n => !n.unavailable && n.bestTier - n.topTier >= 2);
     const names = l => l.map(x => x.line).slice(0, 3).join(' · ');
     const why = [];
-    const out = (grade, code, title, action) => ({ grade, code, title, action, why, alt: grade === 'C' || grade === 'D' ? fractureAlt(an, r) : null, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
+    const st = stopping(an, r), out = (grade, code, title, action) => ({ grade, code, title, action, why, stop: st, alt: grade === 'C' || grade === 'D' ? fractureAlt(an, r) : null, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
 
     // the ceiling of the base, while its defence Prefixes are not all there yet
     const lifeOn = an.mods.some(a => a.side === 'Prefix' && a.category === 'life' && !a.fractured), pot = lifeOn || item.rarity !== 'Rare' ? defencePotential(an) : null;
@@ -102,7 +145,8 @@
     const hasKey = !key || [...r.strong, ...r.ok].some(x => key.includes(x.category));
     const weakKey = key ? r.weak.find(x => key.includes(x.category)) : null;
     if (r.strong.length) why.push(_T('Сильные моды: ') + names(r.strong) + '.');
-    if (r.weak.length) why.push(_T('Слабый тир занимает слот: ') + names(r.weak) + '.');
+    const low = r.weak.filter(x => x !== weakKey || item.rarity === 'Magic'); // a weak key mod gets its own line
+    if (low.length) why.push(_T('Слабый тир занимает слот: ') + names(low) + '.');
     if (r.junk.length) why.push(_T('На замену: ') + names(r.junk) + '.');
     if (ilvlCap.length) why.push(_T('Item Level ') + item.itemLevel + _T(' не даёт верхних тиров: ') + [...new Set(ilvlCap.map(n => L(n.category)))].slice(0, 3).join(', ') + '.');
 
@@ -112,7 +156,8 @@
       if (lifeOn && an.profile.defenceKind && an.profile.defenceKind.esOnly) return out('C', 'cheap', _T('Life занимает Prefix защиты'), _T('На базе с Energy Shield уберите Life через Orb of Annulment или начните с новой белой базы. Essence сюда не тратьте.'));
       if (r.strong.length && !weakKey) return out(r.strong.length > 1 ? 'A' : 'B', 'invest', _T('Стоит вкладываться'), _T('Сильный мод уже есть — переводите в Rare по плану.'));
       if (r.ok.length && hasKey && !weakKey) return out('C', 'cheap', _T('Только дешёвый крафт'), _T('Мод средний. Для продажи выгоднее новая белая база: на Magic-этапе попытка стоит копейки, дальше — дорого.'));
-      return out('D', 'stop', _T('Не вкладывайтесь'), _T('Нет сильного мода. Возьмите новую белую базу той же основы и повторите Transmutation и Augmentation.'));
+      if (paid[0] && ['transmute', 'augment'].includes(paid[0].kind)) return out('C', 'try', _T('Ещё одна дешёвая попытка'), _T('Сильного мода пока нет. Используйте Augmentation: он почти ничего не стоит. Не выпал сильный мод — берите новую белую базу.'));
+      return Object.assign(out('D', 'stop', _T('Остановитесь: тут уже не повезло'), _T('Нет сильного мода. Возьмите новую белую базу той же основы и повторите Transmutation и Augmentation.')), { stop: st && st.now ? st : { now: true, at: 0, n: 1, why: 'weak', left: st ? st.left : null } });
     }
     const syn = synergy(r), def = defenceShare(item);
     if (syn.theme) why.push(_T('Моды под один билд (') + syn.theme + _T(') — вместе стоят дороже.'));
@@ -140,11 +185,20 @@
       why.unshift(_T('Нет главного мода класса: ') + key.map(L).join(_T(' или ')) + '.');
       if (g === 'A') g = room ? 'B' : 'C'; else if (g === 'B' || !room) g = g === 'D' ? 'D' : 'C';
     }
-    if (g === 'D') return out(g, 'stop', _T('Не вкладывайтесь'), _T('Продайте как есть или разберите. План ниже — только если предмет нужен вам самому.'));
-    if (g === 'C') return out(g, 'cheap', _T('Только дешёвый крафт'), _T('Делайте недорогие шаги. Omen и Perfect-валюту сюда не тратьте.'));
+    if (st && st.now) return st.why === 'marks' || st.why === 'light' ? out(g === 'A' ? 'B' : g, 'stop', _T('Остановитесь здесь'), st.why === 'light' ? _T('Следующий шаг дороже, чем то, что он может добавить. Продавайте предмет с этим модом Abyss.') : _T('Слабых модов много, и метки для них обычно дороже пользы. Узнайте цену предмета и впишите её: если метки окупятся, план вернётся. Иначе продавайте как есть.'))
+      : out('D', 'stop', _T('Остановитесь: дальше только потери'), _T('Продайте предмет как есть или оставьте себе. Для продажи дешевле начать с новой базы, чем чинить этот.'));
+    if (g === 'D') g = 'C';
+    if (st && g !== 'C') why.push(_T('Шаг ') + st.n + _T(' уже не окупится: перед ним остановитесь.'));
+    if (g === 'C') return out(g, 'cheap', _T('Только дешёвый крафт'), st ? _T('Делайте только шаги до ') + st.n + _T('-го. Не выпал сильный мод — остановитесь и продавайте.') : _T('Делайте недорогие шаги. Omen и Perfect-валюту сюда не тратьте.'));
     if (an.goal && an.goal.met) return out(g, 'enough', _T('Уже можно продавать'), _T('Главные моды на месте. Сначала узнайте цену: продолжайте, только если прирост больше затрат.'));
     return out(g, 'invest', _T('Стоит вкладываться'), _T('Идите по плану и останавливайтесь на контрольной точке, если шаг не удался.'));
   }
+
+  /**
+   * The verdict that ends the craft (7.9.0), or null: every screen hides the paid steps behind it until the player asks for them.
+   * Measured market prices win: when they say the craft pays, nothing is stopped.
+   */
+  function halt(an, m) { const v = invest(an); return v && v.code === 'stop' && (signal(an, m) || {}).code !== 'craft' ? v : null; }
 
   const MARK_LEVEL = { greater: 35, perfect: 50 };
   /** Reforging: every mark becomes one random mod of its side; the targets are the categories the plan still misses there. */
@@ -265,6 +319,7 @@
     const v = invest(an); if (!v) return null;
     const has = x => typeof x === 'number' && isFinite(x);
     if (m && has(m.now) && has(m.target) && has(m.pass) && v.code !== 'sell') return m.target - m.now > m.pass ? S('craft', _T('Рынок: крафт окупается')) : S('sell', _T('Рынок: крафт не окупится'));
+    if (v.code === 'stop' && v.stop && ['marks', 'light'].includes(v.stop.why)) return S('sell', v.title);
     return S({ stop: 'drop', sell: 'sell', enough: 'sell', price: 'sell' }[v.code] || 'craft', v.title);
   }
   /** What a mod does for the price: 'price' makes it, 'junk' lowers it, 'plain' neither. */
@@ -308,7 +363,7 @@
   }
   const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary, recent };
 
-  const Profit = { invest, rate, synergy, defenceShare, defencePotential, checkpoint, payback, economics, signal, worth, Ledger };
+  const Profit = { invest, stopping, halt, power, rate, synergy, defenceShare, defencePotential, checkpoint, payback, economics, signal, worth, Ledger };
   PCL.Profit = Profit;
   if (typeof module !== 'undefined' && module.exports) module.exports = Profit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

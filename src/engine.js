@@ -1341,7 +1341,7 @@
     res.selfServe = selfServe(item, ax, strategies && strategies[res.recommended]);
     return res;
     function base() { return {
-      item, profile: ax.profile, pool: ax.pool, capacity: ax.capacity, target: ax.target, mods: ax.mods, ilvlNotes: ax.ilvlNotes, quality: ax.quality, purpose: ax.purpose, build: ax.build, fillAll: ax.fillAll, goal: ax.goal, itemValueDivine: ax.itemValueDivine, expensive: isExpensive(ax.itemValueDivine),
+      item, profile: ax.profile, pool: ax.pool, capacity: ax.capacity, target: ax.target, mods: ax.mods, ilvlNotes: ax.ilvlNotes, quality: ax.quality, purpose: ax.purpose, build: ax.build, fillAll: ax.fillAll, goal: ax.goal, optimizer: ax.optimizer, itemValueDivine: ax.itemValueDivine, expensive: isExpensive(ax.itemValueDivine),
       blocked, completion: comp_,
       eligibility: eligibility(item, ax, blocked),
       probability: { status: 'unknown', reason: ax.pool && !ax.pool.weightsAvailable ? ax.pool.weightsNote : _T('Пул модификаторов для этой базы не загружен.') },

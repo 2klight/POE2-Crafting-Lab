@@ -23,7 +23,8 @@ test('V60-I-2 boots with T1 speed and T1 resistance: worth it; without any speed
 }, true);
 test('V60-I-3 Magic base: a strong mod → craft on, a weak one → take a new white base', () => {
   assert.equal(inv(I('Two Hand Swords', 'Magic', 'Corroded Longsword', ['165% increased Physical Damage'])).code, 'invest');
-  const v = inv(I('Boots', 'Magic', B, ['10% increased Movement Speed'])); assert.equal(v.code, 'stop');
+  assert.equal(inv(I('Boots', 'Magic', B, ['10% increased Movement Speed'])).code, 'try'); // 7.9.0: the Augmentation costs next to nothing
+  assert.equal(inv(I('Boots', 'Magic', B, ['10% increased Movement Speed', '+12 to Strength'])).code, 'stop');
 }, true);
 test('V60-I-4 the sword with physical, flat physical, +skills and speed: ready to sell, no push to spend more', () => {
   const v = inv(I('Two Hand Swords', 'Rare', 'Corroded Longsword', ['165% increased Physical Damage', 'Adds 40 to 65 Physical Damage', '+4 to Level of all Melee Skills', '20% increased Attack Speed']));

@@ -147,6 +147,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
       _T('<div class="sectionlabel">Целевая комбинация</div>') + ['Prefix', 'Suffix'].map(s => '<div class="ci-target"><b>' + s + '</b> ' + v.target[s].map(t => '<span class="tg ' + (t.done ? 'done' : '') + '">' + (t.done ? '✓ ' : '') + esc(t.label) + '</span>').join('') + '</div>').join('') + '</div>';
     let main;
     if (v.status === 'blocked') main = _T('<div class="empty">Coach не может вести крафт: ') + esc((v.blockers || []).join(' ')) + '</div>';
+    else if (v.status !== 'done' && !v.source.startsWith('route:') && UI.halted(S.an)) main = '<div class="haltbox coach">' + UI.haltHTML(S.an, UI.halted(S.an)) + '</div>';
     else if (v.status === 'done') main = _T('<div class="empty"><b>Готово.</b> ') + esc(v.message) + '</div>';
     else {
       const mm = v.main;
@@ -168,6 +169,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const wrong = C.showWrong ? wrongHTML(chk) : '';
     el.innerHTML = statusBox + '<div class="coach-grid">' + left + '<div>' + main + wrong + paste + '</div></div>';
     wireCommon(el);
+    const go = el.querySelector('[data-halt]'); if (go) go.addEventListener('click', () => { UI.goOn(true); renderCoach(); });
     el.querySelectorAll('[data-c]').forEach(b => {
       const a = b.dataset.c;
       if (a === 'seq') { b.addEventListener('toggle', () => { C.showSeq = b.open; }); return; }
