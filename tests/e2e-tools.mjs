@@ -76,7 +76,7 @@ await page.screenshot({ path: join(shots, 'v4-02-omens.png'), fullPage: false })
 // ---------------- workspace shell
 await tool('coach');
 check('Workspace opens as its own page: main screen hidden, title + one way back (7.1.0)', await page.isVisible('#workspace') && !(await page.isVisible('main.appgrid')) && /Покроковий помічник/.test(await inner('#wsTitle')) && !(await page.$('#wsClose')) && await page.isVisible('#wsBack'));
-check('Workspace shows the revision it works on', /ревізія #\d+/.test(await page.getAttribute('#wsRev', 'title')));
+check('Workspace shows which paste it works on', /вставка #\d+/.test(await page.getAttribute('#wsRev', 'title')));
 
 // ---------------- Coach
 let coach = await inner('#tool-coach');
@@ -89,7 +89,7 @@ check('SHOW ALTERNATIVE shows an alternative', /Альтернатива 1 з/.t
 const revBefore = await page.getAttribute('#wsRev', 'title');
 await page.click('#tool-coach [data-c="done"]');
 coach = await inner('#tool-coach');
-check('DONE alone does not advance: Coach waits for the real item', /Очікую реальний предмет/.test(coach) && /КРОК 1 з/.test(coach) && (await page.getAttribute('#wsRev', 'title')) === revBefore);
+check('DONE alone does not advance: Coach waits for the real item', /Чекаю на предмет з гри/.test(coach) && /КРОК 1 з/.test(coach) && (await page.getAttribute('#wsRev', 'title')) === revBefore);
 await page.screenshot({ path: join(shots, 'v4-03-coach.png'), fullPage: false });
 await paste(AFTER_B, '#coachPaste');
 await page.waitForTimeout(200);
@@ -109,34 +109,37 @@ void BAD;
 await paste(ITEM_W); await page.waitForTimeout(100);
 await tool('whatif');
 let wi = await inner('#tool-whatif');
+check('What-If: plain words, no developer terms on the page', !/APPLY SELECTED|ROUTE [A-D]|Worker|Monte Carlo/.test(wi) && /Маршрут A/.test(wi), wi.slice(0, 200));
 const names = await page.$$eval('#tool-whatif .wi-name', els => els.map(e => e.value));
-check('What-If: preset routes A–D (Greater, Dextral→Exalted, Greater+Dextral, Incurable Hide + Reforging)', names.length === 4 && /^Greater \+ Exalted/.test(names[0]) && /Dextral \+ Exalted, потім Exalted/.test(names[1]) && /Greater \+ Dextral/.test(names[2]) && /Incurable Hide \+ Reforging/.test(names[3]), names.join(' | '));
+check('What-If: route A is the plan itself, then two Omen routes and the bench', names.length === 4 && /План з головного екрана/.test(names[0]) && /^Greater \+ Exalted/.test(names[1]) && /Dextral \+ Exalted, потім Exalted/.test(names[2]) && /Incurable Hide \+ Reforging/.test(names[3]), names.join(' | '));
 const fpBefore = await page.evaluate(() => PCL.UI.state.rev.fingerprint);
 await page.click('#tool-whatif [data-w="run"]');
 await page.waitForSelector('#tool-whatif .wi-table', { timeout: 60000 });
 wi = await inner('#tool-whatif');
-check('TEST H: routes compared on independent copies (table: appear / lost / orbs / omens / bones / probability / ops / risk / future)', ['Можуть з\'явитися', 'Можуть бути втрачені', 'Orbs', 'Omens', 'Bones / Forgemarks', 'Потрібний результат', 'Очікувано операцій', 'Ризик', 'Подальші можливості'].every(k => wi.includes(k)));
+check('TEST H: routes compared on independent copies: the verdict first, then price, result, risk, what comes up and what can be lost', /Вигідніший маршрут/.test(wi) && ['Ціна спроби', 'Потрібний результат', 'Ризик', 'Що випадає найчастіше', 'Що може зникнути'].every(k => wi.includes(k)));
+check('TEST H: the details are folded and open on request', !/Дій за спробу/.test(wi)); await page.click('#tool-whatif [data-w="all"]'); wi = await inner('#tool-whatif');
+check('TEST H: … materials, actions and what is still possible', ['Витрачається', 'Orbs', 'Omens', 'Дій за спробу', 'Що можна далі'].every(k => wi.includes(k)));
 check('What-If does not modify the Current Item', (await page.evaluate(() => PCL.UI.state.rev.fingerprint)) === fpBefore);
 check('What-If labels numbers as Monte Carlo model, not game probability', /не ігрова ймовірність/.test(wi));
 await page.screenshot({ path: join(shots, 'v4-04-whatif.png'), fullPage: false });
 await page.click('#tool-whatif [data-w="select"][data-id="C"]');
 await page.click('#tool-whatif [data-w="apply"]');
-check('APPLY SELECTED ROUTE asks for explicit confirmation first', /Перенести ROUTE C/.test(await inner('#tool-whatif')) && !(await page.evaluate(() => PCL.UI.state.route)));
+check('APPLY SELECTED ROUTE asks for explicit confirmation first', /Перенести маршрут C у план\?/.test(await inner('#tool-whatif')) && !(await page.evaluate(() => PCL.UI.state.route)));
 await page.click('#tool-whatif [data-w="applyyes"]');
 check('Confirmed route is transferred to the main Crafting Plan', await page.evaluate(() => !!PCL.UI.state.route && PCL.UI.state.route.id === 'C'));
 await tool('coach');
-check('Coach follows the applied route', /маршрут What-If/.test(await inner('#tool-coach')) && /Greater Exaltation/.test(await inner('#tool-coach')));
+check('Coach follows the applied route', /ваш маршрут C/.test(await inner('#tool-coach')) && /Greater Exaltation/.test(await inner('#tool-coach')));
 
 // ---------------- Batch
 await tool('batch');
 await page.selectOption('#bStrat', 'route:optimal');
 await page.selectOption('#bRuns', '1000');
-await page.fill('#bSeed', '4242'); await page.dispatchEvent('#bSeed', 'change');
-const runBatch = async () => { await page.click('#bStart'); await page.waitForFunction(() => /Completed/.test(document.querySelector('#bProg').innerText), null, { timeout: 120000 }); return page.evaluate(() => { const s = PCL.Tools.batchSummary(PCL.ToolsUI.state.batch.state); return JSON.stringify([s.successRate, s.full66, s.avgAttempts, s.medianAttempts, s.targetAffixes.hist, s.best, s.worst]); }); };
+await page.$eval('#bMore', d => { d.open = true; }); await page.fill('#bSeed', '4242'); await page.dispatchEvent('#bSeed', 'change');
+const runBatch = async () => { await page.click('#bStart'); await page.waitForFunction(() => !!document.querySelector('#bProg [data-state="done"]'), null, { timeout: 120000 }); return page.evaluate(() => { const s = PCL.Tools.batchSummary(PCL.ToolsUI.state.batch.state); return JSON.stringify([s.successRate, s.full66, s.avgAttempts, s.medianAttempts, s.targetAffixes.hist, s.best, s.worst]); }); };
 const r1 = await runBatch();
 let bt = await inner('#tool-batch');
-check('TEST I: Batch results — Success Rate, Target Affixes, Full 6/6, Average/Median Attempts, Currency, Best/Worst, Distribution', ['Success Rate', 'Target Affixes Obtained', 'Full 6/6 Completion', 'Average Attempts', 'Median Attempts', 'Average Currency Consumption', 'Best Outcome', 'Worst Outcome', 'Distribution of Results'].every(k => bt.includes(k)));
-check('Batch: Exact / Monte Carlo / Unknown shown separately', /EXACT PROBABILITY/.test(bt) && /MONTE CARLO ESTIMATE/.test(bt) && /UNKNOWN PROBABILITY/.test(bt));
+check('TEST I: Batch results — Success Rate, Target Affixes, Full 6/6, Average/Median Attempts, Currency, Best/Worst, Distribution', ['Зібрано всі потрібні моди', 'Потрібних модів', 'Заповнено 6/6', 'Дій на спробу', 'зазвичай', 'Витрачається за спробу', 'Найкраща спроба', 'Найгірша спроба', 'Скільки потрібних модів вийшло'].every(k => bt.includes(k)));
+check('Batch: an estimate is called an estimate, the exact probability is said to be unknown', /Це оцінка за вагами модів/.test(bt) && /Точна ігрова ймовірність невідома/.test(bt) && !/EXACT PROBABILITY|no-step|Worker|Calc\.runOnce/.test(bt));
 const r2 = await runBatch();
 check('TEST I: same seed → identical results', r1 === r2);
 await page.screenshot({ path: join(shots, 'v4-05-batch.png'), fullPage: false });
@@ -147,43 +150,42 @@ await page.click('#bStart'); await page.waitForTimeout(700); await page.click('#
 const mid = await page.evaluate(() => PCL.ToolsUI.state.batch.state.done);
 check('Batch: Stop halts the run (progress preserved)', mid > 0 && mid < 1000 && /зупинено/.test(await inner('#bProg')), 'stopped at ' + mid);
 await page.click('#bCont');
-await page.waitForFunction(() => /Completed/.test(document.querySelector('#bProg').innerText), null, { timeout: 120000 });
+await page.waitForFunction(() => !!document.querySelector('#bProg [data-state="done"]'), null, { timeout: 120000 });
 const cont = await page.evaluate(() => { const s = PCL.Tools.batchSummary(PCL.ToolsUI.state.batch.state); return JSON.stringify([s.successRate, s.full66, s.avgAttempts, s.medianAttempts, s.targetAffixes.hist, s.best, s.worst]); });
 check('Batch: Stop + Continue gives exactly the uninterrupted result', cont === full);
 check('Batch runs in a Web Worker', /Worker/.test(await page.evaluate(() => PCL.ToolsUI.state.batch.worker === null ? 'Worker' : 'x')) && await page.evaluate(() => typeof Worker === 'function'));
 
-// ---------------- Abyss Mod Finder
+// ---------------- Abyss mods (8.0.0): bones, Omens and what to take at the Reveal
 await tool('abyss');
-let ab = await inner('#tool-abyss');
-const boneRows = await page.$$eval('#tool-abyss .tbl tr', trs => trs.map(t => t.textContent));
-const row = n => boneRows.find(t => t.includes(n)) || '';
-check('TEST J: Boots iLvl 81 → Preserved Rib recommended, Gnawed rejected (iLvl ≤ 64), no Jawbone/Collarbone', /рекомендовано/.test(row('Preserved Rib')) && /Лише для предметів iLvl ≤ 64/.test(row('Gnawed Rib')) && /Не підходить/.test(row('Preserved Jawbone')) && /Не підходить/.test(row('Preserved Collarbone')));
-await page.selectOption('#tool-abyss [data-a="side"]', 'Suffix');
-await page.selectOption('#tool-abyss [data-a="family"]', 'fire_res');
-ab = await inner('#tool-abyss');
-check('Abyss Finder: desired mod → model odds without / with Abyssal Echoes, Well of Souls rules', /Без Echoes/.test(ab) && /З Abyssal Echoes/.test(ab) && /Well of Souls/.test(ab) && /не вигадує/.test(ab));
+let ab = await inner('#tool-abyss'); const bones = () => page.$$eval('#tool-abyss .abbone', l => l.map(b => ({ t: b.innerText.replace(/\n/g, ' '), on: b.getAttribute('aria-checked') === 'true', off: b.disabled })));
+let bn = await bones(); const bone = n => bn.find(b => b.t.includes(n)) || {};
+check('TEST J: Boots iLvl 81 → Preserved Rib chosen, Gnawed switched off (iLvl ≤ 64), only Ribs shown', bone('Preserved Rib').on && bone('Gnawed Rib').off && /Item Level вище 64/.test(bone('Gnawed Rib').t) && bn.length === 3 && bn.every(b => /Rib/.test(b.t)), JSON.stringify(bn));
+check('Abyss page: opens on the pasted item, its open slots and what the plan lacks', /Ваш предмет/.test(ab) && /вільно \d/.test(ab) && /Що брати на Reveal/.test(ab));
+check('Abyss page: the chance of something useful without and with Abyssal Echoes, called an estimate', /Серед трьох буде щось корисне: ≈ \d+(\.\d+)?%, з Echoes \d+/.test(ab) && /Шанс — оцінка/.test(ab), ab.slice(0, 400));
+await page.click('#tool-abyss .abbone:has-text("Ancient Rib")'); bn = await bones(); const lowT = await page.$$eval('#tool-abyss .abrow .mdt', l => l.map(e => e.textContent));
+check('Abyss page: Ancient Rib leaves out the weak tiers', bone('Ancient Rib').on && lowT.length > 5 && !lowT.some(t => /T8/.test(t)), lowT.slice(0, 8).join());
+await page.click('#tool-abyss [data-lord="Ulaman"]'); check('Abyss page: one lord at a time', await page.$$eval('#tool-abyss .abrow', l => l.length > 0 && l.every(e => /Ulaman/.test(e.textContent)))); await page.click('#tool-abyss [data-lord=""]');
 await page.screenshot({ path: join(shots, 'v4-06-abyss.png'), fullPage: false });
-await page.selectOption('#tool-abyss [data-a="itemClass"]', 'Rings');
-ab = await inner('#tool-abyss');
-const boneRows2 = await page.$$eval('#tool-abyss .tbl tr', trs => trs.map(t => t.textContent));
-const ringPool = await page.evaluate(() => Object.values(PCL.Data.POOLS).some(p => p.itemClass === 'Rings'));
-check('Abyss Finder: Rings → only Collarbones fit; pool shown only when loaded, never invented', /(рекомендовано|підходить)/.test(boneRows2.find(t => t.includes('Preserved Collarbone'))) && /Не підходить/.test(boneRows2.find(t => t.includes('Preserved Rib'))) && (ringPool ? /Desecrated Modifiers — Rings/.test(ab) : /пул модів не завантажено/.test(ab)), ringPool ? 'imported ring pool' : 'builtin data');
+await page.click('#tool-abyss [data-group="jewellery"]'); await page.click('#tool-abyss [data-cls="Rings"]'); ab = await inner('#tool-abyss'); bn = await bones();
+check('Abyss page: Rings → only Collarbones, the Omens of the lords are offered', bn.every(b => /Collarbone/.test(b.t)) && /Omen of the Liege/.test(ab) && /Гарантують один мод свого лорда/.test(ab));
+await page.click('#tool-abyss .abrow'); await page.waitForTimeout(200);
+check('Abyss page: a mod opens in the database with its tiers', await page.isVisible('#tool-explorer') && (await page.$$('#tool-explorer .mdrow[open] .mdtiers tr')).length > 1 && await page.$eval('#tool-explorer .mdclasses .on', e => e.dataset.cls) === 'Rings');
 
-// ---------------- Modifier Explorer
-await tool('explorer');
-await page.click('#exCtx'); // context of the current base (Faithful Leggings)
-await page.click('#tool-explorer [data-tag="resistance"]');
+// ---------------- Mod database (8.0.0)
+await tool('explorer'); await page.click('#mdMine'); await page.waitForTimeout(150);
 let ex = await inner('#tool-explorer');
-check('TEST K: Explorer filter Resistance → Fire/Cold/Lightning/Chaos', ['Fire Resistance', 'Cold Resistance', 'Lightning Resistance', 'Chaos Resistance'].every(k => ex.includes(k)));
-const fireKey = await page.evaluate(() => PCL.Data.ITEM_BASES['Faithful Leggings'].pool + ':fire_res');
-await page.click('#tool-explorer tr[data-key="' + fireKey + '"]');
-ex = await inner('#tool-explorer');
-check('Modifier card: tiers, ranges, iLvl, spawn weight Unknown, bases, HOW TO GET with sources', /HOW TO GET THIS MODIFIER\?/.test(ex) && /Spawn Weight/.test(ex) && /Unknown/.test(ex) && /Faithful Leggings/.test(ex) && /Forgemark \/ Reforging/.test(ex) && /✗ Bloodforged/.test(ex));
+check('TEST K: the database opens on the pasted item: its type, base kind and Item Level', await page.$eval('#tool-explorer .mdclasses .on', e => e.dataset.cls) === 'Boots' && await page.$eval('#tool-explorer .mdkinds .on', e => e.dataset.kind) === 'str_int' && await page.inputValue('#mdIl') === '81' && /Prefix/.test(ex) && /Suffix/.test(ex));
+await page.fill('#mdQ', 'опір'); await page.waitForTimeout(300); ex = await inner('#tool-explorer');
+check('TEST K: a search in Ukrainian finds the four resistances', ['Fire Resistance', 'Cold Resistance', 'Lightning Resistance', 'Chaos Resistance'].every(k => ex.includes(k)) && !/Movement Speed/.test(ex.split('Те саме на інших')[0]));
+await page.click('#tool-explorer .mdrow:has-text("Fire Resistance") summary'); await page.waitForTimeout(150); ex = await inner('#tool-explorer');
+check('One mod: tiers with Item Level, ways to get it, an estimated chance, other items', /Тир/.test(ex) && /Item Level/.test(ex) && /Як отримати/.test(ex) && /Essence/.test(ex) && /Верстак Varric/.test(ex) && /Шанс[^\n]*Suffix/.test(ex) && /Є ще на/.test(ex));
 await page.screenshot({ path: join(shots, 'v4-07-explorer.png'), fullPage: false });
-await page.fill('#exQ', 'movement'); await page.waitForTimeout(400);
+await page.fill('#mdQ', 'movement'); await page.waitForTimeout(300);
 // switching tools keeps each tool's own state
 await tool('abyss'); await tool('explorer');
-check('Tool state preserved when switching windows', (await page.inputValue('#exQ')) === 'movement' && /Movement Speed/.test(await inner('#tool-explorer')));
+check('Tool state preserved when switching windows', (await page.inputValue('#mdQ')) === 'movement' && /Movement Speed/.test(await inner('#tool-explorer')));
+await page.click('#wsBack'); await page.click('#itemCard button.tierchip'); await page.waitForTimeout(250);
+check('Item card: the tier opens this very mod in the database', await page.isVisible('#tool-explorer') && (await page.$$('#tool-explorer .mdrow[open]')).length === 1 && /на предметі/.test(await inner('#tool-explorer .mdrow[open]')));
 
 // ---------------- Export
 await tool('export');
@@ -205,10 +207,12 @@ await page.screenshot({ path: join(shots, 'v4-08-export.png'), fullPage: false }
 
 // ---------------- About / Diagnostics
 await tool('diag');
+const top = await inner('#tool-diag'); check('About (8.0.0): what is new first, three versions; technical details folded', /Що нового/.test(top) && (await page.$$eval('#tool-diag .abnews > .wnitem', l => l.length)) === 3 && !(await page.$eval('#tool-diag .abdev', d => d.open)), top.slice(0, 200));
+await page.$$eval('#tool-diag details', l => l.forEach(d => { d.open = true; }));
 const dg = await inner('#tool-diag');
 check('About/Diagnostics: app version and data revision shown separately; method coverage for the current item', /Версія застосунку\s*v\d+\.\d+\.\d+/.test(dg) && /Ревізія даних/.test(dg) && /Патч PoE 2/.test(dg) && /CRAFTING METHOD COVERAGE/.test(dg) && /Застосовно/.test(dg));
 check('Diagnostics reports Essence outcomes and local icons', /Результати Essences/.test(dg) && /Іконки\s*локально \d+ з \d+/.test(dg));
-check('Footer shows app version and data source', /v\d+\.\d+\.\d+ · build [0-9a-f]{8}/.test(await inner('#footer')));
+check('Footer shows app version and data source; the build is in its tooltip', /v\d+\.\d+\.\d+ · дані гри: PoE 2/.test(await inner('#footer')) && /build [0-9a-f]{8}/.test(await page.getAttribute('#footer', 'title')) && !/\?/.test(await inner('#footer')));
 
 // ---------------- close / back, layout
 await page.click('#wsBack');

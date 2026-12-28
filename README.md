@@ -27,7 +27,7 @@ A free **Path of Exile 2 crafting helper** for Windows. Point at an item in the 
 | | |
 |---|---|
 | <img src="docs/site/plan-en.webp" alt="Crafting plan for a pair of boots"><br>**A plan for your item.** Each step shows the currency, the price of one attempt, the mods that count as a hit, an estimated chance and what to do on a miss. | <img src="docs/site/guides-en.webp" alt="Checked crafting guides"><br>**Checked guides.** Short summaries of community crafting guides, matched to your item, with a link to each original. |
-| <img src="docs/site/mods-en.webp" alt="Mod database"><br>**A mod database.** Every mod by item class: tiers, levels and the ways to get it. | <img src="docs/img/overlay-en.png" alt="Small overlay with the next step"><br>**An overlay.** The next step in a small window on top of the game (windowed or borderless mode). |
+| <img src="docs/site/mods-en.webp" alt="Mod database"><br>**A mod database.** Every mod of every item type: search by a word or a number, such as “life 125”, see its tier and the ways to get it. | <img src="docs/img/overlay-en.png" alt="Small overlay with the next step"><br>**An overlay.** The next step in a small window on top of the game (windowed or borderless mode). |
 
 Also inside:
 

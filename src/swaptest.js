@@ -86,8 +86,7 @@
     let mat = st && st.components ? st.components.find(c => c.type === 'forge') : null;
     let name = mat ? (mat.name || mat.id) : null;
     if (!name && Data && Data.FORGE_MATERIALS) {
-      const cls = Data.WEAPON_CLASSES && Data.WEAPON_CLASSES.test(an.item.itemClass || '') && an.item.itemClass !== 'Quivers' ? 'Weapons' : an.item.itemClass;
-      const m = Data.FORGE_MATERIALS.find(f => f.kind === 'forgemark' && f.grade === 'greater' && f.classes.includes(cls));
+      const m = Data.forgeFor(an.item.itemClass, an.item.itemLevel).find(f => f.kind === 'forgemark' && f.grade === 'greater');
       name = m ? m.name : null;
     }
     const e = name && book && PCL.Prices ? PCL.Prices.lookup(book, name) : null;

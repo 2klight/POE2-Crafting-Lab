@@ -105,8 +105,7 @@
     return out;
   }
 
-  const forgeClass = cls => Data.WEAPON_CLASSES.test(cls || '') && cls !== 'Quivers' ? 'Weapons' : cls;
-  const boneClass = cls => Data.WEAPON_CLASSES.test(cls || '') ? 'Weapons' : cls;
+  const forgeClass = cls => Data.materialClass(cls);
   /** Classify one method for one item. Returns { bucket, reason }. */
   function judge(m, item) {
     const cap = Data.capacityFor(item.itemClass, 'Rare') || null;
@@ -116,7 +115,7 @@
     if (m.notPoE2) return { bucket: 'patch', reason: m.notPoE2 };
     if (m.outOfScope) return { bucket: 'patch', reason: m.outOfScope };
     if (Data.SNAPSHOT && m.inData === false) return { bucket: 'patch', reason: _T('Нет в импортированных данных этого патча') };
-    if (m.classes && !m.classes.includes(m.kind === 'bone' ? boneClass(item.itemClass) : forgeClass(item.itemClass))) return { bucket: 'class', reason: _T('Только ') + m.classes.join(', ') };
+    if (m.classes && !m.classes.includes(forgeClass(item.itemClass))) return { bucket: 'class', reason: _T('Только ') + m.classes.join(', ') };
     if (m.kind === 'omen') {
       if (!m.trigger) return { bucket: 'unknown', reason: _T('Не удалось определить, на какую операцию действует') };
       const trig = registry().find(x => x.op === m.trigger && x.kind !== 'omen' && (x.kind !== 'orb' || !x.grade));

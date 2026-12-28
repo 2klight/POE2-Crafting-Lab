@@ -75,7 +75,7 @@
     if (a.id === 'tab') { // a tab under the plan; in the classic look the same card is on the page
       home(); const c = $(CARD[a.tab]); if (c) { if (c.tagName === 'DETAILS') c.open = true; if (PCL.Skin) PCL.Skin.reveal(c); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } if (window.innerWidth < 760) close();
     }
-    if (a.id === 'tool') { PCL.ToolsUI.open(a.tool); if (window.innerWidth < 760) close(); }
+    if (a.id === 'tool') { if (a.mods && PCL.ModDBUI) PCL.ModDBUI.show(a.mods); else PCL.ToolsUI.open(a.tool); if (window.innerWidth < 760) close(); }
     if (a.id === 'label' && S.an) {
       const m = S.an.item.mods[a.mod]; if (!m) return; S.labels[UI.modKey(m)] = a.value; UI.recompute(); M.last = null; M.wait = false; drop();
       answer({ p: [{ t: '«' + m.lines.join(' / ') + '»: ' + (a.value === 'KEEP' ? X('залишаємо. План перераховано.', 'we keep it. The plan has been recalculated.') : X('замінюємо. План перераховано.', 'we replace it. The plan has been recalculated.')) }], list: [], actions: [], chips: [X('Що далі?', 'What next?'), X('Чи варто крафтити?', 'Is it worth crafting?')] }); scroll();

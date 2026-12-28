@@ -260,7 +260,8 @@
 
   // ---------------------------------------------------------------- ABYSS / DESECRATION (poe2db Abyss, Craftman 1.0, conquestcapped 1.0, mobalytics)
   const AB = CUR + 'Abyss/';
-  const RIB_CLASSES = ['Boots', 'Gloves', 'Helmets', 'Body Armours'];
+  // 8.0.0: "Desecrates a Rare Armour" (client text) — shields and foci carry the armour tag too; until 7.9.1 a shield had no bone and a focus got a Jawbone
+  const RIB_CLASSES = ['Boots', 'Gloves', 'Helmets', 'Body Armours', 'Shields', 'Foci'];
   const JAW_CLASSES = ['Weapons', 'Quivers'];
   const COLLAR_CLASSES = ['Amulets', 'Rings', 'Belts'];
   const bone = (id, name, type, grade, classes, icon, extra = {}) => Object.assign({ id, name, type, grade, classes, icon: AB + icon, op: 'desecrate', from: ['Rare'], version: GAME_VERSION, source: 'poe2db_abyss', verified: true }, extra);
@@ -288,7 +289,7 @@
       { id: 'regular-pool', text: _T('Обычные аффиксы в Reveal используют обычные веса; у брони (Boots/Gloves/Helmets/Body) нет эксклюзивных Desecrated Prefix.'), source: 'poe2wiki_desecrated' },
       { id: 'not-fracturable', text: _T('С 1.0 Desecrated-моды нельзя Fracture.'), source: 'craftman_how' }
     ],
-    // Exclusive (Amanamu / Kurgal / Ulaman) desecrated modifiers are NOT loaded: no verified list for armour suffixes was reachable.
+    // Exclusive (Amanamu / Kurgal / Ulaman) modifiers come with the snapshot; false only for the small built-in data set.
     exclusivesLoaded: false,
     markMinModLevel: 30
   };
@@ -362,19 +363,19 @@
 
   // ---------------------------------------------------------------- FORGEMARKS / BLOODMARKS (Conquerors of Wraeclast, 1.0)
   const MR = 'https://assets.metaroad.gg/poe2-assets/items/currency/conquerorsofwraeclast/';
-  const ARMOUR_BELT = ['Boots', 'Gloves', 'Helmets', 'Body Armours', 'Shields', 'Belts'];
+  const ARMOUR_BELT = ['Boots', 'Gloves', 'Helmets', 'Body Armours', 'Shields', 'Foci', 'Belts']; // a focus is armour in the client data (8.0.0)
   const WEAPON_QUIVER = ['Weapons', 'Quivers'];
   const RING_AMULET = ['Rings', 'Amulets'];
   const forge = (id, name, kind, grade, classes, icon, extra = {}) => Object.assign({ id, name, kind, grade, classes, icon: icon ? MR + icon : null, version: GAME_VERSION, source: 'brandon_reforging', verified: true,
     minModLevel: grade === 'greater' ? 35 : grade === 'perfect' ? 50 : 0 }, extra);
   const FORGE_MATERIALS = [
-    forge('scarlet-hide', 'Scarlet Hide', 'forgemark', 'normal', ARMOUR_BELT, 'scarlethide.webp', { effect: 'Applies a Forgemark in place of a modifier of your choice on an Armour or Belt' }),
+    forge('scarlet-hide', 'Scarlet Hide', 'forgemark', 'normal', ARMOUR_BELT, 'scarlethide.webp', { maxItemLevel: 64, effect: 'Applies a Forgemark in place of a modifier of your choice on an Armour or Belt' }),
     forge('incurable-hide', 'Incurable Hide', 'forgemark', 'greater', ARMOUR_BELT, 'refinedscarlethide.webp', { effect: 'Applies a Greater Forgemark in place of a modifier of your choice on an Armour or Belt' }),
     forge('undying-hide', 'Undying Hide', 'forgemark', 'perfect', ARMOUR_BELT, 'perfectscarlethide.webp', { effect: 'Applies a Perfect Forgemark in place of a modifier of your choice on an Armour or Belt' }),
-    forge('crimson-iron', 'Crimson Iron', 'forgemark', 'normal', WEAPON_QUIVER, 'crimsoniron.webp', { effect: 'Applies a Forgemark in place of a modifier of your choice on a Weapon or Quiver' }),
+    forge('crimson-iron', 'Crimson Iron', 'forgemark', 'normal', WEAPON_QUIVER, 'crimsoniron.webp', { maxItemLevel: 64, effect: 'Applies a Forgemark in place of a modifier of your choice on a Weapon or Quiver' }),
     forge('sanguine-iron', 'Sanguine Iron', 'forgemark', 'greater', WEAPON_QUIVER, 'refinedcrimsoniron.webp', { effect: 'Applies a Greater Forgemark in place of a modifier of your choice on a Weapon or Quiver' }),
     forge('sovereign-iron', 'Sovereign Iron', 'forgemark', 'perfect', WEAPON_QUIVER, 'perfectcrimsoniron.webp', { effect: 'Applies a Perfect Forgemark in place of a modifier of your choice on a Weapon or Quiver' }),
-    forge('vermilion-gold', 'Vermilion Gold', 'forgemark', 'normal', RING_AMULET, 'vermiliongold.webp', { effect: 'Applies a Forgemark in place of a modifier of your choice on an Amulet or Ring' }),
+    forge('vermilion-gold', 'Vermilion Gold', 'forgemark', 'normal', RING_AMULET, 'vermiliongold.webp', { maxItemLevel: 64, effect: 'Applies a Forgemark in place of a modifier of your choice on an Amulet or Ring' }),
     forge('auric-gold', 'Auric Gold', 'forgemark', 'greater', RING_AMULET, 'refinedvermiliongold.webp', { effect: 'Applies a Greater Forgemark in place of a modifier of your choice on an Amulet or Ring' }),
     forge('eternal-gold', 'Eternal Gold', 'forgemark', 'perfect', RING_AMULET, 'perfectvermiliongold.webp', { effect: 'Applies a Perfect Forgemark in place of a modifier of your choice on an Amulet or Ring' }),
     forge('raw-bloodstone', 'Raw Bloodstone', 'forgemark', 'normal', ['Jewels'], 'rawbloodstone.webp', { rarity: 'Rare', effect: 'Applies a Forgemark in place of a modifier of your choice on a Jewel (rare jewel)' }),
@@ -393,7 +394,7 @@
     oneBloodmark: true,
     bloodmarkSide: 'Suffix',
     bloodforgedModLevel: 65,
-    bloodforgedPoolLoaded: false,       // Brandon lists only outcome counts (boots 3, rings 5, belts 8, amulets 9), not the mods
+    bloodforgedPoolLoaded: false,       // true once a snapshot with the Bloodforged lists is applied
     forgemarkResultSide: 'same-as-replaced', // inferred: the mark occupies the replaced slot (not stated explicitly by sources)
     reforgeBlockers: [
       { id: 'fractured-base', text: _T('Fractured base нельзя Reforge.'), test: 'fracturedBase' },
@@ -566,10 +567,13 @@
     GAME_VERSION, DATA_SNAPSHOT, SOURCES, CAPACITY, CURRENCIES, OMENS, ESSENCES, ITEM_BASES, POOLS, GENERIC, PROFILES, CATEGORY_LABELS, CRAFTING_RULES,
     CATEGORY_ERRATA, PATCH_VALUES, BONES, DESECRATION, ABYSS_OMENS, WEIGHT_MODEL, TRADE_VALUE, tradeValue, setMarketProof, marketProofFor: (cls, kind) => (marketProof[cls] || []).filter(e => kindFits(e, kind)), DEFENCE_MAX, defenceKind, defenceOf, DEFENCE_KEYS, DATASETS, compareDatasets, TEXT, CRAFTED, RUNE_FINISH, FORGE_MATERIALS, FORGE_RULES,
     forgeMaterial(id) { return FORGE_MATERIALS.find(f => f.id === id) || null; },
-    forgeFor(itemClass) { const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') && c !== 'Quivers' ? 'Weapons' : c; return FORGE_MATERIALS.filter(f => f.classes.includes(cls)); },
+    /** The class bones and bench materials are made for: every weapon is "Weapons"; a quiver, a shield and a focus are not. */
+    materialClass(itemClass) { const c = this.normalizeClass(itemClass); return WEAPON_CLASSES.test(c || '') && !/^(Quivers|Foci)$/.test(c) ? 'Weapons' : c; },
+    /** Bench materials of a class; with an item level, those the game refuses above their limit are left out. */
+    forgeFor(itemClass, ilvl) { const cls = this.materialClass(itemClass); return FORGE_MATERIALS.filter(f => f.classes.includes(cls) && !(f.maxItemLevel && ilvl && ilvl > f.maxItemLevel)); },
     bone(id) { return BONES.find(b => b.id === id) || null; },
     bonesFor(itemClass, ilvl) {
-      const c = this.normalizeClass(itemClass), cls = this.WEAPON_CLASSES.test(c || '') ? 'Weapons' : c;
+      const cls = this.materialClass(itemClass);
       return BONES.filter(b => b.classes.includes(cls)).map(b => Object.assign({}, b, { usable: !(b.maxItemLevel && ilvl && ilvl > b.maxItemLevel), reason: b.maxItemLevel && ilvl && ilvl > b.maxItemLevel ? 'Item Level ' + ilvl + ' > ' + b.maxItemLevel : null }));
     },
     dataset(id) { return DATASETS.find(d => d.id === id) || DATASETS.find(d => d.default); },
@@ -670,8 +674,11 @@
     };
     // Quality rules and tests refer to them. Other families get an id from their modifier group.
     const byText = new Map(Object.entries(TEXT).map(([id, lines]) => [lines.join('\n').toLowerCase(), id]));
-    const expand = (f, used) => {
-      const textKey = (f.text || []).join('\n').toLowerCase();
+    // 8.0.0: the belt line comes from the client as "Legacy of Legacy of &lt;Utility Flask&gt;"; the item shows the name of one legacy in its place
+    const tidy = f => (!(f.text || []).some(t => /&(lt|gt|amp);/.test(t)) ? f : Object.assign({}, f, (() => { const text = f.text.map(t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/^(Legacy of )+/, 'Legacy of '));
+      return { text, lines: text.map(t => '^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/<[^>]+>/g, '.+').replace(/#/g, '[-+]?[\\d.]+') + '$') }; })()));
+    const expand = (f0, used) => {
+      const f = tidy(f0), textKey = (f.text || []).join('\n').toLowerCase();
       let id = byText.get(textKey) || f.id;
       while (used.has(id)) id += '_' + f.side[0].toLowerCase();
       used.add(id);
@@ -684,7 +691,9 @@
       const fams = (p.families || []).map(f => expand(table ? table[f] : f, used));
       applyPatchValues(p.itemClass, fams);
       const special = {};
-      for (const [k, list] of Object.entries(p.specialFamilies || {})) { const u = new Set(); special[k] = list.map(f => expand(table ? table[f] : f, u)); }
+      // 8.0.0: an id is unique inside the whole pool. "+# to Level of all Skills" (Ulaman) used to share its id with "+# to Level of all Spell Skills",
+      // so the parser dropped the special mod and the Abyss page called the ordinary one "Desecration only".
+      for (const [k, list] of Object.entries(p.specialFamilies || {})) special[k] = list.map(f => expand(table ? table[f] : f, used));
       POOLS[pid] = { itemClass: p.itemClass, label: p.label, source: 'repoe', version: ver, weightsAvailable: false,
         weightsNote: _T('spawn_weights из клиента определяют только допуск мода к базе; вероятности выпадения PoE2 не опубликованы.'),
         special: p.special || {}, specialFamilies: special, families: fams };
@@ -744,6 +753,7 @@
     if (snap.capacity && snap.capacity.Jewels) CAPACITY.Jewels = { Normal: [0, 0], Magic: snap.capacity.Jewels.Magic, Rare: snap.capacity.Jewels.Rare, source: snap.capacity.Jewels.source, verified: snap.capacity.Jewels.verified };
     for (const c of ['Tower Shields', 'Targes', 'Crest Shields', 'Bucklers']) CLASS_ALIASES[c] = CLASS_ALIASES[c] || 'Shields';
     if (Object.values(POOLS).some(p => p.specialFamilies && p.specialFamilies.desecrated && p.specialFamilies.desecrated.length)) DESECRATION.exclusivesLoaded = true;
+    if (Object.values(POOLS).some(p => p.specialFamilies && p.specialFamilies.bloodforged && p.specialFamilies.bloodforged.length)) FORGE_RULES.bloodforgedPoolLoaded = true;
     Data.SNAPSHOT = { id: snap.snapshotId, dataset: snap.dataset, importedAt: snap.importedAt, coverage: snap.coverage || [], warnings: snap.warnings || [], counts: snap.counts || {}, source: 'RePoE PoE2 export', pools: Object.keys(snap.pools || {}).length, bases: (snap.bases || []).length, families: table ? table.length : null, currencies: snap.currencies || [], essences: snap.essences ? { stats: snap.essences.stats, pages: snap.essences.pages, downloadedAt: snap.essences.downloadedAt } : null, iconsLocal: snap.iconsLocal || null };
     return true;
   };

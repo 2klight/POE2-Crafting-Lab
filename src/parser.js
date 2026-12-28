@@ -12,7 +12,7 @@
   const STATUS = /^(Corrupted|Mirrored|Sanctified|Unidentified|Split|Fractured Item|Desecrated Item)$/i;
   const PROPERTY = /^(Item Class|Rarity|Quality(?: \([^)]*\))?|Armour|Evasion Rating|Evasion|Energy Shield|Ward|Runic Ward|Block chance|Block Chance|Spirit|Physical Damage|Elemental Damage|Fire Damage|Cold Damage|Lightning Damage|Chaos Damage|Critical Hit Chance|Attacks per Second|Reload Time|Requires|Requirements|Level|Str|Dex|Int|Sockets?|Rune Sockets|Item Level|Charm Slots|Grants Skill|Stack Size|Limited to|Radius|Note|Waystone Tier|Area Level|Socketed)\s*:/i;
   const RANGE_ANNOT = /\(\s*[-+]?\d+(?:\.\d+)?\s*[-–—]\s*[-+]?\d+(?:\.\d+)?\s*\)/g;
-  const LINE_TAG = /\s*\((implicit|rune|enchant|enchanted|fractured|desecrated|crafted|augmented|unscalable value)\)\s*$/i;
+  const LINE_TAG = /\s*\((implicit|rune|enchant|enchanted|fractured|desecrated|crafted|bloodforged|augmented|unscalable value)\)\s*$/i;
   const META = /^\{\s*(.*?)\s*\}$/;
 
   function cleanLine(line) {
@@ -20,7 +20,7 @@
     const tags = [];
     let m;
     while ((m = text.match(LINE_TAG))) { tags.push(m[1].toLowerCase()); text = text.slice(0, m.index).trim(); }
-    const normalized = text.replace(RANGE_ANNOT, '').replace(/\s{2,}/g, ' ').trim();
+    const normalized = text.replace(RANGE_ANNOT, '').replace(/^(Grants Skill:)\s*Level \d+\s+/i, '$1 ').replace(/\s{2,}/g, ' ').trim();
     return { original: line, text, normalized, tags };
   }
 
@@ -49,7 +49,7 @@
 
   let _nameLines = null;
   function lineCountByName(name) {
-    if (!_nameLines) { _nameLines = new Map(); for (const p of Object.values(Data.POOLS)) for (const f of p.families) for (const t of f.tiers) _nameLines.set(t.name, f.lines.length); }
+    if (!_nameLines) { _nameLines = new Map(); for (const p of Object.values(Data.POOLS)) for (const f of p.families) for (const t of f.tiers) _nameLines.set(t.name, Math.max(f.lines.length, _nameLines.get(t.name) || 0)); } // a name can belong to several mods ("Mage's"): the longest one, buildMod gives back the lines that are not its own
     return _nameLines.get(name) || null;
   }
   function numbersOf(text) { return (text.match(/\d+(?:\.\d+)?/g) || []).map(Number); }
@@ -97,6 +97,19 @@
         tiers: [{ tier: null, name: e.name, ilvl: e.modLevel && e.modLevel[pool.itemClass] || null, ranges: [range] }] });
     }
     const all = pool.families.concat(extra); SPECIAL.set(pool, all); return all;
+  }
+  /**
+   * The family behind a "{ Prefix Modifier "Infernal" (Tier: 2) }" header. A name alone is not enough (8.0.0): "Infernal" is both
+   * "+# to Level of all Fire Spell Skills" and "Gain #% of Damage as Extra Fire Damage" on a staff, "Fecund" on a belt is Life and
+   * flask charges. The mod must match the text; the name, the side and the Desecrated / Bloodforged state decide between equal texts.
+   */
+  function familyOf(pool, meta, lines) {
+    const all = withSpecial(pool), named = f => f.tiers.some(t => t.name === meta.name), byText = all.filter(f => { const h = matchFamilyAt(f, lines, 0); return h && h.size === lines.length; });
+    const kind = meta.desecrated ? 'desecrated' : meta.bloodforged ? 'bloodforged' : null;
+    const score = f => (named(f) ? 4 : 0) + (kind && f._special === kind ? 2 : 0) + (!meta.kind || f.side === meta.kind ? 1 : 0);
+    if (byText.length) return byText.reduce((a, b) => (score(b) > score(a) ? b : a));
+    const byName = pool.families.filter(named); // a text the data does not know (another wording): the name still helps when it is the only one
+    return byName.length === 1 || byName.every(f => f.group === (byName[0] || {}).group) ? byName[0] || null : null;
   }
   function segment(lines, pool, cap) {
     const results = [];
@@ -194,9 +207,7 @@
       mod.sideConfidence = mod.side ? 'verified' : 'unknown';
       mod.affixName = m.name;
       if (ctx.pool) {
-        // Prefer exact affix-name lookup, then stat-pattern lookup.
-        fam = ctx.pool.families.find(f => f.tiers.some(t => t.name === m.name)) || null;
-        if (!fam) for (const f of withSpecial(ctx.pool)) { const hit = matchFamilyAt(f, lines, 0); if (hit && hit.size === lines.length) { fam = f; break; } }
+        fam = familyOf(ctx.pool, m, lines);
         if (fam) {
           const hit = matchFamilyAt(fam, lines, 0);
           mod.values = hit ? hit.values : numbersOf(lines[0].normalized);
@@ -299,7 +310,9 @@
       if (!x) continue;
       if (SEP.test(x)) { currentMeta = null; continue; }
       if (STATUS.test(x)) { statusLines.push(x); currentMeta = null; continue; }
-      if (PROPERTY.test(x)) { if (!/^(Item Class|Rarity)\s*:/i.test(x)) properties.push(x); continue; }
+      // a Bloodforged Suffix can be "Grants Skill: Level 18 Heart of Ice": under its own Prefix / Suffix header it is a modifier, not a property of the base
+      const skillMod = currentMeta && !currentMeta.bucket && !currentMeta.lines.length && /^Grants Skill\s*:/i.test(x);
+      if (PROPERTY.test(x) && !skillMod) { if (!/^(Item Class|Rarity)\s*:/i.test(x)) properties.push(x); continue; }
       if (i < modStart) { properties.push(x); continue; }
       const meta = x.match(META);
       if (meta && /modifier/i.test(meta[1])) {
@@ -324,7 +337,7 @@
         // Close the metadata block when a new, separate modifier obviously starts.
         const m = currentMeta.meta;
         const famLines = m.name ? lineCountByName(m.name) : null;
-        const startsNew = /unrevealed|forgemark|bloodmark/i.test(cl.text) || (cl.tags.includes('desecrated') && !m.desecrated) || (famLines && currentMeta.lines.length >= famLines);
+        const startsNew = currentMeta.lines.length > 0 && (/unrevealed|forgemark|bloodmark/i.test(cl.text) || (cl.tags.includes('desecrated') && !m.desecrated) || (famLines && currentMeta.lines.length >= famLines)); // 8.0.0: a header keeps its own first line, so a mark or an unrevealed mod keeps its side
         if (startsNew) currentMeta = null;
       }
       if (currentMeta) {
@@ -407,8 +420,12 @@
       else groups.set(m.group, m);
     }
     const cap = item.rarity ? Data.capacityFor(item.itemClass, item.rarity) : null;
-    const prefixes = mods.filter(m => m.side === 'Prefix').length;
-    const suffixes = mods.filter(m => m.side === 'Suffix').length;
+    let prefixes = mods.filter(m => m.side === 'Prefix').length;
+    let suffixes = mods.filter(m => m.side === 'Suffix').length;
+    // 8.0.0: with one side full a mod of unknown side (a mark or an unrevealed mod from a plain Ctrl+C) can only sit on the other one
+    { const lost = mods.filter(m => !m.side), n = lost.length;
+      const to = !cap || !n ? null : prefixes === cap.maxPrefixes && suffixes + n <= cap.maxSuffixes ? 'Suffix' : suffixes === cap.maxSuffixes && prefixes + n <= cap.maxPrefixes ? 'Prefix' : null;
+      if (to) { for (const m of lost) { m.side = to; m.sideConfidence = 'derived'; } if (to === 'Prefix') prefixes += n; else suffixes += n; } }
     const unknownSide = mods.filter(m => !m.side).length;
     let countConfidence = 'verified';
     if (!item.hasItemLevelLine && !item.metaCount && item.format !== 'emulated') countConfidence = 'uncertain';

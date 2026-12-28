@@ -206,7 +206,8 @@ test('TEST 9 — Bloodvials: categories, suffix only, one per item, Bloodforged 
 });
 test('TEST 10 — multiple Forgemarks before one Reforging; afterwards Forgemark is forbidden', () => {
   let it = boots6();
-  it = E.apply(it, 'forgemark', { material: 'scarlet-hide', target: 2 }, E.rng(1)).item;
+  assert.match(E.forgeCheck(it, { material: 'scarlet-hide' }).reason, /64/, 'a basic mark is refused above Item Level 64 (8.0.0)');
+  it = E.apply(it, 'forgemark', { material: 'incurable-hide', target: 2 }, E.rng(1)).item;
   it = E.apply(it, 'forgemark', { material: 'incurable-hide', target: 5 }, E.rng(2)).item;
   it = E.apply(it, 'forgemark', { material: 'undying-hide', target: 4 }, E.rng(3)).item;
   assert.equal(it.forge.forgemarks.length, 3); assert.equal(it.counts.explicit, 6);
@@ -216,9 +217,9 @@ test('TEST 10 — multiple Forgemarks before one Reforging; afterwards Forgemark
   assert.equal(r.reforged.length, 3); assert.equal(r.item.stateCounts.fractured, 3);
   assert.ok(r.item.mods.every(m => !m.marker)); assert.equal(new Set(r.item.mods.map(m => m.group)).size, 6, 'no duplicate groups');
   assert.equal(r.reforged.find(x => x.from.grade === 'perfect').to.modLevel >= 50, true);
-  assert.ok(!E.forgeCheck(r.item, { material: 'scarlet-hide' }).ok);
+  assert.ok(!E.forgeCheck(r.item, { material: 'incurable-hide' }).ok);
   const pastedAfter = Parser.parse(H + ['{ Fractured Prefix Modifier "Virile" (Tier: 2) }', LIFE, MS].join('\n'));
-  assert.match(E.forgeCheck(pastedAfter, { material: 'scarlet-hide' }).reason, /Fractured/);
+  assert.match(E.forgeCheck(pastedAfter, { material: 'incurable-hide' }).reason, /Fractured/);
 });
 test('TEST 11 — invalid Forgemark / Reforging cases are blocked with an explanation', () => {
   const corrupted = Parser.parse(H + MS + '\n--------\nCorrupted');

@@ -130,7 +130,7 @@
     const paid = (plan.steps || []).filter(s => !s.optional && !s.finishing && s.kind !== 'rune' && s.kind !== 'catalyst');
     const r = rate(an), key = keyOf(item.itemClass);
     const ilvlCap = (an.ilvlNotes || []).filter(n => !n.unavailable && n.bestTier - n.topTier >= 2);
-    const names = l => l.map(x => x.line).slice(0, 3).join(' · ');
+    const names = l => l.map(x => String(x.line).replace(/\((-?[\d.]+)[-–](-?[\d.]+)\)/g, '')).slice(0, 3).join(' · '); // the roll, not its range
     const why = [];
     const st = stopping(an, r), out = (grade, code, title, action) => ({ grade, code, title, action, why, stop: st, alt: grade === 'C' || grade === 'D' ? fractureAlt(an, r) : null, strong: r.strong, ok: r.ok, weak: r.weak, junk: r.junk });
 
@@ -231,6 +231,11 @@
     return { lo, hi, pays: typeof cap === 'number' && isFinite(cap) ? lo <= cap : null };
   }
 
+  /** The lowest tier that is still a good result: the better half, the better third for defence on armour, T3 for Spirit. */
+  function goodTier(f, usable, armour) {
+    const mid = usable[Math.max(1, Math.ceil(usable.length / (armour && f.category === 'defence' ? 3 : 2))) - 1];
+    return f.category === 'spirit' ? usable.filter(x => x.tier <= 3).pop() || mid : mid;
+  }
   const fill = (text, ranges) => { let i = 0; return String(text).replace(/#/g, () => { const r = ranges[i++]; return r ? String(r[0]) : '#'; }); };
   /** Hits after a random step: families of the needed categories, the lowest tier of the better half. */
   function checkpoint(step, an) {
@@ -251,11 +256,14 @@
     const special = (an.pool.specialFamilies && an.pool.specialFamilies.desecrated) || [];
     const rows = [];
     // Desecrated steps: the same ranking as the Abyss card (Spirit and skill levels first, narrow mods never)
-    let ids = step.odds.targetFamilies;
+    // 8.0.0: `also` = the mods the step itself calls "good too" (a Chaos Resistance next to the missing Lightning one). They are not the aim, but a
+    // Reveal that shows one is no failure: the page says how often something useful is among the three, and how often the best one is.
+    let ids = step.odds.targetFamilies, also = [];
     if (step.side && (step.kind === 'desecrate' || step.kind === 'reveal' || step.kind === 'abyss_replace') && PCL.Engine && PCL.Engine.abyssPicks) {
       const p = PCL.Engine.abyssPicks(an, { side: step.side, minLevel: min }), sd = p && p.sides.find(x => x.side === step.side);
-      const strict = sd ? sd.best.concat(sd.good).filter(r => !r.conditional && !r.offType) : [];
-      if (sd && sd.best.length) ids = sd.best.map(r => r.family); else if (strict.length) ids = strict.map(r => r.family); // never a narrow "while … / if you've …" mod while a plain one exists
+      const plain = l => l.filter(r => !r.conditional && !r.offType), strict = sd ? plain(sd.best.concat(sd.good)) : [];
+      if (sd && sd.best.length) { ids = sd.best.map(r => r.family); also = plain(sd.good).map(r => r.family).filter(id => !ids.includes(id)); }
+      else if (strict.length) ids = strict.map(r => r.family); // never a narrow "while … / if you've …" mod while a plain one exists
     }
     // 6.2.1: on a body armour the third Prefix is Spirit or one more defence mod — either is a hit
     if (ids === step.odds.targetFamilies && an.item.itemClass === 'Body Armours' && an.profile && an.profile.defenceKind) {
@@ -265,7 +273,8 @@
     // elemental lines are not a hit on a weapon that already lives off physical damage
     const phys = an.build !== 'attack_ele' && keyOf(an.item.itemClass) === WEAPON_KEY && an.item.mods.some(m => /Physical Damage/.test((m.lines || []).join(' ')));
     const left = an.item.mods.filter((m, i) => !m.unrevealed && !m.marker && !(step.marked && step.marked.has(i))), onFam = new Set(left.map(m => m.family).filter(Boolean)), onGroup = new Set(left.map(m => m.group).filter(Boolean));
-    for (const id of ids) {
+    const extra = [];
+    for (const id of ids.concat(also)) {
       const f = an.pool.families.find(x => x.id === id) || special.find(x => x.id === id);
       if (!f || !f.text || !f.text.length || (an.profile && an.profile.reject && an.profile.reject(f))) continue;
       if (onFam.has(f.id) || (f.group && onGroup.has(f.group))) continue; // already on the item: this group cannot roll twice
@@ -275,10 +284,9 @@
       // 6.1.1: armour is made for its defence — flat Life is a hit only where the plan has a slot for it, and defence needs a top-third tier
       const armour = an.profile && an.profile.defenceKind;
       if (armour && f.category === 'life' && f.side === 'Prefix' && !(an.target.Prefix || []).some(x => x.category === 'life')) continue;
-      const mid = usable[Math.max(1, Math.ceil(usable.length / (armour && f.category === 'defence' ? 3 : 2))) - 1];
-      const t = f.category === 'spirit' ? usable.filter(x => x.tier <= 3).pop() || mid : mid; // Spirit is worth taking from T3 up
+      const t = goodTier(f, usable, armour);
       const prof = an.profile && an.profile[f.side === 'Prefix' ? 'prefix' : 'suffix'];
-      rows.push({ family: id, side: f.side, category: f.category, tier: t.tier, line: fill(f.text.join(' / '), t.ranges || []), weight: (prof && prof[f.category]) || 0, hybrid: f.text.length > 1 });
+      (also.includes(id) ? extra : rows).push({ family: id, side: f.side, category: f.category, tier: t.tier, line: fill(f.text.join(' / '), t.ranges || []), weight: (prof && prof[f.category]) || 0, hybrid: f.text.length > 1 });
     }
     if (!rows.length) return null;
     if (step.kind !== 'desecrate' && step.kind !== 'reveal' && step.kind !== 'abyss_replace') rows.sort((a, b) => (a.hybrid ? 1 : 0) - (b.hybrid ? 1 : 0) || b.weight - a.weight);
@@ -291,8 +299,11 @@
           ? _T('Отметьте лишний мод Forgemark вместе с другими лишними и перекуйте один раз. Лишних два и больше — сверьте цену: каждая метка стоит денег.')
           : _T('На верстак пока рано: он работает один раз на предмет. Сначала заполните остальные слоты, потом отметьте все лишние моды разом.'))
           : _T('Мод мимо — остановитесь и продайте: исправлять дороже, чем начать заново.');
-    return { hits: rows, miss: step.kind === 'reforge' ? _T('Перековка одна на предмет, а новый мод закреплён навсегда. Мимо — сверьте цену, прежде чем тратить дальше.') : miss, chance: chanceOf(step, an, rows, special) };
+    const chance = chanceOf(step, an, rows, special), any = extra.length ? chanceOf(step, an, rows.concat(extra), special) : null;
+    return { hits: rows, also: extra, any: any && chance && any.hi > chance.hi ? any : null, miss: step.kind === 'reforge' ? _T('Перековка одна на предмет, а новый мод закреплён навсегда. Мимо — сверьте цену, прежде чем тратить дальше.') : miss, chance };
   }
+  /** The chance a player sees first: something useful for a Reveal, the wanted mod for every other step. */
+  const shown = c => (c ? c.any || c.chance : null);
 
   /** o: { cost: Prices.planCost(...), now, target } in Chaos; missing → null, never 0. */
   function economics(o) {
@@ -363,7 +374,7 @@
   }
   const Ledger = { KEY: LKEY, load, save, record, settle, profitOf, summary, recent };
 
-  const Profit = { invest, stopping, halt, power, rate, synergy, defenceShare, defencePotential, checkpoint, payback, economics, signal, worth, Ledger };
+  const Profit = { invest, stopping, halt, power, rate, synergy, defenceShare, defencePotential, checkpoint, shown, goodTier, payback, economics, signal, worth, Ledger };
   PCL.Profit = Profit;
   if (typeof module !== 'undefined' && module.exports) module.exports = Profit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

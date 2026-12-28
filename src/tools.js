@@ -8,6 +8,7 @@
 (function (root) {
   'use strict';
   const _T = s => (globalThis.PCL && globalThis.PCL.I18N ? globalThis.PCL.I18N.T(s) : s);
+  const X = (uk, en) => (PCL.I18N && PCL.I18N.lang === 'uk' ? uk : en);
   const PCL = root.PCL = root.PCL || {};
   const req = n => (typeof require !== 'undefined' ? require('./' + n + '.js') : null);
   const Data = PCL.Data || req('data');
@@ -105,7 +106,7 @@
     view.total = steps.length; view.stepNo = 1;
     if (view.routeStep) {
       view.main = { title: view.routeStep.label, action: _T('Выполните шаг ') + view.routeStep.n + _T(' из ') + view.routeStep.total + _T(' выбранного маршрута «') + ctx.route.name + '».', components: view.routeStep.components,
-        reason: ctx.route.reason || _T('Маршрут выбран в What-If Simulator и подтверждён вручную.'), expected: _T('Результат случайный — вставьте предмет после действия.'), risk: ctx.route.risk || _T('См. сравнение маршрутов в What-If.'), riskLevel: 'medium', confirm: false };
+        reason: ctx.route.reason || _T('Вы выбрали этот маршрут сами.'), expected: _T('Результат случайный — вставьте предмет после действия.'), risk: ctx.route.risk || _T('См. сравнение маршрутов в What-If.'), riskLevel: 'medium', confirm: false };
       view.total = view.routeStep.total; view.stepNo = view.routeStep.n;
     } else {
       view.main = { title: d.title, action: d.action, components: step.components.map(c => ({ id: c.id, name: c.name, icon: c.icon, type: c.type, qty: c.qty || 1 })), reason: d.reason, expected: d.expected,
@@ -225,19 +226,20 @@
     const add = (name, steps, why) => { if (routes.length < 4 && steps.length) routes.push({ id: String.fromCharCode(65 + routes.length), name, steps, why }); };
     // 7.1.0: the plan on the main screen is a route of its own — the others are compared with it; on a ring or an amulet also the Catalyst variant it names
     const plan = an.strategies && an.strategies[an.recommended], jewel = PCL.Catalyst && PCL.Catalyst.JEWELLERY.includes(Data.normalizeClass(item.itemClass));
-    if (jewel && item.rarity === 'Rare' && plan && an.canPlan) {
+    // (8.0.0: on every item, not only on jewellery — "is there anything better than the plan" is what the page is opened for)
+    if (item.rarity === 'Rare' && plan && an.canPlan) {
       const g = Calc.routeFromPlan(plan, an).steps.filter(s => s.action).map(s => step(s.action.op, s.action.params));
-      add(_T('План с главного экрана'), g, _T('фиксированный маршрут стратегии'));
-      const i = plan.steps.findIndex(s => s.steer && !s.steer.use), h = i >= 0 ? plan.steps[i].steer : null;
-      if (h && g.length) { const at = g.findIndex(s => s.op === 'exalt'); add('Catalyst: ' + h.name, [step('catalyst', { catalyst: h.catalyst }), step('exalt', { omens: h.omens.slice(), grade: h.orb === 'exalted' ? null : h.orb.replace('-exalted', '') }), ...g.slice(at + 1)], _T('качество + Omen of Catalysing Exaltation')); }
+      add(_T('План с главного экрана'), g, _T('Шаги плана подряд, без изменений на ходу.'));
+      const i = plan.steps.findIndex(s => jewel && s.steer && !s.steer.use), h = i >= 0 ? plan.steps[i].steer : null;
+      if (h && g.length) { const at = g.findIndex(s => s.op === 'exalt'); add('Catalyst: ' + h.name, [step('catalyst', { catalyst: h.catalyst }), step('exalt', { omens: h.omens.slice(), grade: h.orb === 'exalted' ? null : h.orb.replace('-exalted', '') }), ...g.slice(at + 1)], _T('Сначала качество каталистом, затем Exalted с Omen of Catalysing Exaltation.')); }
     }
     if (item.rarity === 'Rare') {
       const inp = Omens.inputFromItem(item, an, {});
       const sr = inp ? Omens.search(inp) : null;
       if (sr && sr.best) {
         const want = ['gr', inp.free.Suffix >= inp.free.Prefix ? 'dex_ex' : 'sin_ex', inp.free.Suffix >= inp.free.Prefix ? 'gr_dex' : 'gr_sin'];
-        for (const id of want) { const r = sr.ranked.find(x => x.id === id); if (r && r.feasible) add(r.label, omenRouteSteps(r, 'normal'), r.guaranteedSides ? _T('стороны гарантированы') : _T('сторона случайна')); }
-        if (!routes.some(r => r.name === sr.best.label)) add(sr.best.label + _T(' (лучший по ресурсам)'), omenRouteSteps(sr.best, 'normal'), _T('рекомендация Omen Optimizer'));
+        for (const id of want) { const r = sr.ranked.find(x => x.id === id); if (r && r.feasible && routes.length < 3) add(r.label, omenRouteSteps(r, 'normal'), r.guaranteedSides ? _T('Моды точно лягут на нужные стороны.') : _T('На какую сторону ляжет мод — случайно.')); }
+        if (!routes.some(r => r.name === sr.best.label)) add(sr.best.label, omenRouteSteps(sr.best, 'normal'), _T('Тратит меньше всего сфер и Omen.'));
       }
       // Forgemark on the worst REPLACE candidate
       const cand = (an.quality || []).filter(q => q.replaceable).sort((a, b) => (a.score || 0) - (b.score || 0))[0];
@@ -245,19 +247,19 @@
       const mat = mats.find(f => f.grade === 'greater') || mats[0];
       // one Reforging per item: the open slots are filled before the bench (7.0.2)
       const fill = sr && sr.best && inp.free.Prefix + inp.free.Suffix > 0 ? omenRouteSteps(sr.best, 'normal') : [];
-      if (cand && mat) add((fill.length ? sr.best.label + ' + ' : '') + mat.name + ' + Reforging', [...fill, step('forgemark', { material: mat.id, target: cand.index, targetText: item.mods[cand.index].lines.join(' / ') }), step('reforge', {})], _T('точечное удаление «') + item.mods[cand.index].lines.join(' / ') + '»');
+      if (cand && mat) add((fill.length ? sr.best.label + ' + ' : '') + mat.name + ' + Reforging', [...fill, step('forgemark', { material: mat.id, target: cand.index, targetText: item.mods[cand.index].lines.join(' / ') }), step('reforge', {})], _T('Верстак заменит именно «') + item.mods[cand.index].lines.join(' / ') + '».');
       if (!inp || !(inp.free.Prefix + inp.free.Suffix)) {
         if (cand) {
           const side = item.mods[cand.index].side;
-          add((side === 'Prefix' ? 'Sinistral' : 'Dextral') + ' Erasure + Chaos', [step('chaos', { omens: [side === 'Prefix' ? 'omen-sinistral-erasure' : 'omen-dextral-erasure'] })], _T('случайное удаление на стороне ') + side);
-          add('Whittling + Chaos', [step('chaos', { omens: ['omen-whittling'] })], _T('удаляет мод с минимальным уровнем'));
+          add((side === 'Prefix' ? 'Sinistral' : 'Dextral') + ' Erasure + Chaos', [step('chaos', { omens: [side === 'Prefix' ? 'omen-sinistral-erasure' : 'omen-dextral-erasure'] })], _T('Уберёт один случайный ') + side + '.');
+          add('Whittling + Chaos', [step('chaos', { omens: ['omen-whittling'] })], _T('Уберёт мод с самым низким уровнем.'));
         }
       }
     } else if (an.canPlan) {
       for (const k of ['optimal', 'safe', 'high']) {
         const g = Calc.routeFromPlan(an.strategies[k], an);
         const steps = g.steps.filter(s => s.action).map(s => step(s.action.op, s.action.params));
-        if (steps.length) add(_T('План ') + k, steps, _T('фиксированный маршрут стратегии'));
+        if (steps.length) add(_T('План ') + { optimal: 'Optimal Craft', safe: 'Safe', high: 'High Investment' }[k], steps, _T('Шаги плана подряд, без изменений на ходу.'));
       }
     }
     return routes;
@@ -351,11 +353,14 @@
     const per = r => { const c = o && o.cost(r); return c === null || c === undefined || !(r.eGood > 0.005) ? null : (c + (o.stake || 0)) / r.eGood; };
     if (o && ok.every(r => o.cost(r) !== null) && ok.some(r => per(r) !== null)) {
       const b = ok.filter(r => per(r) !== null && (r.pLostKeep || 0) <= Math.min(...ok.map(x => x.pLostKeep || 0)) + 0.02).sort((x, y) => per(x) - per(y))[0];
-      if (b) return { best: b.id, text: _T('Дешевле всего за один сильный нужный мод: ') + b.id + ' «' + b.route + '» — ' + (Math.round(per(b) * 10) / 10) + ' Chaos' + (o.stake ? _T(' вместе с ценой предмета') : _T(' без цены предмета')) + _T('. Это Monte Carlo по весам сообщества, а не игровая вероятность.') };
+      if (b) return { best: b.id, why: X('Один сильний потрібний мод тут обходиться найдешевше: ', 'One strong wanted mod costs the least here: ') + (Math.round(per(b) * 10) / 10) + ' Chaos' + (o.stake ? X(' разом із ціною предмета.', ' with the price of the item.') : X('. Ціну самого предмета не враховано.', '. The price of the item itself is not counted.')), text: _T('Дешевле всего за один сильный нужный мод: ') + b.id + ' «' + b.route + '» — ' + (Math.round(per(b) * 10) / 10) + ' Chaos' + (o.stake ? _T(' вместе с ценой предмета') : _T(' без цены предмета')) + _T('. Это Monte Carlo по весам сообщества, а не игровая вероятность.') };
     }
     const score = r => (r.pRoute || 0) - 2 * (r.pLostKeep || 0) - 0.5 * (r.pFractJunk || 0);
-    const best = ok.slice().sort((a, b) => score(b) - score(a) || (a.resources.orbs + a.resources.omens + a.resources.bonesForgemarks) - (b.resources.orbs + b.resources.omens + b.resources.bonesForgemarks))[0];
-    return { best: best.id, text: _T('Модельная оценка: лучший маршрут — ') + best.id + ' «' + best.route + _T('» (нужный результат ') + pctx(best.pRoute) + _T(', потеря ценного мода ') + pctx(best.pLostKeep) + _T('). Это Monte Carlo по весам сообщества, а не игровая вероятность.') };
+    const load = r => r.resources.orbs + r.resources.omens + r.resources.bonesForgemarks, ranked = ok.slice().sort((a, b) => score(b) - score(a) || load(a) - load(b));
+    // 8.0.0: 9.6% against 9.4% in 2000 tries is noise, not a winner: among routes that cannot be told apart the one that uses less currency is better
+    const noise = (a, b) => 2 * Math.sqrt([a, b].reduce((t, r) => t + (r.pRoute || 0) * (1 - (r.pRoute || 0)) / r.trials, 0)), even = ranked.filter(r => r === ranked[0] || score(ranked[0]) - score(r) < noise(ranked[0], r));
+    const best = even.slice().sort((a, b) => load(a) - load(b))[0], alike = even.length > 1;
+    return { best: best.id, tie: alike, why: alike ? X('За шансом маршрути ', 'By their chances the routes ') + even.map(r => r.id).sort().join(', ') + X(' не відрізняються, а цей витрачає найменше.', ' are the same, and this one uses the least.') : X('Потрібний результат: ', 'The wanted result: ') + pctx(best.pRoute) + X(', втратити цінний мод: ', ', losing a valuable mod: ') + pctx(best.pLostKeep) + '.', text: _T('Модельная оценка: лучший маршрут — ') + best.id + ' «' + best.route + _T('» (нужный результат ') + pctx(best.pRoute) + _T(', потеря ценного мода ') + pctx(best.pLostKeep) + _T('). Это Monte Carlo по весам сообщества, а не игровая вероятность.') };
   }
 
   // ======================================================================= BATCH SIMULATOR
@@ -365,7 +370,7 @@
     const base = { goal, seed: opts.seed >>> 0, runs: Math.max(1, Math.min(1000000, opts.runs || 1000)), maxActions: opts.maxActions || 40, prices: opts.prices || {} };
     let cfg, label, deterministic = false, ids = [];
     if (strategy && strategy.kind === 'whatif') {
-      cfg = { mode: 'route', route: graphOf(strategy.route), maxActions: strategy.route.steps.length + 2 }; label = 'What-If ' + strategy.route.id + ': ' + strategy.route.name;
+      cfg = { mode: 'route', route: graphOf(strategy.route), maxActions: strategy.route.steps.length + 2 }; label = X('Маршрут ', 'Route ') + strategy.route.id + ': ' + strategy.route.name;
       ids = strategy.route.steps.flatMap(s => componentsOf(s.op, s.params));
     } else {
       const [mode, key] = String(strategy || 'plan:optimal').split(':');
@@ -475,7 +480,12 @@
     if (it) {
       if (it.rarity !== 'Rare') stateIssues.push(_T('Desecration работает только на Rare (сейчас ') + it.rarity + ').');
       if (it.flags && it.flags.corrupted) stateIssues.push(_T('Corrupted — Desecration невозможна.'));
-      if (it.mods.some(m => m.desecrated && m.family !== 'abyssal_mark')) stateIssues.push(_T('На предмете уже есть Desecrated-мод (один на предмет). Omen of Light + Annulment уберёт только его.'));
+      const old = it.mods.find(m => m.desecrated && m.family !== 'abyssal_mark');
+      if (old) {
+        // 8.0.0: with an open slot a mark in its place is the cheaper way to a second bone
+        const cap = Data.capacityFor(cls, 'Rare'), room = it.rarity === 'Rare' && cap && it.mods.length < cap.max, mark = !old.unrevealed && room && Data.forgeFor(cls, ilvl).some(f => f.kind === 'forgemark' && Emulator.check(it, 'forgemark', { material: f.id, target: old.index }).ok);
+        stateIssues.push(_T('На предмете уже есть Desecrated-мод (один на предмет). Omen of Light + Annulment уберёт только его.') + (mark ? ' ' + _T('Дешевле: если он не нужен, поставьте на него Forgemark. Пока есть свободный слот, предмет примет ещё одну кость.') : ''));
+      }
     }
     const sides = q.side ? [q.side] : SIDES;
     const present = new Set(it ? it.mods.map(m => m.group).filter(Boolean) : []);
@@ -510,85 +520,13 @@
       use: bothOpen === null ? 'conditional' : bothOpen, reason: bothOpen === null ? _T('Нужен, если на другой стороне тоже есть свободный слот.') : bothOpen ? _T('Обе стороны открыты — без Omen мод может уйти на другую сторону.') : _T('Другая сторона заполнена — Desecration и так попадёт в ') + side + _T('; Omen лишний.') });
     if (odds) omens.push({ id: 'omen-abyssal-echoes', name: nameOf('omen-abyssal-echoes'), use: odds.pIn3 > 0 && odds.pIn3 < 0.5, reason: odds.pIn3 > 0 ? _T('Повторный набор из 3 вариантов: модельно ') + pctx(odds.pIn3) + ' → ' + pctx(odds.pEchoes) + '.' : _T('Нужного мода нет в пуле — Echoes не поможет.') });
     omens.push({ id: 'omen-light', name: nameOf('omen-light'), use: !!(it && it.mods.some(m => m.desecrated && !m.unrevealed)), reason: it && it.mods.some(m => m.desecrated && !m.unrevealed) ? _T('На предмете уже есть Desecrated-мод: Omen of Light + Annulment удалит только его, затем можно повторить.') : _T('Нужен только для повторной попытки, когда Desecrated-мод уже есть.') });
-    for (const o of (Data.ABYSS_OMENS || []).filter(o => ['omen-sovereign', 'omen-liege', 'omen-blackblooded'].includes(o.id))) omens.push({ id: o.id, name: o.name, use: false, unavailable: true, reason: _T('Только оружие и бижутерия; эксклюзивные моды Личей не загружены — не предлагается.') });
+    for (const o of (Data.ABYSS_OMENS || []).filter(o => ['omen-sovereign', 'omen-liege', 'omen-blackblooded'].includes(o.id))) { const fits = Data.materialClass(cls) === 'Weapons' || /^(Rings|Amulets|Belts)$/.test(cls); omens.push({ id: o.id, name: o.name, use: fits ? 'conditional' : false, unavailable: !fits, reason: fits ? _T('Гарантирует один случайный мод своего лорда: ') + ({ 'omen-sovereign': 'Ulaman', 'omen-liege': 'Amanamu', 'omen-blackblooded': 'Kurgal' })[o.id] + '.' : _T('Действует только на оружие и украшения.') }); }
     return {
       itemClass: cls, baseType: q.baseType || null, itemLevel: ilvl, poolLoaded: !!pool, pool: pool ? pool.label : null, bones, recommendedBone: rec, mods, desired: desired || null, odds, omens, stateIssues,
       well: { options: Data.DESECRATION.revealOptions, rules: [_T('Desecration добавляет Unrevealed-мод; его нужно раскрыть в Well of Souls.'), _T('Предлагается ') + Data.DESECRATION.revealOptions + _T(' варианта, выбирается один. С Omen of Abyssal Echoes — один повторный набор, можно выбрать из любого набора.'), _T('Если на предмете 6/6, перед добавлением удаляется случайный мод той же стороны.'), _T('Реальные варианты известны только в игре — приложение их не выдумывает.')] },
       exclusivesNote: exclusive.size ? _T('Включены ') + exclusive.size + _T(' Desecrated-эксклюзивов (Amanamu / Kurgal / Ulaman) из данных клиента игры.') : Data.DESECRATION.exclusivesLoaded ? null : _T('Эксклюзивные Desecrated-моды Amanamu / Kurgal / Ulaman не загружены — показан общий пул базы.'),
       basis: Data.WEIGHT_MODEL.note
     };
-  }
-
-  // ======================================================================= MODIFIER EXPLORER
-  const TAG_FILTERS = {
-    defence: c => c === 'defence' || c === 'defence_utility', resistance: c => /^res_/.test(c), life: c => c === 'life' || c === 'regen', mana: c => c === 'mana',
-    movement: c => c === 'speed', attack_speed: c => c === 'speed_attack', crit: c => c === 'crit', elemental: (c, t) => c === 'damage' && /Fire|Cold|Lightning/i.test(t), physical: (c, t) => c === 'damage' && /Physical/i.test(t)
-  };
-  let _entries = null, _entriesKey = null;
-  function allEntries() {
-    const key = Object.keys(Data.POOLS).length + ':' + (Data.SNAPSHOT ? Data.SNAPSHOT.id : 'builtin');
-    if (_entries && _entriesKey === key) return _entries;
-    const rows = [];
-    for (const [pid, pool] of Object.entries(Data.POOLS)) if (!(Data.SNAPSHOT && pool.source !== 'repoe')) for (const f of pool.families) rows.push({ key: pid + ':' + f.id, poolId: pid, pool, family: f, itemClass: pool.itemClass, side: f.side, category: f.category, group: f.group, text: (Data.TEXT[f.id] || [f.id]).join(' / '), tiers: f.tiers });
-    const known = new Set(rows.map(r => r.family.id));
-    for (const g of Data.GENERIC || []) if (!known.has(g.family)) rows.push({ key: 'generic:' + g.family, poolId: null, pool: null, family: { id: g.family, group: g.family, side: g.side, category: g.category, tiers: [] }, itemClass: null, side: g.side, category: g.category, group: g.family, text: g.family.replace(/_/g, ' '), tiers: [] });
-    _entries = rows; _entriesKey = key;
-    return rows;
-  }
-  function essencesFor(familyId, cls) { return (Data.ESSENCES || []).filter(e => e.family === familyId && (!cls || (e.byClass && e.byClass[cls]))); }
-  function explore(f = {}) {
-    const q = (f.q || '').trim().toLowerCase();
-    let rows = allEntries();
-    if (f.itemClass) rows = rows.filter(r => !r.itemClass || r.itemClass === f.itemClass);
-    if (f.baseType) { const b = Data.ITEM_BASES[f.baseType]; rows = rows.filter(r => b ? r.poolId === b.pool : true); }
-    if (f.side) rows = rows.filter(r => r.side === f.side);
-    if (f.group) rows = rows.filter(r => r.group === f.group);
-    if (q) rows = rows.filter(r => (r.text + ' ' + r.family.id + ' ' + L(r.category) + ' ' + r.tiers.map(t => t.name).join(' ')).toLowerCase().includes(q));
-    if (f.tags && f.tags.length) rows = rows.filter(r => f.tags.some(t => TAG_FILTERS[t] && TAG_FILTERS[t](r.category, r.text)));
-    if (f.itemLevel) rows = rows.filter(r => !r.tiers.length || r.tiers.some(t => t.ilvl <= f.itemLevel));
-    if (f.tier) rows = rows.filter(r => r.tiers.some(t => t.tier === Number(f.tier) && (!f.itemLevel || t.ilvl <= f.itemLevel)));
-    if (f.desecrated) rows = rows.filter(r => r.pool && (Data.BONES || []).some(b => b.classes.includes(r.itemClass)));
-    if (f.fractured) rows = rows.filter(r => r.pool && (Data.FORGE_MATERIALS || []).some(m => m.kind === 'forgemark' && m.classes.includes(r.itemClass)));
-    if (f.crafted) rows = rows.filter(r => essencesFor(r.family.id, r.itemClass).length);
-    if (f.bloodforged) {
-      const bf = [];
-      for (const [pid, pool] of Object.entries(Data.POOLS)) for (const fam of (pool.specialFamilies && pool.specialFamilies.bloodforged) || []) if (!f.itemClass || pool.itemClass === f.itemClass) bf.push({ key: pid + ':bf:' + fam.id, poolId: pid, pool, family: fam, itemClass: pool.itemClass, side: fam.side, category: fam.category, group: fam.group, text: (fam.text || [fam.id]).join(' / '), tiers: fam.tiers });
-      rows = bf;
-    }
-    // Without a base filter the same family repeats in every base pool of a class: show it once per class.
-    if (!f.baseType) { const seen = new Set(); rows = rows.filter(r => { const k = (r.itemClass || '') + '|' + r.family.id + '|' + r.tiers.length; if (seen.has(k)) return false; seen.add(k); return true; }); }
-    return {
-      rows: rows.map(r => ({ key: r.key, family: r.family.id, side: r.side, category: r.category, categoryLabel: L(r.category), text: r.text, itemClass: r.itemClass, pool: r.pool ? r.pool.label : null,
-        tiers: r.tiers.length, tiersAtIlvl: f.itemLevel ? r.tiers.filter(t => t.ilvl <= f.itemLevel).length : r.tiers.length, minIlvl: r.tiers.length ? Math.min(...r.tiers.map(t => t.ilvl)) : null, maxIlvl: r.tiers.length ? Math.max(...r.tiers.map(t => t.ilvl)) : null, loaded: !!r.pool })),
-      note: f.bloodforged ? (rows.length ? _T('Bloodforged-моды (домен conquerors в данных клиента) — получаются только через Bloodvial + Reforging.') : _T('Bloodforged-пул в загруженных данных отсутствует.')) : null,
-      coverage: Data.SNAPSHOT ? _T('Данные RePoE (клиент игры): ') + Data.SNAPSHOT.bases + _T(' баз, ') + Data.SNAPSHOT.pools + _T(' пулов, снимок ') + Data.SNAPSHOT.id + '.' : _T('Полные тиры загружены для: ') + Object.values(Data.POOLS).map(p => p.label).join(', ') + _T('. Остальные классы — только распознаваемые шаблоны (без тиров).')
-    };
-  }
-  function modCard(key, ctx = {}) {
-    let r = allEntries().find(x => x.key === key);
-    if (!r && /:bf:/.test(key)) { const [pid, , fid] = key.split(':'); const pool = Data.POOLS[pid]; const fam = pool && ((pool.specialFamilies || {}).bloodforged || []).find(x => x.id === fid); if (fam) r = { key, poolId: pid, pool, family: fam, itemClass: pool.itemClass, side: fam.side, category: fam.category, group: fam.group, text: (fam.text || [fam.id]).join(' / '), tiers: fam.tiers, bloodforged: true }; }
-    if (!r) return null;
-    const cls = r.itemClass;
-    const ilvl = ctx.itemLevel || null;
-    const tiers = r.tiers.map(t => ({ tier: t.tier, name: t.name, ilvl: t.ilvl, ranges: t.ranges, atIlvl: !ilvl || t.ilvl <= ilvl }));
-    const how = [];
-    if (r.pool) {
-      const grade = (min) => tiers.filter(t => t.ilvl >= min && t.atIlvl).map(t => 'T' + t.tier);
-      how.push({ method: 'Regular Currency', available: true, detail: _T('Transmutation / Augmentation / Regal / Alchemy / Exalted / Chaos могут добавить мод случайно. Greater Exalted/Regal (уровень ≥35): ') + (grade(35).join(', ') || _T('нет тиров')) + '. Perfect (≥50): ' + (grade(50).join(', ') || _T('нет тиров')) + '.', components: ['exalted', 'greater-exalted', 'perfect-exalted', 'chaos', 'regal'] });
-      how.push({ method: 'Omen-assisted Craft', available: true, detail: (r.side === 'Prefix' ? 'Omen of Sinistral Exaltation / Coronation' : 'Omen of Dextral Exaltation / Coronation') + _T(' направляют мод в ') + r.side + _T('; Omen of Greater Exaltation добавляет два мода за один Exalted Orb.'), components: [r.side === 'Prefix' ? 'omen-sinistral-exaltation' : 'omen-dextral-exaltation', 'omen-greater-exaltation'] });
-      const ess = essencesFor(r.family.id, cls);
-      how.push({ method: 'Essence', available: ess.length > 0, detail: ess.length ? ess.map(e => e.name + ' (' + e.byClass[cls].join('–') + ', ' + e.on + ')').join('; ') : _T('Для этого класса нет Essence с этим модом.'), components: ess.map(e => e.id) });
-      const bones = (Data.BONES || []).filter(b => b.classes.includes(cls));
-      how.push({ method: 'Desecration (Abyss)', available: bones.length > 0, detail: bones.length ? bones.map(b => b.name + (b.minModLevel ? _T(' (уровень ≥') + b.minModLevel + ')' : '') + (b.maxItemLevel ? ' (iLvl ≤' + b.maxItemLevel + ')' : '')).join(', ') + _T(' → Reveal в Well of Souls: мод может оказаться среди 3 вариантов (не гарантировано).') : _T('Нет кости для этого класса.'), components: bones.map(b => b.id) });
-      const forge = (Data.FORGE_MATERIALS || []).filter(m => m.kind === 'forgemark' && m.classes.includes(cls));
-      how.push({ method: 'Forgemark / Reforging', available: forge.length > 0, detail: forge.length ? forge.map(m => m.name + (m.minModLevel ? _T(' (уровень ≥') + m.minModLevel + ')' : '')).join(', ') + _T(' → случайный Fractured-мод той же стороны; этот мод возможен, но не гарантирован.') : _T('Нет материала для этого класса.'), components: forge.map(m => m.id) });
-      how.push({ method: 'Bloodforged', available: false, detail: _T('Bloodforged-пул не опубликован — способ не подтверждён.'), components: [] });
-    } else how.push({ method: '—', available: false, detail: _T('Пул этого класса не загружен: тиры, требования и способы получения неизвестны. Мод только распознаётся парсером.'), components: [] });
-    const bases = r.pool ? Object.values(Data.ITEM_BASES).filter(b => b.pool === r.poolId).map(b => b.name) : [];
-    const src = r.pool ? Data.SOURCES[r.pool.source] : null;
-    return { key, title: r.text, family: r.family.id, side: r.side, category: r.category, categoryLabel: L(r.category), group: r.group, tags: [r.category, r.group, r.side].filter(Boolean),
-      itemClass: cls, pool: r.pool ? r.pool.label : null, tiers, spawnWeight: r.pool && r.pool.weightsAvailable ? _T('см. источник') : _T('Не опубликован (Unknown)'), compatibleBases: bases, howToGet: how,
-      source: src ? { name: src.name, url: src.url } : { name: _T('Шаблон распознавания парсера'), url: null }, version: Data.GAME_VERSION, snapshot: Data.DATA_SNAPSHOT };
   }
 
   // ======================================================================= CRAFT PLAN EXPORT
@@ -603,7 +541,7 @@
       o.route.steps.forEach((s, i) => {
         const comps = componentsOf(s.op, s.params).map(id => ({ id, name: nameOf(id), icon: iconOf(id), type: typeOf(id), qty: 1 }));
         comps.forEach(c => addTot(c.id, 1));
-        steps.push({ n: i + 1, title: s.label || stepLabel(s.op, s.params), action: s.label || stepLabel(s.op, s.params), components: comps, reason: o.route.why || _T('Маршрут из What-If Simulator.'), expected: _T('Случайный результат'), risk: '—', random: s.op !== 'forgemark', alternatives: [], probability: { kind: 'unknown', text: _T('Игровая вероятность неизвестна') } });
+        steps.push({ n: i + 1, title: s.label || stepLabel(s.op, s.params), action: s.label || stepLabel(s.op, s.params), components: comps, reason: o.route.why || _T('Вы выбрали этот маршрут сами.'), expected: _T('Случайный результат'), risk: '—', random: s.op !== 'forgemark', alternatives: [], probability: { kind: 'unknown', text: _T('Игровая вероятность неизвестна') } });
       });
     } else for (const s of plan.steps) {
       const d = A.describeStep(s, an);
@@ -620,7 +558,7 @@
       format: 'poe2-crafting-lab/plan', formatVersion: 1, app: 'PoE2 Crafting Lab', createdAt: o.now || new Date().toISOString(),
       database: { game: Data.GAME_VERSION, snapshot: Data.DATA_SNAPSHOT, dataset: o.dataset || Data.GAME_VERSION },
       revision: rev ? { id: rev.id, seq: rev.seq, fingerprint: rev.fingerprint } : null,
-      strategy: o.route ? 'What-If: ' + o.route.name : (A.STRATEGY_META[plan.strategy] ? A.STRATEGY_META[plan.strategy].name : plan.strategy),
+      strategy: o.route ? X('Свій маршрут: ', 'Own route: ') + o.route.name : (A.STRATEGY_META[plan.strategy] ? A.STRATEGY_META[plan.strategy].name : plan.strategy),
       item: { name: it.name, baseType: it.baseType, itemClass: it.itemClass, itemLevel: it.itemLevel, rarity: it.rarity, counts: { current: it.counts.explicit, max: it.counts.max, prefixes: it.counts.prefixes + '/' + it.counts.maxPrefixes, suffixes: it.counts.suffixes + '/' + it.counts.maxSuffixes },
         mods: it.mods.map((m, i) => ({ side: m.side, text: m.lines.join(' / '), tier: m.tier, quality: ((an.quality || []).find(q => q.index === i) || {}).rec || null, fractured: !!m.fractured, crafted: !!m.crafted, desecrated: !!m.desecrated })) },
       target: tv,
@@ -723,7 +661,7 @@
     coach, coachCheck, continueVsRestart, summaryOf, targetSummary,
     presetRoutes, runWhatIf, compareWhatIf, componentsOf, stepLabel, graphOf, strategyFamily,
     batchConfig, batchState, batchRun, batchSummary, estimateTime,
-    abyssFind, pInDraws, explore, modCard, TAG_FILTERS,
+    abyssFind, pInDraws,
     exportPlan, planHTML, planLines, pdfFromJpegs,
     nameOf, iconOf, typeOf, mix
   };

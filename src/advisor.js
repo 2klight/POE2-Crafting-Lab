@@ -347,7 +347,7 @@
         d.title = 'REVEAL AT THE WELL OF SOULS';
         d.action = _T('Поместите предмет в Well of Souls и нажмите Reveal.') + (step.echoes ? _T(' Перед этим активируйте Omen of Abyssal Echoes: если все 3 варианта плохие, перебросьте набор один раз — выбирать можно из обоих наборов.') : '') + _T(' Выберите ОДИН вариант.');
         const picks = abyssPickList(an, step);
-        d.reason = _T('Desecration не завершена, пока не выбран вариант. ') + (picks.length ? _T('Лучшие варианты (') + step.side + _T(', по порядку): ') + picks.join('; ') + '.' : wanted.length ? _T('Выбирайте в порядке приоритета: ') + list(wanted) + '.' : _T('Выбирайте вариант с наибольшей пользой для профиля.')) + (step.corrupted ? _T(' Предмет Corrupted: Reveal допускается, другие изменения — нет.') : '');
+        d.reason = _T('Desecration не завершена, пока не выбран вариант. ') + (step.sideGuess ? _T('В тексте предмета не видно, Prefix это или Suffix, поэтому сторона здесь — предположение. ') : '') + (picks.length ? _T('Лучшие варианты (') + step.side + _T(', по порядку): ') + picks.join('; ') + '.' : wanted.length ? _T('Выбирайте в порядке приоритета: ') + list(wanted) + '.' : _T('Выбирайте вариант с наибольшей пользой для профиля.')) + (step.corrupted ? _T(' Предмет Corrupted: Reveal допускается, другие изменения — нет.') : '');
         d.expected = _T('Unrevealed-мод станет выбранным Desecrated ') + step.side + ' (' + stateText(step.after) + ').';
         d.risk = _T('Варианты случайны; нужный может не выпасть.') + (Data.DESECRATION.exclusivesLoaded ? '' : _T(' В базе только обычный пул: эксклюзивные Amanamu/Kurgal/Ulaman-варианты могут встретиться в игре, но здесь не перечислены.'));
         d.riskLevel = 'medium';
@@ -382,6 +382,14 @@
           break;
         }
         if (step.bench && step.bench.better > 0) d.reason = _T('Этот мод слабее того, что в среднем даёт верстак. Шанс получить заметно лучший: ≈ ') + Math.round(step.bench.better * 100) + _T('% (оценка по весам сообщества). ') + d.reason;
+        if (step.freesBone) {
+          d.title = _T('Сначала: ') + d.title;
+          d.action += ' ' + _T('Метка освободит предмет для второй кости: её применяем следующим шагом.');
+          d.reason = _T('Этот мод из Abyss предмету не нужен, а второй кости он мешает: на предмете может быть только один такой мод. Метка встаёт на его место, поэтому в свободный слот можно применить ещё одну кость и снова выбрать мод из трёх.') + (step.bench && step.bench.better > 0 ? ' ' + _T('Сама метка потом даст новый мод: шанс получить заметно лучший ≈ ') + Math.round(step.bench.better * 100) + '%.' : '');
+          d.failures = [_T('Вторая кость безопасна, только пока есть свободный слот: на полном предмете она сначала убирает случайный мод, и это может быть метка.')];
+          d.next = _T('Примените кость в свободный слот. Перековку оставьте на самый конец.');
+          break;
+        }
         if (step.beforePendingReforge) { d.title = _T('До Reforging: ') + d.title; d.reason = _T('На предмете уже есть Forgemark. Меток можно поставить сколько угодно, но Reforging — один раз на предмет, и после него (Fractured-мод) новые Forgemark невозможны. Поэтому ненужный мод отмечается сейчас, а не убирается потом дорогими Omen.'); }
         break;
       }
@@ -393,7 +401,8 @@
         d.expected = stateText(step.after) + _T('. Маркеры превратятся в моды; Reforging — один раз на предмет.');
         { const b = step.marks.map(m => (an.quality || []).find(q => q.index === m.index && m.marker === 'forgemark')).map(q => q && q.factors && q.factors.bench).filter(Boolean);
           if (b.length > 1) d.expected += _T(' Хотя бы один из отмеченных модов станет заметно лучше: ≈ ') + Math.round((1 - b.reduce((p, x) => p * (1 - x.better), 1)) * 100) + _T('% (оценка).'); }
-        d.risk = step.marks.some(m => m.marker === 'bloodmark') ? _T('Bloodforged-пул в базе не загружен — исход покажет игра.') : step.random ? _T('Результат Forgemark случаен (из обычного пула).') : _T('Детерминированно: повышение Tier.');
+        const blood = (an.pool && an.pool.specialFamilies && an.pool.specialFamilies.bloodforged) || [];
+        d.risk = step.marks.some(m => m.marker === 'bloodmark') ? (blood.length ? _T('Выпадет один случайный Bloodforged-мод. Всего их здесь: ') + blood.length + '.' : _T('Bloodforged-пул в базе не загружен — исход покажет игра.')) : step.random ? _T('Результат Forgemark случаен (из обычного пула).') : _T('Детерминированно: повышение Tier.');
         d.riskLevel = step.random ? 'medium' : 'low';
         d.failures = [_T('Нецелевой Fractured-мод: он останется навсегда; план покажет Best Available или другие способы для свободных слотов.')];
         d.next = _T('Вставьте предмет после Reforging — приложение распознает Fractured / Bloodforged моды.');

@@ -258,7 +258,7 @@ test('TEST H — What-If compares several routes, each on its own copy; the real
   const routes = Tools.presetRoutes(it, an);
   assert.ok(routes.length >= 3, 'got ' + routes.map(r => r.name).join(' | '));
   const names = routes.map(r => r.name).join(' | ');
-  assert.ok(/Greater \+ Exalted/.test(names) && /Greater \+ Dextral/.test(names) && /Reforging/.test(names), names);
+  assert.ok(/^План с главного экрана/.test(names) && /Greater \+ Exalted/.test(names) && /Reforging/.test(names) && routes.length <= 4, names); // 8.0.0: the plan itself is the first route
   const res = routes.map(r => Tools.runWhatIf(it, an, r, { trials: 400, seed: 7 }));
   assert.equal(JSON.stringify(Emulator.serialize(it)), before, 'Current Item untouched');
   for (const r of res) { assert.equal(r.trials, 400); assert.equal(r.gameProbability, 'unknown'); assert.ok(r.pRoute !== null && r.appear.length); }
@@ -314,25 +314,18 @@ test('TEST J — Abyss Mod Finder: bone by item class, item level and pool', () 
   assert.equal(res.omens.find(o => /necromancy/.test(o.id)).use, false);
   assert.ok(res.well.rules.some(t => /выдумывает/.test(t)));
 });
-test('TEST K — Modifier Explorer: search by base, tier and requirements; card shows how to get', () => {
-  const all = Tools.explore({ baseType: 'Faithful Leggings' });
-  const flPool = Data.pool(Data.ITEM_BASES['Faithful Leggings'].pool);
-  assert.equal(all.rows.filter(r => r.loaded).length, flPool.families.length);
-  const res = Tools.explore({ baseType: 'Faithful Leggings', tags: ['resistance'], side: 'Suffix' });
-  assert.deepEqual(res.rows.map(r => r.family).sort(), ['chaos_res', 'cold_res', 'fire_res', 'lightning_res']);
-  const t1 = Tools.explore({ baseType: 'Faithful Leggings', tier: 1, itemLevel: 70 });
-  assert.ok(!t1.rows.some(r => r.family === 'fire_res'), 'Fire T1 needs iLvl 82');
-  assert.ok(Tools.explore({ q: 'movement' }).rows.some(r => r.family === 'movement_speed'));
-  const bfCount = Object.values(Data.POOLS).reduce((t, p) => t + ((p.specialFamilies && p.specialFamilies.bloodforged) || []).length, 0);
-  assert.equal(Tools.explore({ bloodforged: true }).rows.length > 0, bfCount > 0, 'Bloodforged rows only from loaded data');
-  assert.ok(Tools.explore({ crafted: true, baseType: 'Faithful Leggings' }).rows.some(r => r.family === 'life_flat'));
-  const card = Tools.modCard(Data.ITEM_BASES['Faithful Leggings'].pool + ':fire_res', { itemLevel: 81 });
-  assert.equal(card.tiers.length, 8); assert.ok(card.tiers[0].ilvl === 82 && !card.tiers[0].atIlvl);
-  assert.ok(/Unknown/.test(card.spawnWeight)); assert.ok(card.compatibleBases.includes('Faithful Leggings'));
-  const methods = card.howToGet.map(h => h.method);
-  for (const m of ['Regular Currency', 'Omen-assisted Craft', 'Essence', 'Desecration (Abyss)', 'Forgemark / Reforging']) assert.ok(methods.includes(m), m);
-  assert.equal(card.howToGet.find(h => h.method === 'Bloodforged').available, false, 'unavailable method is not shown as working');
-  assert.ok(card.source.url && card.version === Data.GAME_VERSION);
+test('TEST K — Mod database (8.0.0): by base, level and requirements; the card shows how to get a mod', () => {
+  for (const m of ['i18n-dict.js', 'i18n.js', 'knowledge.js', 'odds.js', 'moddb.js']) require(path.join(__dirname, '..', 'src', m)); const DB = globalThis.PCL.ModDB;
+  const at = DB.place(item('Rare', [MS])), all = DB.rows('Boots', at.kind), pool = Data.pool(Data.ITEM_BASES['Faithful Leggings'].pool);
+  assert.equal(all.filter(r => r.src === 'base').length, pool.families.length);
+  const res = all.filter(r => r.src === 'base' && DB.match(r, DB.parse('resistance')));
+  assert.deepEqual(res.map(r => r.family).sort(), ['chaos_res', 'cold_res', 'fire_res', 'lightning_res']); assert.ok(res.every(r => r.side === 'Suffix'));
+  const fire = all.find(r => r.family === 'fire_res'); assert.ok(DB.open(fire, 70).every(t => t.tier > 1), 'Fire T1 needs iLvl 82'); assert.equal(DB.best(fire, 82).tier, 1);
+  assert.ok(all.some(r => r.family === 'movement_speed' && DB.match(r, DB.parse('movement'))));
+  assert.ok(all.filter(r => r.src === 'base' && /res$/.test(r.family) && r.ess.length).length >= 3, 'Essences give resistances');
+  const card = DB.card(fire, { ilvl: 81 }); assert.equal(fire.tiers.length, 8); assert.equal(fire.tiers[0].ilvl, 82);
+  const ids = card.how.map(h => h.id); for (const m of ['orb', 'essence', 'abyss', 'bench']) assert.ok(ids.includes(m), m); assert.ok(!ids.includes('blood'), 'an ordinary mod is not said to come from a Bloodvial');
+  assert.ok(card.how.find(h => h.id === 'orb').odds.every(o => o.p.lo <= o.p.hi && o.p.hi < 1), 'an estimate, never a promise');
 });
 test('TEST L — Craft Plan Export: full plan with icons, warnings, database version, date; JSON / HTML / PDF', () => {
   const it = item('Rare', [MS, LIFE, INC, COLD, FIRE, REGEN]);

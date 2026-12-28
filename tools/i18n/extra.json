@@ -1240,8 +1240,8 @@
   "Item recognised (changes do not affect crafting)."
  ],
  "Предмет распознан · ревизия #": [
-  "Предмет розпізнано · ревізія #",
-  "Item recognised · revision #"
+  "Предмет розпізнано · вставка #",
+  "Item recognised · paste #"
  ],
  "Предмет распознан": [
   "Предмет розпізнано",
@@ -4224,8 +4224,8 @@
   "). The result is a <b>Simulation Estimate</b> on community weights, not the in-game probability.</p>"
  ],
  "ревизия #": [
-  "ревізія #",
-  "revision #"
+  "вставка #",
+  "paste #"
  ],
  "» как выполненный. Coach не переходит к следующему шагу по одному нажатию кнопки: вставьте предмет из игры (Ctrl+Alt+C) ниже — результат будет проверен.</div>": [
   "» як виконаний. Coach не переходить до наступного кроку за одним натисканням кнопки: вставте предмет із гри (Ctrl+Alt+C) нижче — результат буде перевірено.</div>",
@@ -5238,5 +5238,365 @@
  "Форма открыта в браузере. Сохраните файл отчёта, перетащите его в последнее поле и нажмите Create.": [
   "Форму відкрито в браузері. Збережіть файл звіту, перетягніть його в останнє поле й натисніть Create.",
   "The form is open in your browser. Save the report file, drag it into the last field and press Create."
+ ],
+ "Все тиры этого мода и как его получить": [
+  "Усі тири цього мода і як його отримати",
+  "Every tier of this mod and how to get it"
+ ],
+ "Все моды этого вида": [
+  "Усі моди цього виду",
+  "Every mod of this type"
+ ],
+ "Что может быть на каждом предмете: числа, тиры и как это получить.": [
+  "Що може бути на кожному предметі: числа, тири і як це отримати.",
+  "What every item can have: values, tiers and how to get it."
+ ],
+ "Тоже хорошо: ": [
+  "Теж добре: ",
+  "Good too: "
+ ],
+ "шанс, что среди трёх вариантов будет что-то полезное": [
+  "шанс, що серед трьох варіантів буде щось корисне",
+  "chance that something useful is among the three options"
+ ],
+ " — лучший из них: ": [
+  " — найкращий із них: ",
+  " — the best of them: "
+ ],
+ "что-то полезное среди трёх, ": [
+  "щось корисне серед трьох, ",
+  "something useful among the three, "
+ ],
+ " — лучшее": [
+  " — найкраще",
+  " — the best one"
+ ],
+ "что-то полезное": [
+  "щось корисне",
+  "something useful"
+ ],
+ "Вы выбрали этот маршрут сами.": [
+  "Ви вибрали цей маршрут самі.",
+  "You chose this route yourself."
+ ],
+ "Вы идёте по своему маршруту ": [
+  "Ви йдете своїм маршрутом ",
+  "You are on your own route "
+ ],
+ "Вернуться к обычному плану": [
+  "Повернутися до звичайного плану",
+  "Back to the ordinary plan"
+ ],
+ "Снова обычный план": [
+  "Знову звичайний план",
+  "The ordinary plan is back"
+ ],
+ "Вставьте обновлённый предмет из игры (Ctrl+Alt+C → Ctrl+V): результат проверится сам": [
+  "Вставте оновлений предмет із гри (Ctrl+Alt+C → Ctrl+V): результат перевіриться сам",
+  "Paste the updated item from the game (Ctrl+Alt+C → Ctrl+V): the result is checked for you"
+ ],
+ " — шаг ": [
+  " — крок ",
+  " — step "
+ ],
+ "<p class=\"muted\">* Оценка по весам модов, которые измерило сообщество, а не игровая вероятность.": [
+  "<p class=\"muted\">* Оцінка за вагами модів, які виміряла спільнота, а не ігрова ймовірність.",
+  "<p class=\"muted\">* An estimate from the mod weights the community measured, not a game probability."
+ ],
+ "Вставьте обновлённый предмет": [
+  "Вставте оновлений предмет",
+  "Paste the updated item"
+ ],
+ "Стратегия": [
+  "Стратегія",
+  "Strategy"
+ ],
+ "Запустить": [
+  "Запустити",
+  "Run"
+ ],
+ "Стоп": [
+  "Стоп",
+  "Stop"
+ ],
+ "Сбросить": [
+  "Скинути",
+  "Reset"
+ ],
+ "Этот Omen заменяет все моды нераскрытыми и делает предмет Corrupted: такой итог симулятор не считает.": [
+  "Цей Omen замінює всі моди нерозкритими й робить предмет Corrupted: такого результату симулятор не рахує.",
+  "This Omen turns every mod into an unrevealed one and Corrupts the item: the simulator does not count such a result."
+ ],
+ "Omen лорда гарантирует один случайный мод своего лорда, но игра не говорит, как заполняются другие варианты. Симулятор этот шаг не считает.": [
+  "Omen лорда гарантує один випадковий мод свого лорда, але гра не каже, як заповнюються інші варіанти. Симулятор цей крок не рахує.",
+  "The Omen of a lord guarantees one random mod of that lord, but the game does not say how the other options are filled. The simulator does not count this step."
+ ],
+ "Выпадет один случайный Bloodforged-мод. Всего их здесь: ": [
+  "Випаде один випадковий Bloodforged-мод. Усього їх тут: ",
+  "One random Bloodforged mod will come up. There are this many here: "
+ ],
+ "Гарантирует один случайный мод своего лорда: ": [
+  "Гарантує один випадковий мод свого лорда: ",
+  "Guarantees one random mod of its lord: "
+ ],
+ "Действует только на оружие и украшения.": [
+  "Діє лише на зброю й прикраси.",
+  "Works only on weapons and jewellery."
+ ],
+ "работает": [
+  "працює",
+  "Active"
+ ],
+ "занята": [
+  "зайнята",
+  "Taken"
+ ],
+ "не работает": [
+  "не працює",
+  "Not registered"
+ ],
+ "только здесь": [
+  "лише в цьому вікні",
+  "This window only"
+ ],
+ "Вернуть стандартную": [
+  "Повернути стандартну",
+  "Reset to default"
+ ],
+ "Сохранить": [
+  "Зберегти",
+  "Save"
+ ],
+ "Отмена": [
+  "Скасувати",
+  "Cancel"
+ ],
+ "Сбросить настройки": [
+  "Скинути налаштування",
+  "Reset settings"
+ ],
+ "данные игры: ": [
+  "дані гри: ",
+  "game data: "
+ ],
+ ", предметов в базе: ": [
+  ", предметів у базі: ",
+  ", items in the database: "
+ ],
+ " (встроенный набор, полный пул только у Str/Int Boots)": [
+  " (вбудований набір, повний пул лише у Str/Int Boots)",
+  " (built-in set, full pool only for Str/Int Boots)"
+ ],
+ "<div class=\"empty\">Сначала вставьте предмет на основном экране — инструмент работает с текущей ревизией.<br><button class=\"btn\" data-act=\"back\">← К текущему предмету</button></div>": [
+  "<div class=\"empty\">Спочатку вставте предмет: ця сторінка працює з ним.<br><button class=\"btn\" data-act=\"back\">← До вставки предмета</button></div>",
+  "<div class=\"empty\">Paste an item first: this page works with it.<br><button class=\"btn\" data-act=\"back\">← To the item</button></div>"
+ ],
+ " · отпечаток <code>": [
+  " · код <code>",
+  " · code <code>"
+ ],
+ "<div class=\"banner same\"><b>Повторная проверка выполнена</b>Вставлен тот же предмет (отпечаток совпадает): изменений нет, анализ пересчитан заново.</div>": [
+  "<div class=\"banner same\"><b>Предмет не змінився</b>Ви вставили той самий предмет. План перераховано.</div>",
+  "<div class=\"banner same\"><b>The item has not changed</b>You pasted the same item. The plan has been recalculated.</div>"
+ ],
+ "Зелёные — разрешены правилами для текущей ревизии, серые — с причиной. Divine Orb здесь — только расширенная числовая оптимизация, не шаг плана.": [
+  "Зелені можна застосувати до цього предмета зараз, біля сірих сказано, чому ні. Divine Orb лише перекидає числа і до плану не входить.",
+  "The green ones can be used on this item now; the grey ones say why not. A Divine Orb only rerolls the numbers and is not part of the plan."
+ ],
+ "Отпечаток": [
+  "Код стану",
+  "State code"
+ ],
+ "Отметьте две ревизии.": [
+  "Позначте дві вставки.",
+  "Tick two pastes."
+ ],
+ "</b> · ревизия #": [
+  "</b> · вставка #",
+  "</b> · paste #"
+ ],
+ "Шаг подтверждён по реальному предмету (ревизия #": [
+  "Крок підтверджено за реальним предметом (вставка #",
+  "Step confirmed by the real item (paste #"
+ ],
+ " · ревизия #": [
+  " · вставка #",
+  " · paste #"
+ ],
+ "<div class=\"cs-wrong\"><div class=\"sectionlabel\">Разбор результата · ревизия #": [
+  "<div class=\"cs-wrong\"><div class=\"sectionlabel\">Розбір результату · вставка #",
+  "<div class=\"cs-wrong\"><div class=\"sectionlabel\">Result review · paste #"
+ ],
+ "<div class=\"notice inline\">Каждый маршрут считается на <b>собственной копии</b> предмета ревизии #": [
+  "<div class=\"notice inline\">Кожен маршрут рахується на <b>власній копії</b> предмета вставки #",
+  "<div class=\"notice inline\">Each route runs on <b>its own copy</b> of the item at paste #"
+ ],
+ "<div class=\"sectionlabel\">Сравнение маршрутов · ревизия #": [
+  "<div class=\"sectionlabel\">Порівняння маршрутів · вставка #",
+  "<div class=\"sectionlabel\">Route comparison · paste #"
+ ],
+ "<div class=\"notice inline\">Массовая симуляция на <b>копиях</b> предмета ревизии #": [
+  "<div class=\"notice inline\">Масова симуляція на <b>копіях</b> предмета вставки #",
+  "<div class=\"notice inline\">Batch simulation on <b>copies</b> of the item at paste #"
+ ],
+ "<div class=\"notice err inline\">Основной предмет изменился (сейчас ревизия #": [
+  "<div class=\"notice err inline\">Основний предмет змінився (зараз вставка #",
+  "<div class=\"notice err inline\">The main item has changed (now paste #"
+ ],
+ "). Результаты ниже относятся к ревизии #": [
+  "). Результати нижче стосуються вставки #",
+  "). The results below refer to paste #"
+ ],
+ "<p class=\"muted\">Ревизия #": [
+  "<p class=\"muted\">Вставка #",
+  "<p class=\"muted\">Paste #"
+ ],
+ "Ревизия <b>#": [
+  "Вставка <b>#",
+  "Paste <b>#"
+ ],
+ "<br>Текущим остаётся предыдущее состояние (ревизия #": [
+  "<br>Поточним залишається попередній стан (вставка #",
+  "<br>The previous state remains current (paste #"
+ ],
+ ">Redo</button><button class=\"btn ghost\" id=\"emuReset\">Сбросить к ревизии #": [
+  ">Redo</button><button class=\"btn ghost\" id=\"emuReset\">Скинути до вставки #",
+  ">Redo</button><button class=\"btn ghost\" id=\"emuReset\">Reset to paste #"
+ ],
+ "<p class=\"muted\">Прогон крафта до цели 6/6 много раз на виртуальных копиях предмета (ревизия #": [
+  "<p class=\"muted\">Прогін крафту до цілі 6/6 багато разів на віртуальних копіях предмета (вставка #",
+  "<p class=\"muted\">Runs the craft to the 6/6 target many times on virtual copies of the item (paste #"
+ ],
+ "Ревизия": [
+  "Вставка",
+  "Paste"
+ ],
+ "Открыта ревизия #": [
+  "Відкрито вставку #",
+  "Opened paste #"
+ ],
+ "Загружена ревизия #": [
+  "Завантажено вставку #",
+  "Loaded paste #"
+ ],
+ " Посмотрите моды этой базы в «Базе модов».": [
+  " Подивіться моди цієї бази в «Базі модів».",
+  " See the mods of this base in the “Mod database”."
+ ],
+ "Сначала: ": [
+  "Спершу: ",
+  "First: "
+ ],
+ "Этот мод из Abyss предмету не нужен, а второй кости он мешает: на предмете может быть только один такой мод. Метка встаёт на его место, поэтому в свободный слот можно применить ещё одну кость и снова выбрать мод из трёх.": [
+  "Цей мод з Abyss предмету не потрібен, а другій кістці він заважає: на предметі може бути лише один такий мод. Мітка стає на його місце, тому у вільний слот можна застосувати ще одну кістку й знову вибрати мод із трьох.",
+  "The item does not need this Abyss mod, and it blocks a second bone: an item can hold only one such mod. The mark takes its place, so another bone can go into the open slot and you pick one of three mods again."
+ ],
+ "Сама метка потом даст новый мод: шанс получить заметно лучший ≈ ": [
+  "Сама мітка потім дасть новий мод: шанс отримати помітно кращий ≈ ",
+  "The mark itself gives a new mod later: the chance of a clearly better one is ≈ "
+ ],
+ "Вторая кость безопасна, только пока есть свободный слот: на полном предмете она сначала убирает случайный мод, и это может быть метка.": [
+  "Друга кістка безпечна, лише поки є вільний слот: на повному предметі вона спершу прибирає випадковий мод, і це може бути мітка.",
+  "A second bone is safe only while there is an open slot: on a full item it first removes a random mod, and that can be the mark."
+ ],
+ "Примените кость в свободный слот. Перековку оставьте на самый конец.": [
+  "Застосуйте кістку у вільний слот. Перековку залиште на самий кінець.",
+  "Use the bone on the open slot. Leave the reforge for the very end."
+ ],
+ "В тексте предмета не видно, Prefix это или Suffix, поэтому сторона здесь — предположение. ": [
+  "У тексті предмета не видно, Prefix це чи Suffix, тому сторона тут — припущення. ",
+  "The item text does not say whether this is a Prefix or a Suffix, so the side here is a guess. "
+ ],
+ "Шаги плана подряд, без изменений на ходу.": [
+  "Кроки плану підряд, без змін на ходу.",
+  "The steps of the plan in a row, with no changes on the way."
+ ],
+ "Сначала качество каталистом, затем Exalted с Omen of Catalysing Exaltation.": [
+  "Спершу якість каталістом, потім Exalted з Omen of Catalysing Exaltation.",
+  "First quality from a Catalyst, then an Exalted Orb with Omen of Catalysing Exaltation."
+ ],
+ "Моды точно лягут на нужные стороны.": [
+  "Моди точно ляжуть на потрібні сторони.",
+  "The mods are sure to land on the right sides."
+ ],
+ "На какую сторону ляжет мод — случайно.": [
+  "На який бік ляже мод — випадково.",
+  "Which side the mod lands on is random."
+ ],
+ "Тратит меньше всего сфер и Omen.": [
+  "Витрачає найменше сфер і Omen.",
+  "Uses the fewest Orbs and Omens."
+ ],
+ "Верстак заменит именно «": [
+  "Верстак замінить саме «",
+  "The bench replaces exactly «"
+ ],
+ "Уберёт мод с самым низким уровнем.": [
+  "Прибере мод з найнижчим рівнем.",
+  "Removes the mod with the lowest level."
+ ],
+ "Уберёт один случайный ": [
+  "Прибере один випадковий ",
+  "Removes one random "
+ ],
+ "сторону видно по свободным местам": [
+  "сторону видно за вільними місцями",
+  "the side follows from the open slots"
+ ],
+ "сторона определена по тексту": [
+  "сторону визначено за текстом",
+  "the side is read from the text"
+ ],
+ "сторона неизвестна": [
+  "сторона невідома",
+  "the side is not known"
+ ],
+ "ждёт перековки на верстаке Варрика": [
+  "чекає на перековку на верстаку Варріка",
+  "waits for the reforge at Varric's bench"
+ ],
+ "ждёт Reveal в Well of Souls": [
+  "чекає на Reveal у Well of Souls",
+  "waits for the Reveal at the Well of Souls"
+ ],
+ "метка": [
+  "мітка",
+  "mark"
+ ],
+ "Метка освободит предмет для второй кости: её применяем следующим шагом.": [
+  "Мітка звільнить предмет для другої кістки: її застосовуємо наступним кроком.",
+  "The mark frees the item for a second bone, which is the next step."
+ ],
+ "Дешевле: если он не нужен, поставьте на него Forgemark. Пока есть свободный слот, предмет примет ещё одну кость.": [
+  "Дешевше: якщо він не потрібен, поставте на нього Forgemark. Поки є вільний слот, предмет прийме ще одну кістку.",
+  "Cheaper: if you do not need it, put a Forgemark on it. While there is an open slot, the item takes another bone."
+ ],
+ "Курсы доступны в приложении для Windows (EXE): браузер не может запросить их сам.": [
+  "Курси доступні в застосунку для Windows (EXE): браузер не може запитати їх сам.",
+  "Prices are available in the Windows app (EXE): a browser cannot request them by itself."
+ ],
+ "Изменение цены": [
+  "Зміна ціни",
+  "Price change"
+ ],
+ "Изменение цены — за последние дни, в паре, которая указана после «/». Цены — ориентир рынка, а не гарантированная сумма.": [
+  "Зміна ціни — за останні дні, у парі, яку вказано після «/». Ціни — орієнтир ринку, а не гарантована сума.",
+  "The price change is for the last days, in the pair shown after “/”. Prices are a market guide, not a guaranteed sum."
+ ],
+ "База обновляется сама в приложении для Windows (EXE). Здесь используется встроенная проверенная база; крафт работает и без интернета.": [
+  "База оновлюється сама в застосунку для Windows (EXE). Тут використовується вбудована перевірена база; крафт працює і без інтернету.",
+  "The database updates by itself in the Windows app (EXE). Here the built-in checked database is used; crafting also works offline."
+ ],
+ "цены — в версии для Windows": [
+  "ціни — у версії для Windows",
+  "prices: in the Windows app"
+ ],
+ "глобальная клавиша работает в приложении для Windows; здесь — только пока окно активно": [
+  "глобальна клавіша працює в застосунку для Windows; тут — лише поки вікно активне",
+  "the global key works in the Windows app; here only while the window is active"
+ ],
+ "Цены берутся с poe.ninja: сайт обновляет их примерно раз в час, приложение само проверяет их каждые 15 минут.": [
+  "Ціни беруться з poe.ninja: сайт оновлює їх приблизно раз на годину, застосунок сам перевіряє їх кожні 15 хвилин.",
+  "Prices come from poe.ninja: the site updates them about once an hour, and the app checks them by itself every 15 minutes."
  ]
 }

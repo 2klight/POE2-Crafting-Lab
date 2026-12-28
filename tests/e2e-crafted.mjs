@@ -41,14 +41,14 @@ const plan1 = await page.$eval('#timeline .step:not(.done)', e => e.textContent)
 
 await paste(AFTER);
 const prog = await flat('#progress');
-check('TEST 1: new revision #2 created', /Ревізія #2/.test(await T('#revline')));
+check('TEST 1: new revision #2 created', /Вставка #2/.test(await T('#revline')));
 check('TEST 1: Current Item 3/6', /Current item 3\/6/i.test(prog), prog.slice(0, 60));
 check('TEST 1: Prefixes 1/3, Suffixes 2/3', /Prefixes 1\/3/i.test(prog) && /Suffixes 2\/3/i.test(prog));
 check('TEST 1: Crafted counter = 1', /Crafted · Fractured 1\/1 · 0/i.test(prog));
-check('TEST 1: Crafted Suffix shown as ONE modifier with CRAFT badge', await page.$$eval('#itemCard .modrow.craft', els => els.length === 1 && /\+32\(31-35\)% to Fire Resistance/.test(els[0].textContent) && /of the Volcano/.test(els[0].textContent)));
+check('TEST 1: Crafted Suffix shown as ONE modifier with CRAFT badge', await page.$$eval('#itemCard .modrow.craft', els => els.length === 1 && /\+32\(31[-–]35\)% to Fire Resistance/.test(els[0].textContent) && /of the Volcano/.test(els[0].textContent)));
 check('TEST 1: item card lists 3 explicit mods', (await page.$$('#itemCard .modrow')).length === 3);
 const banner = await flat('#banner');
-check('TEST 1: ADDED Crafted Suffix +32% Fire Resistance', /ADDED Crafted Suffix: \+32\(31-35\)% to Fire Resistance \(T3\)/.test(banner), banner.slice(0, 160));
+check('TEST 1: ADDED Crafted Suffix +32% Fire Resistance', /ADDED Crafted Suffix: \+32\(31[-–]35\)% to Fire Resistance \(T3\)/.test(banner), banner.slice(0, 160));
 check('TEST 1: PRESERVED Movement Speed and Cold Resistance', /PRESERVED.*30% increased Movement Speed.*Cold Resistance/.test(banner));
 check('TEST 1: nothing reported REMOVED', !/REMOVED/.test(banner));
 const plan2 = await page.$eval('#timeline .step:not(.done)', e => e.textContent);

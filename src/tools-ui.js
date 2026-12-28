@@ -14,6 +14,10 @@
   const $ = s => document.querySelector(s);
   const pct = p => p === null || p === undefined ? '—' : (p > 0 && p < 0.001 ? '<0.1%' : (Math.round(p * 1000) / 10) + '%');
   const num = v => v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined));
+  const X = (uk, en) => (root.PCL.I18N && root.PCL.I18N.lang === 'uk' ? uk : en); // 8.0.0: new texts carry both languages next to each other
+  const int = n => Number(n).toLocaleString(root.PCL.I18N ? root.PCL.I18N.locale() : undefined);
+  const plural = (n, one, few, many) => { const a = Math.abs(n) % 10, b = Math.abs(n) % 100; return int(n) + ' ' + (n % 1 ? few : a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many); };
+  const rollHTML = UI.rollHTML;
   const comp = id => ({ id, name: Tools.nameOf(id), icon: Tools.iconOf(id), type: Tools.typeOf(id), qty: 1 });
   const icons = ids => ids.map(id => UI.iconHTML(typeof id === 'string' ? comp(id) : id)).join('');
   const evalOpts = () => ({ labels: (() => { const o = {}; if (S.rev) for (const m of S.rev.item.mods) { const l = S.labels[UI.modKey(m)]; if (l) o[m.index] = l; } return o; })(), purpose: S.purpose, build: S.build, fillAll: S.fillAll, itemValueDivine: S.rev ? S.itemValue[S.rev.item.fingerprint] : undefined, itemValueChaos: S.rev ? S.itemChaos[S.rev.item.fingerprint] : undefined, optimizerMode: S.optMode,
@@ -28,8 +32,8 @@
     coach: { get title() { return U('nav.t.coach'); }, render: renderCoach },
     whatif: { get title() { return U('nav.t.whatif'); }, render: renderWhatIf },
     batch: { get title() { return U('nav.t.batch'); }, render: renderBatch },
-    abyss: { get title() { return U('nav.t.abyss'); }, render: renderAbyss },
-    explorer: { get title() { return U('nav.t.explorer'); }, render: renderExplorer },
+    abyss: { get title() { return U('nav.t.abyss'); }, render: () => root.PCL.AbyssUI.render(panel('abyss')) },
+    explorer: { get title() { return U('nav.t.explorer'); }, render: () => root.PCL.ModDBUI && root.PCL.ModDBUI.render(panel('explorer')) },
     export: { get title() { return U('nav.t.export'); }, render: renderExport },
     guides: { get title() { return U('g.title'); }, render: renderGuides },
     filters: { get title() { return U('nav.t.filters'); }, render: () => root.PCL.FiltersUI && root.PCL.FiltersUI.render(panel('filters')) },
@@ -43,9 +47,7 @@
     active: null,
     coach: { why: false, altShown: false, altIndex: 0, waiting: null, check: null, checkedRev: null, showWrong: false, showSeq: false },
     whatif: { routes: null, rev: null, results: null, resultsRev: null, trials: 2000, seed: 7, selected: null, confirm: false, running: false, editing: null },
-    batch: { strategy: 'plan:optimal', runs: 10000, seed: 12345, state: null, rev: null, running: false, worker: null, perRun: null, stale: false },
-    abyss: { q: null, linked: true },
-    explorer: { f: { q: '', itemClass: '', baseType: '', side: '', tier: '', itemLevel: '', group: '', tags: [], desecrated: false, fractured: false, crafted: false, bloodforged: false }, open: null },
+    batch: { strategy: 'plan:optimal', runs: 2000, seed: 12345, state: null, rev: null, running: false, worker: null, perRun: null, stale: false },
     export: { which: null, last: null },
     guides: { f: { q: '', cat: '', method: '', level: '', lang: '', patch: '', fav: false }, favs: (() => { try { return JSON.parse(localStorage.getItem('pcl-guide-favs') || '[]'); } catch (e) { return []; } })(), open: null, sandbox: null, confirm: false, whereCls: '' }
   };
@@ -62,14 +64,17 @@
     $('#wsTitle').textContent = TOOLS[tool].title;
     head();
     TOOLS[tool].render();
+    inNav();
     $('#workspace').scrollIntoView({ block: 'start' });
   }
+  /** On a narrow window the menu is one scrolling row: the page you are on stays in sight. */
+  function inNav() { const nav = $('#toolsNav'), on = nav && nav.querySelector('.tnbtn.on'); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2; }
   function close(toItem) {
     T.active = null;
     document.querySelector('.shell').classList.remove('ws-open');
     $('#workspace').classList.add('hidden');
     document.querySelectorAll('button[data-tool]').forEach(b => b.classList.remove('on'));
-    const hm = $('#navHome'); if (hm) hm.classList.add('on');
+    const hm = $('#navHome'); if (hm) hm.classList.add('on'); inNav();
     if (toItem) { const c = $('#itemCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
   function head() {
@@ -132,9 +137,9 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const chk = C.check;
     const statusBox = (() => {
       const parts = [];
-      if (C.routeDropped) { parts.push(_T('<div class="notice err inline">Маршрут What-If «') + esc(C.routeDropped) + _T('» остановлен: результат отклонился (потеряны ценные моды). Старый рецепт не продолжается — Coach пересчитал шаг по реальному предмету.</div>')); C.routeDropped = null; }
-      if (C.routeDone) { parts.push(_T('<div class="notice ok inline">Маршрут What-If «') + esc(C.routeDone) + _T('» выполнен. Дальше — план движка.</div>')); C.routeDone = null; }
-      if (C.waiting && C.waiting.rev === S.rev.id) parts.push(_T('<div class="notice inline"><b>Ожидаю реальный предмет.</b> Вы отметили «') + esc(C.waiting.title) + _T('» как выполненный. Coach не переходит к следующему шагу по одному нажатию кнопки: вставьте предмет из игры (Ctrl+Alt+C) ниже — результат будет проверен.</div>'));
+      if (C.routeDropped) { parts.push('<div class="notice err inline">' + esc(X('Маршрут «', 'The route “') + C.routeDropped + X('» зупинено: зникли цінні моди. Наступний крок пораховано вже для вашого предмета.', '” is stopped: valuable mods are gone. The next step is worked out for the item you have now.')) + '</div>'); C.routeDropped = null; }
+      if (C.routeDone) { parts.push('<div class="notice ok inline">' + esc(X('Маршрут «', 'The route “') + C.routeDone + X('» пройдено. Далі веде звичайний план.', '” is finished. The ordinary plan goes on from here.')) + '</div>'); C.routeDone = null; }
+      if (C.waiting && C.waiting.rev === S.rev.id) parts.push('<div class="notice inline"><b>' + esc(X('Чекаю на предмет з гри.', 'Waiting for the item from the game.')) + '</b> ' + esc(X('Крок «', 'You did “') + C.waiting.title + X('» зроблено. Скопіюйте предмет у грі (Ctrl+Alt+C) і вставте нижче: я перевірю, що вийшло, і покажу наступний крок.', '”. Copy the item in the game (Ctrl+Alt+C) and paste it below: I will check the result and show the next step.')) + '</div>');
       if (chk && chk.toSeq === S.rev.seq) {
         const m = { as_planned: ['ok', _T('Шаг подтверждён по реальному предмету (ревизия #') + chk.fromSeq + ' → #' + chk.toSeq + ').'], off_target: ['', _T('Действие выполнено, но выпал нецелевой мод — старый рецепт не продолжается, шаг пересчитан.')], unexpected: ['err', _T('Результат не совпал с ожидаемым — Coach пересчитал инструкцию.')], no_change: ['', _T('Предмет не изменился — действие, похоже, не выполнено.')], new_item: ['', _T('Вставлен другой предмет — Coach начал заново.')] }[chk.status] || ['', chk.status];
         parts.push('<div class="notice ' + m[0] + ' inline">' + esc(m[1]) + (chk.status !== 'as_planned' && chk.status !== 'new_item' && chk.status !== 'no_change' ? _T(' <button class="btn mini" data-c="wrong">Разбор: что пошло не так</button>') : '') + '</div>');
@@ -143,7 +148,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
     })();
     const left = _T('<div class="coach-item"><div class="sectionlabel">Текущий предмет</div><div class="ci-name">') + esc(it.name) + '</div><div class="subtle">' + esc(it.rarity + ' · ' + it.baseType + ' · iLvl ' + it.itemLevel) + '</div>' +
       _T('<div class="ci-counts"><span>Моды <b>') + it.counts.current + '/' + (it.counts.max ?? '—') + '</b></span><span>P <b>' + it.counts.prefixes + '/' + (it.counts.maxPrefixes ?? '—') + '</b></span><span>S <b>' + it.counts.suffixes + '/' + (it.counts.maxSuffixes ?? '—') + '</b></span></div>' +
-      it.mods.map(m => '<div class="ci-mod"><span class="sidechip ' + esc(m.side || '') + '">' + esc((m.side || '?')[0]) + '</span>' + esc(m.text) + (m.tier ? ' <small>T' + m.tier + '</small>' : '') + (m.quality ? ' <span class="qbadge q-' + esc(m.quality) + '">' + esc(m.quality) + '</span>' : '') + '</div>').join('') +
+      it.mods.map(m => '<div class="ci-mod"><span class="sidechip ' + esc(m.side || '') + '" title="' + esc(m.side || '') + '">' + esc((m.side || '?')[0]) + '</span><span class="cit">' + rollHTML(m.text) + (m.tier ? ' <small>T' + m.tier + '</small>' : '') + '</span>' + (m.quality ? ' <span class="qbadge q-' + esc(m.quality) + '">' + esc(m.quality) + '</span>' : '') + '</div>').join('') +
       _T('<div class="sectionlabel">Целевая комбинация</div>') + ['Prefix', 'Suffix'].map(s => '<div class="ci-target"><b>' + s + '</b> ' + v.target[s].map(t => '<span class="tg ' + (t.done ? 'done' : '') + '">' + (t.done ? '✓ ' : '') + esc(t.label) + '</span>').join('') + '</div>').join('') + '</div>';
     let main;
     if (v.status === 'blocked') main = _T('<div class="empty">Coach не может вести крафт: ') + esc((v.blockers || []).join(' ')) + '</div>';
@@ -153,7 +158,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
       const mm = v.main;
       const confirmKey = S.an.strategies[S.an.recommended].steps.find(s => !s.optional);
       const ck = confirmKey ? confirmKey.n + ':' + confirmKey.kind : '';
-      main = '<div class="coach-step risk-' + esc(mm.riskLevel || 'low') + _T('"><div class="cs-top"><span class="cs-n">ШАГ ') + v.stepNo + _T(' из ') + v.total + '</span><span class="subtle">' + esc(v.source.startsWith('route:') ? _T('маршрут What-If') : _T('план ') + S.an.recommended) + _T(' · ревизия #') + S.rev.seq + '</span></div>' +
+      main = '<div class="coach-step risk-' + esc(mm.riskLevel || 'low') + _T('"><div class="cs-top"><span class="cs-n">ШАГ ') + v.stepNo + _T(' из ') + v.total + '</span><span class="subtle" title="' + esc(_T('ревизия #') + S.rev.seq) + '">' + esc(v.source.startsWith('route:') ? X('ваш маршрут ', 'your route ') + (S.route ? S.route.id : '') : (Advisor.STRATEGY_META[S.an.recommended] || { name: S.an.recommended }).name) + '</span></div>' +
         '<div class="cs-icons">' + mm.components.map(c => UI.iconHTML(c, 'big')).join('') + '</div>' +
         '<h3>' + esc(mm.title) + '</h3><div class="cs-orb">' + mm.components.map(c => (c.type === 'place' ? '' : '<b>' + (c.qty || 1) + '×</b> ') + esc(c.name)).join(' + ') + '</div>' +
         _T('<dl class="cs-grid"><dt>Что сделать</dt><dd>') + esc(mm.action) + _T('</dd><dt>Почему</dt><dd>') + esc(mm.reason) + _T('</dd><dt>Ожидаемый результат</dt><dd>') + esc(mm.expected) + _T('</dd><dt>Риск</dt><dd><span class="riskpill ') + esc(mm.riskLevel || 'low') + '">' + esc({ low: _T('низкий'), medium: _T('случайный исход'), high: _T('высокий') }[mm.riskLevel] || mm.riskLevel) + '</span> ' + esc(mm.risk) + '</dd>' +
@@ -162,10 +167,10 @@ const el = $('#wsRev'), bk = $('#wsBack');
         (mm.confirm ? '<div class="lockwarn"><b>LOCKED.</b> ' + esc(mm.risk) + (S.confirmed[ck] ? _T(' <span class="ok">Подтверждено.</span>') : ' <button class="btn mini" data-c="confirm" data-key="' + esc(ck) + _T('">Подтверждаю риск</button>')) + '</div>' : '') +
         '<div class="cs-buttons"><button class="btn primary" data-c="done"' + (mm.confirm && !S.confirmed[ck] ? _T(' disabled title="Сначала подтвердите риск для LOCKED-мода"') : '') + '>' + esc(_T('Готово, сделал')) + '</button><button class="btn" data-c="update">' + esc(_T('Вставить новый предмет')) + '</button><button class="btn ghost" data-c="wrong">' + esc(_T('Что-то пошло не так')) + '</button><button class="btn ghost" data-c="why">' + esc(_T('Почему это действие?')) + '</button><button class="btn ghost" data-c="alt"' + (v.alternatives.length ? '' : ' disabled') + '>' + esc(_T('Другой вариант')) + '</button></div>' +
         (C.why ? _T('<div class="cs-why"><div class="sectionlabel">Почему это действие</div>') + v.why.map(t => '<p>' + esc(t) + '</p>').join('') + '</div>' : '') +
-        (C.altShown && v.alternatives.length ? _T('<div class="cs-alt"><div class="sectionlabel">Альтернатива ') + (v.altIndex + 1) + _T(' из ') + v.alternatives.length + '</div><p>' + esc(v.alternatives[v.altIndex].text) + _T('</p><p class="muted">Основной шаг не меняется, пока вы не выберете другую стратегию на основном экране или маршрут в What-If.</p></div>') : '') +
+        (C.altShown && v.alternatives.length ? _T('<div class="cs-alt"><div class="sectionlabel">Альтернатива ') + (v.altIndex + 1) + _T(' из ') + v.alternatives.length + '</div><p>' + esc(v.alternatives[v.altIndex].text) + '</p><p class="muted">' + esc(X('Основний крок не зміниться, доки ви не виберете іншу стратегію на головному екрані або свій маршрут у «Порівнянні маршрутів».', 'The main step stays until you choose another strategy on the main screen or your own route in “Compare routes”.')) + '</p></div>' : '') +
         '<details class="stepmore"' + (C.showSeq ? ' open' : '') + _T(' data-c="seq"><summary>Полная последовательность (') + v.sequence.length + ')</summary><ol class="cs-seq">' + v.sequence.map(s => '<li><b>' + esc(s.title) + '</b> — ' + esc(s.components) + '</li>').join('') + '</ol></details></div>';
     }
-    const paste = _T('<div class="coach-paste"><label class="label" for="coachPaste">Вставьте обновлённый предмет из игры (Ctrl+Alt+C → Ctrl+V) — Coach определит результат</label><textarea id="coachPaste" class="item-input small" spellcheck="false" placeholder="Item Class: …"></textarea><div class="actions"><button class="btn primary" data-c="ingest">') + esc(_T('Проверить результат')) + '</button></div></div>';
+    const paste = '<div class="coach-paste"><label class="label" for="coachPaste">' + esc(_T('Вставьте обновлённый предмет из игры (Ctrl+Alt+C → Ctrl+V): результат проверится сам')) + '</label><textarea id="coachPaste" class="item-input small" spellcheck="false" placeholder="Item Class: …"></textarea><div class="actions"><button class="btn primary" data-c="ingest">' + esc(_T('Проверить результат')) + '</button></div></div>';
     const wrong = C.showWrong ? wrongHTML(chk) : '';
     el.innerHTML = statusBox + '<div class="coach-grid">' + left + '<div>' + main + wrong + paste + '</div></div>';
     wireCommon(el);
@@ -191,7 +196,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
     if (!st) return ''; const P = root.PCL.Prices, chk = root.PCL.Profit.checkpoint(st, S.an), book = S.priceClient ? S.priceClient.book() : null;
     const c = book ? P.stepCost(st, book, UI.manualPrices()) : null, hits = chk && chk.hits ? chk.hits : [];
     return (hits.length ? '<dt>' + esc(_T('Удача')) + '</dt><dd>' + hits.slice(0, 4).map(h => esc(h.line) + ' <small>T1–T' + h.tier + '</small>').join('<br>') + (hits.length > 4 ? '<br><small>+' + (hits.length - 4) + '</small>' : '') + '</dd>' : '') +
-      (chk && chk.chance && chk.chance.hi > 0 ? '<dt>' + esc(_T('Шанс удачи (оценка)')) + '</dt><dd><b>' + esc(root.PCL.Odds.text(chk.chance)) + '</b></dd>' : '') +
+      (chk && chk.chance && root.PCL.Profit.shown(chk).hi > 0 ? '<dt>' + esc(_T('Шанс удачи (оценка)')) + '</dt><dd><b>' + esc(root.PCL.Odds.text(root.PCL.Profit.shown(chk))) + '</b>' + (chk.any ? ' ' + esc(_T('что-то полезное среди трёх, ') + root.PCL.Odds.text(chk.chance) + _T(' — лучшее')) : '') + '</dd>' : '') +
       (c && c.lines && c.lines.length ? '<dt>' + esc(_T('Цена шага')) + '</dt><dd>' + esc(c.cost !== null ? UI.fmtC(c.cost) + ' Chaos' : (c.known > 0 ? '≥ ' + UI.fmtC(c.known) + ' Chaos · ' : '') + _T('цена неизвестна: ') + c.unknown.join(', ')) + '</dd>' : '');
   }
   function wrongHTML(chk) {
@@ -222,16 +227,18 @@ const el = $('#wsRev'), bk = $('#wsBack');
     if (!S.an) { el.innerHTML = needItem(); wireCommon(el); return; }
     if (W.rev !== S.rev.id) { const had = !!W.results; resetWhatIf(); if (had) W.autorun = true; }
     const item = S.rev.item;
-    const routeCard = (r, i) => '<div class="wi-route' + (W.selected === r.id ? ' sel' : '') + '"><div class="wi-rhead"><b>ROUTE ' + esc(r.id) + '</b><input class="wi-name" data-i="' + i + '" value="' + esc(r.name) + _T('" aria-label="Название маршрута"><button class="btn mini ghost" data-w="del" data-i="') + i + _T('" aria-label="Удалить маршрут">✕</button></div>') +
+    const routeCard = (r, i) => '<div class="wi-route' + (W.selected === r.id ? ' sel' : '') + '"><div class="wi-rhead"><b>' + esc(X('Маршрут ', 'Route ') + r.id) + '</b><input class="wi-name" data-i="' + i + '" value="' + esc(r.name) + _T('" aria-label="Название маршрута"><button class="btn mini ghost" data-w="del" data-i="') + i + _T('" aria-label="Удалить маршрут">✕</button></div>') +
       '<ol class="wi-steps">' + r.steps.map((s, j) => '<li><span class="icons">' + icons(Tools.componentsOf(s.op, s.params)) + '</span><span>' + esc(s.label || Tools.stepLabel(s.op, s.params)) + '</span><button class="btn mini ghost" data-w="rmstep" data-i="' + i + '" data-j="' + j + _T('" aria-label="Удалить шаг">−</button></li>')).join('') + '</ol>' +
       (W.editing === i ? stepEditor(i) : '<button class="btn mini" data-w="addstep" data-i="' + i + _T('">+ шаг</button>')) + (r.why ? '<div class="subtle">' + esc(r.why) + '</div>' : '') + '</div>';
-    el.innerHTML = _T('<div class="notice inline">Каждый маршрут считается на <b>собственной копии</b> предмета ревизии #') + S.rev.seq + _T('. Текущий предмет и основной план не меняются, пока вы не нажмёте APPLY SELECTED ROUTE и не подтвердите перенос.</div>') +
+    el.innerHTML = '<p class="lead">' + esc(X('Складіть кілька способів скрафтити предмет і порівняйте їх. Усе рахується на копіях: ваш предмет і план не зміняться, доки ви самі не перенесете маршрут у план.', 'Put together a few ways to craft the item and compare them. Everything runs on copies: your item and plan stay as they are until you move a route into the plan yourself.')) + '</p>' +
       '<div class="wi-routes">' + W.routes.map(routeCard).join('') + (W.routes.length < 4 ? _T('<button class="wi-add" data-w="addroute">+ маршрут</button>') : '') + '</div>' +
-      _T('<div class="ctrl"><button class="btn ghost" data-w="preset">Заполнить автоматически из текущего предмета</button><label class="omenchk">Попыток на маршрут <select id="wiTrials" class="select mini">') + [1000, 2000, 5000, 10000].map(n => '<option' + (n === W.trials ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><label class="omenchk">Seed <input id="wiSeed" class="num" type="number" value="' + W.seed + '"></label><button class="btn primary" data-w="run"' + (W.running ? ' disabled' : '') + '>' + (W.running ? _T('Считаю…') : _T('Сравнить маршруты')) + '</button></div>' +
+      '<div class="ctrl"><button class="btn primary" data-w="run"' + (W.running ? ' disabled' : '') + '>' + esc(W.running ? _T('Считаю…') : _T('Сравнить маршруты')) + '</button><label class="omenchk">' + esc(X('Спроб на маршрут', 'Tries per route')) + ' <select id="wiTrials" class="select mini">' + [1000, 2000, 5000, 10000].map(n => '<option value="' + n + '"' + (n === W.trials ? ' selected' : '') + '>' + esc(int(n)) + '</option>').join('') + '</select></label><button class="btn ghost" data-w="preset">' + esc(X('Повернути готові маршрути', 'Bring back the ready-made routes')) + '</button></div>' +
+      '<details class="stepmore"' + (W.more ? ' open' : '') + ' id="wiMore"><summary>' + esc(X('Додатково', 'More')) + '</summary><label class="omenchk">Seed <input id="wiSeed" class="num" type="number" value="' + W.seed + '"></label><p class="muted small">' + esc(X('Число, з якого починається випадковість: з однаковим числом результат завжди однаковий.', 'The number the randomness starts from: the same number always gives the same result.')) + '</p></details>' +
       '<div id="wiProg" class="prog"></div><div id="wiOut">' + (W.results ? whatIfResults() : '') + '</div>';
     wireCommon(el);
-    el.querySelectorAll('.wi-name').forEach(inp => inp.addEventListener('change', () => { W.routes[inp.dataset.i].name = inp.value || W.routes[inp.dataset.i].name; }));
+    el.querySelectorAll('.wi-name').forEach(inp => inp.addEventListener('change', () => { const r = W.routes[inp.dataset.i]; r.named = !!inp.value; r.name = inp.value || r.name; }));
     $('#wiTrials').addEventListener('change', e => { W.trials = Number(e.target.value); });
+    $('#wiMore').addEventListener('toggle', e => { W.more = e.target.open; });
     $('#wiSeed').addEventListener('change', e => { W.seed = Number(e.target.value) || 1; });
     el.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.w, i = Number(b.dataset.i);
@@ -243,13 +250,14 @@ const el = $('#wsRev'), bk = $('#wsBack');
       if (a === 'cancelstep') { W.editing = null; renderWhatIf(); }
       if (a === 'savestep') { const st = readStep(i); if (st) { W.routes[i].steps.push(st); W.editing = null; W.results = null; renderWhatIf(); } }
       if (a === 'run') runWhatIf();
+      if (a === 'all') { W.all = !W.all; renderWhatIf(); }
       if (a === 'select') { W.selected = b.dataset.id; W.confirm = false; renderWhatIf(); }
       if (a === 'apply') { W.confirm = true; renderWhatIf(); }
       if (a === 'applyno') { W.confirm = false; renderWhatIf(); }
       if (a === 'applyyes') {
         const r = W.routes.find(x => x.id === W.selected); const res = W.results.find(x => x.id === W.selected);
-        S.route = { id: r.id, name: r.name, steps: JSON.parse(JSON.stringify(r.steps)), pos: 0, revId: S.rev.id, why: r.why, risk: res ? _T('Модельно: нужный результат ') + pct(res.pRoute) + _T(', потеря ценного мода ') + pct(res.pLostKeep) + '.' : null, reason: _T('Маршрут выбран в What-If.') };
-        W.confirm = false; UI.render(); UI.toast(_T('Маршрут ') + r.id + _T(' перенесён в Crafting Plan — его ведёт AI Crafting Coach'));
+        S.route = { id: r.id, name: r.name, steps: JSON.parse(JSON.stringify(r.steps)), pos: 0, revId: S.rev.id, why: r.why, risk: res ? _T('Модельно: нужный результат ') + pct(res.pRoute) + _T(', потеря ценного мода ') + pct(res.pLostKeep) + '.' : null, reason: _T('Вы выбрали этот маршрут сами.') };
+        W.confirm = false; UI.render(); UI.toast(X('Маршрут ', 'Route ') + r.id + X(' тепер у плані. Кроки веде покроковий помічник.', ' is in the plan now. The step-by-step coach leads you through it.'));
       }
     }));
     const opSel = $('#wiOp'); if (opSel) opSel.addEventListener('change', () => { W.editOp = opSel.value; renderWhatIf(); });
@@ -283,45 +291,51 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const w = makeWorker();
     if (T.active === 'whatif') renderWhatIf();
     if (w) {
-      w.onmessage = e => { const d = e.data; if (d.progress) { const p = $('#wiProg'); if (p) p.innerHTML = '<div class="bar"><i style="width:' + (d.progress.done / d.progress.total * 100) + _T('%"></i></div><span>Маршрут ') + d.progress.done + _T(' из ') + d.progress.total + ' (Worker)</span>'; } else { w.terminate(); if (d.error) { W.running = false; UI.toast('What-If: ' + d.error); renderWhatIf(); } else done(d.result); } };
+      w.onmessage = e => { const d = e.data; if (d.progress) { const p = $('#wiProg'); if (p) p.innerHTML = '<div class="bar"><i style="width:' + (d.progress.done / d.progress.total * 100) + _T('%"></i></div><span>Маршрут ') + d.progress.done + _T(' из ') + d.progress.total + '</span>'; } else { w.terminate(); if (d.error) { W.running = false; UI.toast('What-If: ' + d.error); renderWhatIf(); } else done(d.result); } };
       w.onerror = e => { w.terminate(); W.running = false; UI.toast('Worker: ' + (e.message || _T('ошибка'))); renderWhatIf(); };
       w.postMessage(Object.assign({ lang: root.PCL.I18N ? root.PCL.I18N.lang : 'src' }, msg));
     } else setTimeout(() => done(routes.map(r => Tools.runWhatIf(S.rev.item, S.an, r, { trials: W.trials, seed: W.seed }))), 20);
   }
   function whatIfResults() {
     const W = T.whatif; const R = W.results;
-    const col = f => R.map(r => '<td>' + f(r) + '</td>').join('');
-    const list = (arr, keepFlag) => arr.slice(0, 6).map(x => '<div class="' + (keepFlag && x.keep ? 'errt' : '') + '">' + esc(x.mod) + ' <small>' + pct(x.p) + '</small></div>').join('') || '<span class="muted">—</span>';
+    const col = f => R.map(r => '<td data-r="' + esc(X('Маршрут ', 'Route ') + r.id) + '">' + f(r) + '</td>').join('');
+    const list = (arr, keepFlag) => arr.slice(0, 6).map(x => '<div class="modp' + (keepFlag && x.keep ? ' errt' : '') + '"><b>' + pct(x.p) + '</b><span>' + esc(root.PCL.ModDB ? root.PCL.ModDB.plain(x.mod) : x.mod) + '</span></div>').join('') || '<span class="muted">—</span>';
     const pr = UI.prices(), costOf = r => Object.entries(r.used || {}).reduce((t, [id, n]) => (t === null || typeof pr[id] !== 'number' ? (/^(well-of-souls|conquerors_reforging_bench)$/.test(id) ? t : null) : t + pr[id] * n), 0), money = v => v === null ? '<span class="muted">Price unavailable</span>' : UI.fmtC(v) + ' c';
     const stake = S.rev ? S.itemChaos[S.rev.item.fingerprint] || 0 : 0, cmp = Tools.compareWhatIf(R, { cost: costOf, stake });
+    const small = t => '<small>' + esc(t) + '</small>';
     const rows = [
       [_T('Цена попытки'), r => '<b>' + money(costOf(r)) + '</b>'],
-      [_T('Сильных нужных модов*'), r => '<b>' + num(r.eGood) + '</b><small>' + esc(_T('в среднем за попытку, верхняя половина тиров')) + '</small>'],
-      [_T('Цена одного такого мода*'), r => { const c = costOf(r); return c === null || !(r.eGood > 0.005) ? '—' : '<b>' + money((c + stake) / r.eGood) + '</b><small>' + esc(stake ? _T('попытка + цена предмета') : _T('без цены предмета: впишите её над планом')) + '</small>'; }],
-      [_T('Тип стратегии'), r => esc(r.family.label)],
-      [_T('Могут появиться'), r => r.noHandler ? '<span class="errt">' + esc(r.noHandler) + '</span>' : list(r.appear)],
-      [_T('Могут быть потеряны'), r => list(r.lost, true)],
-      ['Orbs', r => r.resources.orbs], ['Omens', r => r.resources.omens], ['Bones / Forgemarks', r => r.resources.bonesForgemarks], ['Essences', r => r.resources.essences],
-      [_T('Нужный результат*'), r => '<b>' + pct(r.pRoute) + _T('</b><small>все добавленные моды полезны и ценные не потеряны</small>')],
+      [_T('Нужный результат*'), r => '<b>' + pct(r.pRoute) + '</b>' + small(X('усі нові моди корисні, цінні не втрачено', 'every new mod is useful, no valuable one is lost'))],
+      [_T('Сильных нужных модов*'), r => '<b>' + num(r.eGood) + '</b>' + small(_T('в среднем за попытку, верхняя половина тиров'))],
+      [_T('Цена одного такого мода*'), r => { const c = costOf(r); return c === null || !(r.eGood > 0.005) ? '—' : '<b>' + money((c + stake) / r.eGood) + '</b>' + small(stake ? _T('попытка + цена предмета') : _T('без цены предмета: впишите её над планом')); }],
+      [_T('Риск'), r => '<span class="riskpill ' + (r.risk === 'high' ? 'high' : r.risk === 'medium' ? 'medium' : 'low') + '">' + esc({ high: _T('высокий'), medium: _T('средний'), low: _T('низкий'), unknown: _T('неизвестен') }[r.risk]) + '</span>' + small(X('втратити цінний мод: ', 'losing a valuable mod: ') + pct(r.pLostKeep) + X(' · отримати непотрібний: ', ' · getting an unwanted one: ') + pct(r.pJunk) + (r.pFractJunk ? X(' · непотрібний закріпиться назавжди: ', ' · an unwanted one locked for good: ') + pct(r.pFractJunk) : ''))],
+      [X('Що випадає найчастіше', 'What comes up most often'), r => r.noHandler ? '<span class="errt">' + esc(r.noHandler) + '</span>' : list(r.appear), 'wide'],
+      [X('Що може зникнути', 'What can be lost'), r => list(r.lost, true), 'wide']
+    ].filter(([, , w], i, l) => i < l.length - 1 || R.some(r => r.lost.length));
+    const extra = [
+      [X('Спосіб', 'Method'), r => esc(r.family.label)],
+      [X('Витрачається', 'It uses'), r => [['Orbs', r.resources.orbs], ['Omens', r.resources.omens], ['Bones / Forgemarks', r.resources.bonesForgemarks], ['Essences', r.resources.essences]].filter(x => x[1]).map(x => esc(x[0]) + ' <b>' + num(x[1]) + '</b>').join(', ') || '—'],
+      [X('Дій за спробу', 'Actions per try'), r => num(r.avgOps)],
       [_T('Цель 6/6 по профилю*'), r => pct(r.p66)],
-      [_T('Ожидаемо операций'), r => num(r.avgOps)],
-      [_T('Риск'), r => '<span class="riskpill ' + (r.risk === 'high' ? 'high' : r.risk === 'medium' ? 'medium' : 'low') + '">' + esc({ high: _T('высокий'), medium: _T('средний'), low: _T('низкий'), unknown: _T('неизвестен') }[r.risk]) + _T('</span><small>потеря ценного ') + pct(r.pLostKeep) + _T(' · нецелевой мод ') + pct(r.pJunk) + (r.pFractJunk ? _T(' · нецелевой Fractured ') + pct(r.pFractJunk) : '') + '</small>'],
-      [_T('Дальнейшие возможности'), r => r.future.freeSlots === null ? '—' : _T('свободно слотов ≈ ') + num(r.future.freeSlots) + _T('<small>Desecration доступна ') + pct(r.future.desecration) + ' · Forgemark ' + pct(r.future.forgemark) + ' · Essence ' + pct(r.future.essence) + '</small>'],
-      [_T('Ошибки шагов'), r => r.invalid.length ? r.invalid.map(x => '<small class="errt">' + esc(x.reason) + ' (' + pct(x.p) + ')</small>').join('') : '—']
+      [X('Що можна далі', 'What is still possible'), r => r.future.freeSlots === null ? '—' : esc(X('вільних місць ≈ ', 'open slots ≈ ')) + num(r.future.freeSlots) + small('Abyss ' + pct(r.future.desecration) + ' · Forgemark ' + pct(r.future.forgemark) + ' · Essence ' + pct(r.future.essence))],
+      [X('Кроки, які не спрацювали', 'Steps that did not work'), r => r.invalid.length ? r.invalid.map(x => '<small class="errt">' + esc(x.reason) + ' (' + pct(x.p) + ')</small>').join('') : '—']
     ];
+    const table = l => l.map(([n, f, c]) => '<tr' + (c ? ' class="' + c + '"' : '') + '><th>' + esc(n) + '</th>' + col(f) + '</tr>').join('');
     const maxP = Math.max(0.0001, ...R.map(r => r.eGood || 0));
-    const chart = _T('<div class="hbars" role="img" aria-label="Сильных нужных модов в среднем за попытку (модель)">') + R.map(r => '<div class="hb" title="ROUTE ' + esc(r.id) + ': ' + num(r.eGood) + _T(' (модель, ') + r.trials + _T(' попыток)"><span class="hbl">') + esc(r.id) + '</span><span class="hbt"><i style="width:' + ((r.eGood || 0) / maxP * 100) + '%"></i></span><span class="hbv">' + num(r.eGood) + '</span></div>').join('') + '</div>';
-    return _T('<div class="sectionlabel">Сравнение маршрутов · ревизия #') + S.rev.seq + _T(' · Monte Carlo по модели (seed ') + R[0].seed + ')</div><p class="muted small">' + esc(_T('Сильных нужных модов в среднем за попытку')) + '</p>' + chart +
-      '<div class="tblwrap"><table class="tbl wi-table"><tr><th></th>' + R.map(r => '<th>ROUTE ' + esc(r.id) + '<small>' + esc(r.route) + '</small><button class="btn mini ' + (W.selected === r.id ? 'primary' : 'ghost') + '" data-w="select" data-id="' + esc(r.id) + '">' + (W.selected === r.id ? _T('выбран') : _T('выбрать')) + '</button></th>').join('') + '</tr>' +
-      rows.map(([n, f]) => '<tr><th>' + esc(n) + '</th>' + col(f) + '</tr>').join('') + '</table></div>' +
-      _T('<p class="muted">* Monte Carlo по весам модов, которые измерило сообщество, — оценка, не игровая вероятность. ') + (cmp ? esc(cmp.text) : '') + '</p>' +
-      (W.selected ? (W.confirm ? _T('<div class="lockwarn"><b>Перенести ROUTE ') + esc(W.selected) + _T(' в основной Crafting Plan?</b> Coach будет вести шаги этого маршрута, пока предмет не отклонится от него. <button class="btn mini primary" data-w="applyyes">Да, перенести</button> <button class="btn mini ghost" data-w="applyno">Отмена</button></div>') : '<div class="actions"><button class="btn primary" data-w="apply">APPLY SELECTED ROUTE</button></div>') : '');
+    const chart = '<div class="hbars" role="img" aria-label="' + esc(_T('Сильных нужных модов в среднем за попытку')) + '">' + R.map(r => '<div class="hb" title="' + esc(X('Маршрут ', 'Route ') + r.id + ': ' + num(r.eGood)) + '"><span class="hbl">' + esc(r.id) + '</span><span class="hbt"><i style="width:' + ((r.eGood || 0) / maxP * 100) + '%"></i></span><span class="hbv">' + num(r.eGood) + '</span></div>').join('') + '</div>';
+    return (cmp ? '<div class="verdict"><small>' + esc(X('Вигідніший маршрут', 'The better route')) + '</small><b>' + esc(cmp.best + ' «' + (R.find(r => r.id === cmp.best) || {}).route + '»') + '</b><span>' + esc(cmp.why) + '</span></div>' : '') +
+      '<p class="muted small">' + esc(_T('Сильных нужных модов в среднем за попытку')) + '</p>' + chart +
+      '<div class="tblwrap wi-wrap"><table class="tbl wi-table" style="--n:' + R.length + '"><thead><tr><th></th>' + R.map(r => '<th>' + esc(X('Маршрут ', 'Route ') + r.id) + small(r.route) + '<button class="btn mini ' + (W.selected === r.id ? 'primary' : 'ghost') + '" data-w="select" data-id="' + esc(r.id) + '">' + (W.selected === r.id ? _T('выбран') : _T('выбрать')) + '</button></th>').join('') + '</tr></thead><tbody>' + table(rows) + '</tbody>' + (W.all ? '<tbody class="wi-extra">' + table(extra) + '</tbody>' : '') + '</table></div>' +
+      '<button class="btn mini ghost" data-w="all">' + esc(W.all ? X('Сховати подробиці', 'Hide the details') : X('Більше подробиць', 'More details')) + '</button>' +
+      _T('<p class="muted">* Оценка по весам модов, которые измерило сообщество, а не игровая вероятность.') + '</p>' +
+      (W.selected ? (W.confirm ? '<div class="lockwarn"><b>' + esc(X('Перенести маршрут ', 'Move route ') + W.selected + X(' у план?', ' into the plan?')) + '</b> ' + esc(X('Покроковий помічник вестиме його, доки предмет не відхилиться від маршруту.', 'The step-by-step coach will follow it until the item goes another way.')) + ' <button class="btn mini primary" data-w="applyyes">' + esc(X('Так, перенести', 'Yes, move it')) + '</button> <button class="btn mini ghost" data-w="applyno">' + esc(X('Скасувати', 'Cancel')) + '</button></div>' : '<div class="actions"><button class="btn primary" data-w="apply">' + esc(X('Перенести маршрут ', 'Move route ') + W.selected + X(' у план', ' into the plan')) + '</button></div>') : '');
   }
 
   // ===================================================================== 3. BATCH SIMULATOR
   function batchStrategies() {
-    const out = [['plan:optimal', _T('Optimal — адаптивно (как Coach)')], ['plan:safe', _T('Safe — адаптивно')], ['plan:high', _T('High Investment — адаптивно')], ['route:optimal', _T('Optimal — фиксированный маршрут')], ['route:safe', _T('Safe — фиксированный маршрут')], ['route:high', _T('High — фиксированный маршрут')]];
-    for (const r of (T.whatif.rev === (S.rev && S.rev.id) ? T.whatif.routes || [] : []).filter(r => r.steps.length)) out.push(['whatif:' + r.id, 'What-If ROUTE ' + r.id + ': ' + r.name]);
+    const live = X(' · план змінюється після кожного кроку', ' · the plan changes after every step'), fixed = X(' · ті самі кроки щоразу', ' · the same steps every time');
+    const out = [['plan:optimal', 'Optimal Craft' + live], ['plan:safe', 'Safe Craft' + live], ['plan:high', 'High Investment' + live], ['route:optimal', 'Optimal Craft' + fixed], ['route:safe', 'Safe Craft' + fixed], ['route:high', 'High Investment' + fixed]];
+    for (const r of (T.whatif.rev === (S.rev && S.rev.id) ? T.whatif.routes || [] : []).filter(r => r.steps.length)) out.push(['whatif:' + r.id, X('Маршрут ', 'Route ') + r.id + ': ' + r.name]);
     return out;
   }
   function strategyArg(id) {
@@ -331,26 +345,28 @@ const el = $('#wsRev'), bk = $('#wsBack');
   function renderBatch() {
     const el = panel('batch'); const B = T.batch;
     if (!S.an) { el.innerHTML = needItem(); wireCommon(el); return; }
-    if (!S.an.canPlan) { el.innerHTML = _T('<div class="empty">План для этого предмета не строится — Batch Simulator нечего запускать.</div>'); return; }
+    if (!S.an.canPlan) { el.innerHTML = '<div class="empty">' + esc(X('Для цього предмета плану немає, тож і симулювати нічого.', 'This item has no plan, so there is nothing to simulate.')) + '</div>'; return; }
     const stale = B.state && B.rev !== S.rev.id;
     const st = B.state, sum = st ? Tools.batchSummary(st) : null;
     const strategies = batchStrategies();
     const used = {}; S.an.strategies.optimal.steps.concat(S.an.strategies.high.steps).forEach(s => s.components.forEach(c => { if (c.type !== 'place') used[c.id] = c.name; }));
     const pr = UI.prices(), noPrice = Object.keys(used).filter(id => typeof pr[id] !== 'number');
-    el.innerHTML = _T('<div class="notice inline">Массовая симуляция на <b>копиях</b> предмета ревизии #') + S.rev.seq + _T(' тем же движком, что строит Crafting Plan (Engine + Emulator, Calc.runOnce). Seed фиксируется: одинаковый seed → одинаковый результат, в том числе после остановки и продолжения.</div>') +
-      _T('<div class="ctrl"><label class="omenchk">Стратегия <select id="bStrat" class="select">') + strategies.map(([v, n]) => '<option value="' + esc(v) + '"' + (v === B.strategy ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
-      _T('<label class="omenchk">Симуляций <select id="bRuns" class="select mini">') + [1000, 10000, 100000, 1000000].map(n => '<option value="' + n + '"' + (n === B.runs ? ' selected' : '') + '>' + n.toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined)) + '</option>').join('') + '</select></label>' +
-      '<label class="omenchk">Random Seed <input id="bSeed" class="num" type="number" value="' + B.seed + _T('"></label><button class="btn mini ghost" id="bNewSeed">новый seed</button></div>') +
-      '<details class="stepmore"' + (noPrice.length ? ' open' : '') + '><summary>' + esc(_T('Цены ресурсов: с рынка ') + (Object.keys(used).length - noPrice.length) + _T(' из ') + Object.keys(used).length + (noPrice.length ? _T(' — впишите недостающие') : '')) + '</summary><div class="prices">' + Object.entries(used).map(([id, n]) => '<label>' + esc(n) + '<input class="num bprice" data-id="' + esc(id) + '" type="number" step="0.01" min="0" value="' + (pr[id] ?? '') + _T('" placeholder="цена"></label>')).join('') + _T('</div><p class="muted">Цены не выдумываются: без них показывается только количество ресурсов.</p></details>') +
-      '<div class="actions"><button class="btn primary" id="bStart"' + (B.running ? ' disabled' : '') + _T('>Запустить</button><button class="btn ghost" id="bStop"') + (B.running ? '' : ' disabled') + _T('>Стоп</button><button class="btn ghost" id="bCont"') + (!B.running && st && !stale && st.done < st.cfg.runs && !st.noHandler ? '' : ' disabled') + _T('>Продолжить</button><button class="btn ghost" id="bReset"') + (st && !B.running ? '' : ' disabled') + _T('>Сбросить</button></div>') +
+    const btn = (id, cls, off, t) => '<button class="btn ' + cls + '" id="' + id + '"' + (off ? ' disabled' : '') + '>' + esc(t) + '</button>';
+    el.innerHTML = '<p class="lead">' + esc(X('Програма багато разів крафтить копію предмета за планом і рахує, чим це закінчується. Ваш предмет не змінюється.', 'The app crafts a copy of the item by the plan many times and counts how it ends. Your item stays as it is.')) + '</p>' +
+      '<div class="ctrl"><label class="omenchk">' + esc(_T('Стратегия')) + ' <select id="bStrat" class="select">' + strategies.map(([v, n]) => '<option value="' + esc(v) + '"' + (v === B.strategy ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
+      '<label class="omenchk">' + esc(X('Спроб', 'Tries')) + ' <select id="bRuns" class="select mini">' + [1000, 2000, 5000, 10000, 100000, 1000000].map(n => '<option value="' + n + '"' + (n === B.runs ? ' selected' : '') + '>' + esc(int(n)) + '</option>').join('') + '</select></label></div>' +
+      '<div class="actions">' + btn('bStart', 'primary', B.running, _T('Запустить')) + btn('bStop', 'ghost', !B.running, _T('Стоп')) + btn('bCont', 'ghost', !(!B.running && st && !stale && st.done < st.cfg.runs && !st.noHandler), _T('Продолжить')) + btn('bReset', 'ghost', !(st && !B.running), _T('Сбросить')) + '</div>' +
       '<div id="bProg" class="prog">' + (st ? progHTML(st) : '') + '</div>' +
-      (stale ? _T('<div class="notice err inline">Основной предмет изменился (сейчас ревизия #') + S.rev.seq + _T('). Результаты ниже относятся к ревизии #') + esc(B.revSeq) + _T(' — запустите заново.</div>') : '') +
-      (B.runs === 1000000 && B.strategy.startsWith('plan:') ? _T('<div class="notice inline">1 000 000 адаптивных симуляций — это долго: план пересчитывается после каждого шага. Время оценивается после первой порции; работу можно остановить и продолжить.</div>') : '') +
-      '<div id="bOut">' + (sum ? batchResultsHTML(sum) : '') + '</div>';
+      (stale ? '<div class="notice err inline">' + esc(X('Предмет змінився, а результати нижче стосуються попереднього. Запустіть ще раз.', 'The item has changed, and the results below are for the previous one. Run it again.')) + '</div>' : '') +
+      (B.runs === 1000000 && B.strategy.startsWith('plan:') ? '<div class="notice inline">' + esc(X('Мільйон спроб триває довго: план перераховується після кожного кроку. Зупинити й продовжити можна будь-коли.', 'A million tries take long: the plan is worked out again after every step. You can stop and go on at any time.')) + '</div>' : '') +
+      '<div id="bOut">' + (sum ? batchResultsHTML(sum) : '') + '</div>' +
+      '<details class="stepmore" id="bPrices"' + (B.pricesOpen ? ' open' : '') + '><summary>' + esc(noPrice.length ? X('Ціни: немає ', 'Prices: ') + noPrice.length + X(' з ', ' of ') + Object.keys(used).length + X(' — можна вписати самому', ' are missing, you can type them in') : X('Ціни взято з ринку', 'Prices are taken from the market')) + '</summary><div class="prices">' + Object.entries(used).map(([id, n]) => '<label><span>' + esc(n) + '</span><input class="num bprice" data-id="' + esc(id) + '" type="number" step="0.01" min="0" value="' + (pr[id] ?? '') + '" placeholder="Chaos"></label>').join('') + '</div><p class="muted small">' + esc(X('У Chaos за штуку. Без ціни рахується лише кількість.', 'In Chaos apiece. Without a price only the number is counted.')) + '</p></details>' +
+      '<details class="stepmore" id="bMore"' + (B.more ? ' open' : '') + '><summary>' + esc(X('Додатково', 'More')) + '</summary><label class="omenchk">Seed <input id="bSeed" class="num" type="number" value="' + B.seed + '"></label> <button class="btn mini ghost" id="bNewSeed">' + esc(X('інше число', 'another number')) + '</button><p class="muted small">' + esc(X('Число, з якого починається випадковість: з однаковим числом результат завжди однаковий.', 'The number the randomness starts from: the same number always gives the same result.')) + '</p></details>';
     wireCommon(el);
     $('#bStrat').addEventListener('change', e => { B.strategy = e.target.value; });
     $('#bRuns').addEventListener('change', e => { B.runs = Number(e.target.value); renderBatch(); });
     $('#bSeed').addEventListener('change', e => { B.seed = (Number(e.target.value) >>> 0) || 1; });
+    $('#bPrices').addEventListener('toggle', e => { B.pricesOpen = e.target.open; }); $('#bMore').addEventListener('toggle', e => { B.more = e.target.open; });
     $('#bNewSeed').addEventListener('click', () => { B.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0; renderBatch(); });
     el.querySelectorAll('.bprice').forEach(i => i.addEventListener('change', () => { const p = UI.prices(); if (i.value === '') delete p[i.dataset.id]; else p[i.dataset.id] = Number(i.value); UI.savePrices(p); }));
     $('#bStart').addEventListener('click', () => startBatch(false));
@@ -362,7 +378,8 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const B = T.batch; const p = st.done / st.cfg.runs;
     const per = st.done ? st.ms / st.done : null;
     const eta = per !== null && st.done < st.cfg.runs ? Tools.estimateTime(per, st.cfg.runs - st.done) : 0;
-    return '<div class="bar"><i style="width:' + (p * 100).toFixed(2) + '%"></i></div><span>' + st.done.toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined)) + ' / ' + st.cfg.runs.toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined)) + ' · ' + (B.running ? _T('выполняется (Worker)') : st.done >= st.cfg.runs ? 'Completed' : _T('остановлено')) + (per !== null ? ' · ' + num(per) + _T(' мс/попытка') + (eta ? _T(' · осталось ≈ ') + fmtTime(eta) : '') : '') + '</span>';
+    const over = st.done >= st.cfg.runs;
+    return '<div class="bar"><i style="width:' + (p * 100).toFixed(2) + '%"></i></div><span data-state="' + (B.running ? 'run' : over ? 'done' : 'stop') + '">' + esc(int(st.done) + X(' з ', ' of ') + int(st.cfg.runs) + ' · ' + (B.running ? X('рахую', 'counting') : over ? X('готово', 'done') : _T('остановлено')) + (eta ? _T(' · осталось ≈ ') + fmtTime(eta) : '')) + '</span>';
   }
   const fmtTime = s => s < 60 ? Math.round(s) + _T(' с') : s < 3600 ? Math.round(s / 60) + _T(' мин') : (s / 3600).toFixed(1) + _T(' ч');
   function startBatch(resume) {
@@ -410,96 +427,20 @@ const el = $('#wsRev'), bk = $('#wsBack');
     return '<div class="hist" role="img" aria-label="' + esc(label) + '">' + keys.map(k => '<div class="hcol" title="' + esc(k + ' ' + unit + ': ' + hist[k].toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined)) + ' (' + pct(hist[k] / tot) + ')') + '"><span class="hv">' + pct(hist[k] / tot) + '</span><i style="height:' + (hist[k] / max * 100) + '%"></i><span class="hk">' + k + '</span></div>').join('') + '</div><div class="subtle">' + esc(label) + '</div>';
   }
   function batchResultsHTML(s) {
-    if (s.noHandler) return _T('<div class="notice err inline">Стратегия содержит шаг без обработчика: ') + esc(s.noHandler) + _T(' — симуляция остановлена, результат не выдумывается.</div>');
+    if (s.noHandler) return '<div class="notice err inline">' + esc(X('Один із кроків порахувати не можна: ', 'One of the steps cannot be counted: ') + s.noHandler) + '</div>';
     if (!s.runs) return '';
     const cur = Object.entries(s.avgCurrency).filter(([id]) => id !== 'well-of-souls' && id !== 'conquerors_reforging_bench').sort((a, b) => b[1] - a[1]);
     const tile = (k, v, sub) => '<div class="kpi"><small>' + esc(k) + '</small><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
-    return '<div class="sectionlabel">' + esc(s.label) + ' · ' + esc(s.family.label) + ' · ' + s.runs.toLocaleString((globalThis.PCL.I18N ? globalThis.PCL.I18N.locale() : undefined)) + _T(' симуляций · seed ') + s.seed + '</div>' +
-      '<div class="kpis">' + tile('Success Rate', pct(s.successRate), s.ci95 ? _T('95% интервал ') + pct(s.ci95[0]) + '–' + pct(s.ci95[1]) : '') + tile('Target Affixes Obtained', num(s.targetAffixes.avg) + ' / ' + s.targetAffixes.required, _T('в среднем')) + tile('Full 6/6 Completion', pct(s.full66)) +
-      tile('Average Attempts', num(s.avgAttempts), _T('действий на попытку')) + tile('Median Attempts', num(s.medianAttempts)) + tile('Average Cost', s.avgCost === null ? '—' : num(s.avgCost), s.avgCost === null ? _T('цены не заданы') : _T('по введённым ценам')) + '</div>' +
-      '<div class="probcards"><div class="rk exact"><small>EXACT PROBABILITY</small><b>' + (s.exact.p === null ? _T('недоступна') : pct(s.exact.p)) + '</b><span>' + esc(s.exact.note) + '</span></div><div class="rk sim"><small>MONTE CARLO ESTIMATE</small><b>' + pct(s.monteCarlo.p) + '</b><span>' + esc(s.monteCarlo.note) + '</span></div><div class="rk unk"><small>UNKNOWN PROBABILITY</small><b>Unknown</b><span>' + esc(s.unknown.note) + _T(' Результат симуляции — не гарантия.</span></div></div>') +
-      _T('<div class="twocol"><div><div class="sectionlabel">Distribution of Results — выполнено целевых требований</div>') + histHTML(s.targetAffixes.hist, _T('из ') + s.targetAffixes.required + _T(' требований цели'), _T('требований')) + _T('</div><div><div class="sectionlabel">Распределение числа действий</div>') + histHTML(s.attemptHist, _T('действий за попытку'), _T('действий')) + '</div></div>' +
-      _T('<div class="sectionlabel">Average Currency Consumption (на попытку)</div><div class="curlist">') + (cur.length ? cur.map(([id, v]) => '<span class="cur">' + UI.iconHTML(comp(id)) + esc(Tools.nameOf(id)) + ' <b>' + num(v) + '</b></span>').join('') : '<span class="muted">—</span>') + '</div>' +
-      _T('<div class="twocol"><div class="outcome"><div class="sectionlabel">Best Outcome · попытка #') + (s.best.run + 1) + ' · ' + s.best.hit + '/' + s.targetAffixes.required + ' · ' + s.best.actions + _T(' действий</div>') + s.best.mods.map(m => '<div>' + esc(m) + '</div>').join('') + _T('</div><div class="outcome"><div class="sectionlabel">Worst Outcome · попытка #') + (s.worst.run + 1) + ' · ' + s.worst.hit + '/' + s.targetAffixes.required + ' · ' + s.worst.actions + _T(' действий</div>') + s.worst.mods.map(m => '<div>' + esc(m) + '</div>').join('') + '</div></div>' +
-      (Object.keys(s.failures).length ? _T('<p class="muted">Причины неуспеха: ') + Object.entries(s.failures).map(([k, v]) => esc(k) + ' ' + pct(v / s.runs)).join(', ') + (s.invalidRuns ? _T(' · попыток с недопустимым шагом: ') + s.invalidRuns : '') + '</p>' : '');
-  }
-
-  // ===================================================================== 4. ABYSS MOD FINDER
-  const CLASSES = Data.SNAPSHOT ? [...new Set(Object.values(Data.POOLS).filter(p => p.source === 'repoe').map(p => p.itemClass))].sort() : ['Boots', 'Gloves', 'Helmets', 'Body Armours', 'Shields', 'Belts', 'Rings', 'Amulets', 'Weapons', 'Quivers', 'Jewels', 'Waystones'];
-  function abyssDefaults() {
-    const it = S.rev && S.rev.item;
-    return { itemClass: it && CLASSES.includes(it.itemClass) ? it.itemClass : 'Boots', baseType: it && Data.ITEM_BASES[it.baseType] ? it.baseType : '', itemLevel: it ? it.itemLevel : 81, family: '', side: '', minTier: '', grade: '' };
-  }
-  function renderAbyss() {
-    const el = panel('abyss'); const A = T.abyss;
-    if (!A.q) A.q = abyssDefaults();
-    if (A.linked && S.rev && A.linkedRev !== S.rev.id) { A.q = Object.assign(A.q, abyssDefaults(), { family: A.q.family, side: A.q.side, minTier: A.q.minTier, grade: A.q.grade }); A.linkedRev = S.rev.id; }
-    const q = A.q;
-    const r = Tools.abyssFind(Object.assign({}, q, { itemLevel: Number(q.itemLevel) || null, minTier: Number(q.minTier) || null, family: q.family || null, side: q.side || null, grade: q.grade || null, item: A.linked && S.rev ? S.rev.item : null }));
-    const bases = Object.values(Data.ITEM_BASES).filter(b => b.item_class === q.itemClass);
-    const pool = bases.length ? Data.pool(bases[0].pool) : null;
-    const famOpts = pool ? pool.families.filter(f => !q.side || f.side === q.side) : [];
-    const boneRow = b => '<tr class="' + (r.recommendedBone && b.id === r.recommendedBone.id ? 'best' : b.ok ? '' : 'off') + '"><td>' + UI.iconHTML(comp(b.id)) + '</td><td><b>' + esc(b.name) + '</b>' + (b.minModLevel ? _T('<small>мод ≥ ') + b.minModLevel + '</small>' : '') + (b.maxItemLevel ? '<small>iLvl ≤ ' + b.maxItemLevel + '</small>' : '') + '</td><td>' + (b.ok ? (r.recommendedBone && b.id === r.recommendedBone.id ? _T('<b class="ok">рекомендована</b>') : _T('подходит')) : '<small class="muted">' + esc(b.reason) + '</small>') + '</td></tr>';
-    el.innerHTML = '<div class="ctrl wrap">' +
-      '<label class="omenchk">Item Class <select class="select mini" data-a="itemClass">' + CLASSES.map(c => '<option' + (c === q.itemClass ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label>' +
-      _T('<label class="omenchk">Base Type <select class="select mini" data-a="baseType"><option value="">— любая —</option>') + bases.map(b => '<option' + (b.name === q.baseType ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></label>' +
-      '<label class="omenchk">Item Level <input class="num" type="number" min="1" max="100" data-a="itemLevel" value="' + esc(q.itemLevel || '') + '"></label>' +
-      _T('<label class="omenchk">Prefix / Suffix <select class="select mini" data-a="side"><option value="">любая</option><option') + (q.side === 'Prefix' ? ' selected' : '') + '>Prefix</option><option' + (q.side === 'Suffix' ? ' selected' : '') + '>Suffix</option></select></label>' +
-      _T('<label class="omenchk">Desired Modifier <select class="select mini" data-a="family"><option value="">— все —</option>') + famOpts.map(f => '<option value="' + f.id + '"' + (f.id === q.family ? ' selected' : '') + '>' + esc((Data.TEXT[f.id] || [f.id]).join(' / ') + ' (' + f.side + ')') + '</option>').join('') + '</select></label>' +
-      '<label class="omenchk">Minimum Tier <input class="num" type="number" min="1" max="12" data-a="minTier" value="' + esc(q.minTier || '') + '" placeholder="—"></label>' +
-      _T('<label class="omenchk">Bone Grade <select class="select mini" data-a="grade"><option value="">авто</option>') + ['gnawed', 'preserved', 'ancient'].map(g => '<option value="' + g + '"' + (g === q.grade ? ' selected' : '') + '>' + g[0].toUpperCase() + g.slice(1) + '</option>').join('') + '</select></label>' +
-      '<label class="omenchk"><input type="checkbox" id="abLinked"' + (A.linked ? ' checked' : '') + _T('> учитывать текущий предмет') + (S.rev ? ' (#' + S.rev.seq + ')' : '') + '</label></div>' +
-      (r.stateIssues.length ? r.stateIssues.map(t => '<div class="notice err inline">' + esc(t) + '</div>').join('') : '') +
-      '<div class="twocol"><div><div class="sectionlabel">' + esc(_T('Какую кость брать')) + '</div>' + (() => { const rec = b => (r.recommendedBone && b.id === r.recommendedBone.id ? 0 : 1), fit = r.bones.filter(b => b.ok).sort((a, b) => rec(a) - rec(b)), no = r.bones.filter(b => !b.ok); const tb = l => '<table class="tbl">' + l.map(boneRow).join('') + '</table>';
-        return (fit.length ? tb(fit) : '<p class="muted">' + esc(_T('Ни одна кость не подходит — причины ниже.')) + '</p>') + (no.length ? '<details class="stepmore"' + (fit.length ? '' : ' open') + '><summary>' + esc(_T('Не подходят: ') + no.length) + '</summary>' + tb(no) + '</details>' : ''); })() + '</div>' +
-      '<div><div class="sectionlabel">Abyss Omens</div>' + r.omens.map(o => '<div class="omrow ' + (o.use === true ? 'use' : o.unavailable ? 'off' : '') + '">' + UI.iconHTML(comp(o.id)) + '<div><b>' + esc(o.name) + '</b> — ' + (o.use === true ? _T('использовать') : o.use === 'conditional' ? _T('по ситуации') : o.unavailable ? _T('недоступен') : _T('не нужен')) + '<small>' + esc(o.reason) + '</small></div></div>').join('') +
-      (r.odds ? _T('<div class="sectionlabel">Шанс увидеть нужный мод среди вариантов Reveal (модель)</div><div class="kpis">') + _T('<div class="kpi"><small>Без Echoes (3 варианта)</small><b>') + pct(r.odds.pIn3) + _T('</b></div><div class="kpi"><small>С Abyssal Echoes (2 набора)</small><b>') + pct(r.odds.pEchoes) + '</b></div></div><p class="muted">' + (r.odds.note ? esc(r.odds.note) + ' ' : '') + _T('Модель равных весов тиров; игровая вероятность — Unknown.</p>') : '') + '</div></div>' +
-      '<div class="sectionlabel">Desecrated Modifiers — ' + (r.poolLoaded ? esc(r.pool) + ' · iLvl ' + esc(r.itemLevel || '—') + (r.recommendedBone ? ' · ' + esc(r.recommendedBone.name) : '') : _T('пул класса не загружен')) + '</div>' +
-      (r.poolLoaded ? _T('<div class="tblwrap"><table class="tbl"><tr><th>Мод</th><th>Сторона</th><th>Тиры (доступные выделены)</th><th>Лучший доступный</th></tr>') + r.mods.map(m => '<tr class="' + (m.desired ? 'best' : m.reachable ? '' : 'off') + '"><td>' + esc(m.label) + (m.blocked ? '<small class="errt">' + esc(m.blocked) + '</small>' : '') + '</td><td>' + esc(m.side) + '</td><td class="tierchips">' + m.tiers.map(t => '<span class="tc ' + (t.reachable ? 'on' : '') + '" title="' + esc(t.name + ' · iLvl ' + t.ilvl + ' · ' + t.ranges.map(x => x.join('–')).join(' / ')) + '">T' + t.tier + '</span>').join('') + '</td><td>' + (m.bestReachable ? 'T' + m.bestReachable : '—') + '</td></tr>').join('') + '</table></div>' : _T('<div class="empty">Для этого класса пул модов не загружен — список Desecrated-модов не выдумывается. Кости, Omens и правила Well of Souls выше — актуальны.</div>')) +
-      '<div class="sectionlabel">Reveal at the Well of Souls</div><ul class="rules">' + r.well.rules.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' + (r.exclusivesNote ? '<p class="muted">' + esc(r.exclusivesNote) + '</p>' : '');
-    wireCommon(el);
-    el.querySelectorAll('[data-a]').forEach(i => i.addEventListener('change', () => { q[i.dataset.a] = i.value; if (i.dataset.a === 'itemClass') { q.baseType = ''; q.family = ''; } if (i.dataset.a === 'side') q.family = ''; renderAbyss(); }));
-    $('#abLinked').addEventListener('change', e => { A.linked = e.target.checked; A.linkedRev = null; renderAbyss(); });
-  }
-
-  // ===================================================================== 5. MODIFIER EXPLORER
-  const TAGS = [['defence', 'Defence'], ['resistance', 'Resistance'], ['life', 'Life'], ['mana', 'Mana'], ['movement', 'Movement Speed'], ['attack_speed', 'Attack Speed'], ['crit', 'Critical Strike'], ['elemental', 'Elemental Damage'], ['physical', 'Physical Damage']];
-  function renderExplorer() {
-    const el = panel('explorer'); const X = T.explorer; const f = X.f;
-    // 7.1.0: opens on the class and level of the item in work; the rest of the database is one click away
-    if (!X.touched && S.rev && X.auto !== S.rev.id) { X.auto = S.rev.id; const it = S.rev.item; f.itemClass = CLASSES.includes(it.itemClass) ? it.itemClass : ''; f.baseType = Data.ITEM_BASES[it.baseType] ? it.baseType : ''; f.itemLevel = it.itemLevel || ''; X.more = 0; }
-    const res = Tools.explore(Object.assign({}, f, { itemLevel: Number(f.itemLevel) || null, tier: Number(f.tier) || null }));
-    X.groups = X.groups || [...new Set(Object.values(Data.POOLS).flatMap(p => p.families.map(x => x.group)))].sort();
-    const groups = X.groups, PAGE = 60, limit = PAGE * (1 + (X.more || 0)), shown = res.rows.slice(0, limit), left = res.rows.length - shown.length;
-    const bases = Object.values(Data.ITEM_BASES).filter(b => !f.itemClass || b.item_class === f.itemClass);
-    const card = X.open ? Tools.modCard(X.open, { itemLevel: Number(f.itemLevel) || null }) : null;
-    el.innerHTML = _T('<div class="ctrl wrap"><input class="select" id="exQ" placeholder="Поиск: movement, resistance, Cheetah…" value="') + esc(f.q) + '">' +
-      _T('<select class="select mini" data-x="itemClass"><option value="">Item Class: все</option>') + CLASSES.map(c => '<option' + (c === f.itemClass ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
-      _T('<select class="select mini" data-x="baseType"><option value="">Base Type: все</option>') + bases.map(b => '<option' + (b.name === f.baseType ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select>' +
-      '<select class="select mini" data-x="side"><option value="">Prefix / Suffix</option><option' + (f.side === 'Prefix' ? ' selected' : '') + '>Prefix</option><option' + (f.side === 'Suffix' ? ' selected' : '') + '>Suffix</option></select>' +
-      '<label class="omenchk">Tier <input class="num" type="number" min="1" max="12" data-x="tier" value="' + esc(f.tier) + '"></label><label class="omenchk">Item Level <input class="num" type="number" min="1" max="100" data-x="itemLevel" value="' + esc(f.itemLevel) + '"></label>' +
-      _T('<select class="select mini" data-x="group"><option value="">Modifier Group: все</option>') + groups.map(g => '<option' + (g === f.group ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select>' +
-      (S.rev ? _T('<button class="btn mini ghost" id="exCtx">Контекст текущей базы</button>') : '') + '</div>' +
-      '<div class="chips">' + TAGS.map(([k, n]) => '<button class="chip' + (f.tags.includes(k) ? ' on' : '') + '" data-tag="' + k + '">' + esc(n) + '</button>').join('') + ['desecrated', 'fractured', 'crafted', 'bloodforged'].map(k => '<button class="chip flag' + (f[k] ? ' on' : '') + '" data-flag="' + k + '">' + k[0].toUpperCase() + k.slice(1) + '</button>').join('') + _T('<button class="chip ghost" id="exClear">сбросить</button></div>') +
-      '<p class="muted">' + esc(res.coverage) + (res.note ? ' ' + esc(res.note) : '') + '</p>' +
-      _T('<div class="ex-grid"><div class="tblwrap"><table class="tbl ex-table"><tr><th>Модификатор</th><th>Сторона</th><th>Категория</th><th>Тиры</th><th>iLvl</th></tr>') + (res.rows.length ? shown.map(r => '<tr class="clickable' + (X.open === r.key ? ' best' : '') + (r.loaded ? '' : ' off') + '" data-key="' + esc(r.key) + '" tabindex="0"><td>' + esc(r.text) + (r.loaded ? '' : _T('<small>шаблон, тиры не загружены</small>')) + '</td><td>' + esc(r.side || '—') + '</td><td>' + esc(r.categoryLabel) + '</td><td>' + (r.loaded ? (f.itemLevel ? r.tiersAtIlvl + '/' : '') + r.tiers : '—') + '</td><td class="nw">' + (r.loaded ? r.minIlvl + '–' + r.maxIlvl : '—') + '</td></tr>').join('') : _T('<tr><td colspan="5" class="muted">Ничего не найдено.</td></tr>')) + '</table>' + (left > 0 ? '<div class="pcbtns"><button class="btn mini" id="exMore">' + esc(_T('Показать ещё') + ' (' + left + ')') + '</button></div>' : '') + '</div>' +
-      '<div class="ex-card">' + (card ? modCardHTML(card) : _T('<div class="empty">Выберите модификатор — здесь будет карточка и HOW TO GET THIS MODIFIER?</div>')) + '</div></div>';
-    wireCommon(el);
-    if ($('#exMore')) $('#exMore').addEventListener('click', () => { X.more = (X.more || 0) + 1; renderExplorer(); });
-    const q = $('#exQ'); q.addEventListener('input', () => { f.q = q.value; X.more = 0; clearTimeout(q._t); q._t = setTimeout(() => { renderExplorer(); const n = $('#exQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
-    el.querySelectorAll('[data-x]').forEach(i => i.addEventListener('change', () => { f[i.dataset.x] = i.value; X.touched = true; X.more = 0; if (i.dataset.x === 'itemClass') f.baseType = ''; renderExplorer(); }));
-    el.querySelectorAll('[data-tag]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.tag; f.tags = f.tags.includes(k) ? f.tags.filter(x => x !== k) : f.tags.concat(k); renderExplorer(); }));
-    el.querySelectorAll('[data-flag]').forEach(b => b.addEventListener('click', () => { f[b.dataset.flag] = !f[b.dataset.flag]; renderExplorer(); }));
-    $('#exClear').addEventListener('click', () => { X.touched = true; X.more = 0; X.f = { q: '', itemClass: '', baseType: '', side: '', tier: '', itemLevel: '', group: '', tags: [], desecrated: false, fractured: false, crafted: false, bloodforged: false }; renderExplorer(); });
-    if ($('#exCtx')) $('#exCtx').addEventListener('click', () => { X.touched = false; X.more = 0; const it = S.rev.item; f.itemClass = CLASSES.includes(it.itemClass) ? it.itemClass : ''; f.baseType = Data.ITEM_BASES[it.baseType] ? it.baseType : ''; f.itemLevel = it.itemLevel || ''; renderExplorer(); });
-    el.querySelectorAll('tr[data-key]').forEach(tr => { const go = () => { X.open = tr.dataset.key; renderExplorer(); }; tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
-  }
-  function modCardHTML(c) {
-    return '<div class="sectionlabel">' + esc(c.categoryLabel) + ' · ' + esc(c.side || '—') + _T(' · группа ') + esc(c.group) + '</div><h3 class="mc-title">' + esc(c.title) + '</h3>' +
-      _T('<dl class="kv small"><dt>Класс / пул</dt><dd>') + esc((c.itemClass || '—') + (c.pool ? ' · ' + c.pool : '')) + '</dd><dt>Spawn Weight</dt><dd>' + esc(c.spawnWeight) + '</dd><dt>Tags</dt><dd>' + c.tags.map(t => '<span class="tg">' + esc(t) + '</span>').join(' ') + '</dd><dt>Compatible Bases</dt><dd>' + (c.compatibleBases.length ? esc(c.compatibleBases.join(', ')) : '—') + '</dd>' +
-      _T('<dt>Источник</dt><dd>') + (c.source.url ? '<a href="' + esc(c.source.url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.source.name) + ' ↗</a>' : esc(c.source.name)) + _T('</dd><dt>Версия игры</dt><dd>') + esc(c.version + _T(' · данные ') + c.snapshot) + '</dd></dl>' +
-      (c.tiers.length ? _T('<table class="tbl"><tr><th>Tier</th><th>Название</th><th>iLvl</th><th>Roll Range</th></tr>') + c.tiers.map(t => '<tr class="' + (t.atIlvl ? '' : 'off') + '"><td>T' + t.tier + '</td><td>' + esc(t.name) + '</td><td>' + t.ilvl + '</td><td>' + esc(t.ranges.map(r => r[0] === r[1] ? r[0] : r.join('–')).join(' / ')) + '</td></tr>').join('') + '</table>' : '') +
-      '<div class="sectionlabel">HOW TO GET THIS MODIFIER?</div>' + c.howToGet.map(h => '<div class="howrow ' + (h.available ? 'ok' : 'no') + '"><b>' + (h.available ? '✓ ' : '✗ ') + esc(h.method) + '</b><span class="icons">' + icons(h.components.slice(0, 4)) + '</span><small>' + esc(h.detail) + '</small></div>').join('');
+    const err = s.ci95 ? (s.ci95[1] - s.ci95[0]) / 2 : null, WHY = { 'no-step': X('план закінчився, а зібрано не всі моди', 'the plan ended without all the wanted mods'), limit: X('забагато дій', 'too many actions'), restart: X('дешевше почати з нової бази', 'a new base is cheaper'), 'no-action': X('немає дії для кроку', 'no action for a step'), invalid: X('крок не можна зробити', 'a step cannot be done'), 'bad-route': X('помилка в маршруті', 'the route has a mistake') };
+    const mod = t => { const m = /^([PS?]) (.*?)(?: (T\d+))?((?: \[[FD]\])*)$/.exec(t) || [t, '?', t, '', ''], sd = m[1] === 'P' ? 'Prefix' : m[1] === 'S' ? 'Suffix' : '', tag = [m[3], /\[D\]/.test(m[4]) && 'Abyss', /\[F\]/.test(m[4]) && X('закріплений', 'locked')].filter(Boolean).join(' · '); return '<div class="ci-mod"><span class="sidechip ' + sd + '">' + esc(m[1]) + '</span><span class="cit">' + rollHTML(m[2]) + (tag ? ' <small>' + esc(tag) + '</small>' : '') + '</span></div>'; };
+    const outcome = (t, o) => '<div class="outcome"><h4>' + esc(t) + '</h4><p class="muted small">' + esc(X('потрібних модів ', 'wanted mods ') + o.hit + X(' з ', ' of ') + s.targetAffixes.required + ' · ' + X(plural(o.actions, 'дія', 'дії', 'дій'), o.actions + (o.actions === 1 ? ' action' : ' actions'))) + '</p>' + o.mods.map(mod).join('') + '</div>';
+    return '<div class="kpis">' + tile(X('Зібрано всі потрібні моди', 'All wanted mods collected'), pct(s.successRate), err !== null ? '± ' + pct(err) : '') + tile(X('Потрібних модів', 'Wanted mods'), num(s.targetAffixes.avg) + X(' з ', ' of ') + s.targetAffixes.required, _T('в среднем')) + tile(X('Заповнено 6/6', 'Filled 6/6'), pct(s.full66)) +
+      tile(X('Дій на спробу', 'Actions per try'), num(s.avgAttempts), X('зазвичай ', 'usually ') + num(s.medianAttempts)) + tile(X('Витрати на спробу', 'Cost per try'), s.avgCost === null ? '—' : num(s.avgCost) + ' Chaos', s.avgCost === null ? _T('цены не заданы') : '') + '</div>' +
+      '<p class="muted small">' + (s.exact.p !== null ? '<b>' + esc(X('Точно: ', 'Exact: ') + pct(s.exact.p)) + '.</b> ' : '') + esc(X('Це оцінка за вагами модів, які виміряла спільнота. Точна ігрова ймовірність невідома: GGG її не публікує.', 'This is an estimate from the mod weights the community measured. The exact game probability is unknown: GGG does not publish it.')) + '</p>' +
+      '<div class="twocol"><div><h4>' + esc(X('Скільки потрібних модів вийшло', 'How many wanted mods came out')) + '</h4>' + histHTML(s.targetAffixes.hist, X('модів із ', 'mods of ') + s.targetAffixes.required, _T('требований')) + '</div><div><h4>' + esc(X('Скільки дій знадобилося', 'How many actions it took')) + '</h4>' + histHTML(s.attemptHist, _T('действий за попытку'), _T('действий')) + '</div></div>' +
+      '<h4>' + esc(X('Витрачається за спробу, у середньому', 'Used per try, on average')) + '</h4><div class="curlist">' + (cur.length ? cur.map(([id, v]) => '<span class="cur">' + UI.iconHTML(comp(id)) + esc(Tools.nameOf(id)) + ' <b>' + num(v) + '</b></span>').join('') : '<span class="muted">—</span>') + '</div>' +
+      '<div class="twocol">' + outcome(X('Найкраща спроба', 'Best try'), s.best) + outcome(X('Найгірша спроба', 'Worst try'), s.worst) + '</div>' +
+      (Object.keys(s.failures).length ? '<p class="muted">' + esc(X('Чому не вийшло: ', 'Why it failed: ') + Object.entries(s.failures).sort((a, b) => b[1] - a[1]).map(([k, v]) => (WHY[k] || k) + ' — ' + pct(v / s.runs)).join('; ') + '.') + '</p>' : '');
   }
 
   // ===================================================================== 6. CRAFT PLAN EXPORT
@@ -516,10 +457,10 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const x = exportObj();
     if (!x) { el.innerHTML = _T('<div class="empty">Плана нет — экспортировать нечего.</div>'); return; }
     E.last = x;
-    const opts = ['optimal', 'safe', 'high'].map(k => [k, Advisor.STRATEGY_META[k].name + (k === S.an.recommended ? _T(' (текущий)') : '')]).concat(S.route ? [['route', 'What-If ROUTE ' + S.route.id + ': ' + S.route.name]] : []);
+    const opts = ['optimal', 'safe', 'high'].map(k => [k, Advisor.STRATEGY_META[k].name + (k === S.an.recommended ? _T(' (текущий)') : '')]).concat(S.route ? [['route', X('Маршрут ', 'Route ') + S.route.id + ': ' + S.route.name]] : []);
     el.innerHTML = _T('<div class="ctrl wrap"><label class="omenchk">План <select id="xWhich" class="select">') + opts.map(([v, n]) => '<option value="' + v + '"' + (v === E.which ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
       _T('<button class="btn primary" data-x="pdf">PDF</button><button class="btn" data-x="png">PNG</button><button class="btn" data-x="json">JSON</button><button class="btn" data-x="html">Printable HTML</button><button class="btn ghost" data-x="print">Печать</button><button class="btn ghost" data-x="copy">Копировать JSON</button></div>') +
-      _T('<p class="muted">Ревизия #') + S.rev.seq + _T(' · база данных PoE2 ') + esc(x.database.game) + ' (' + esc(x.database.snapshot) + _T('). PDF и PNG рисуются в браузере; иконки с внешнего сервера попадают в картинку, только если сервер это разрешает (CORS), иначе — значок-аббревиатура. В Printable HTML — настоящие иконки по ссылкам.</p><div id="xStatus"></div>') +
+      '<p class="muted">' + esc(X('Збережіть план, щоб надіслати другові або мати під рукою. PDF і PNG створюються просто тут, на вашому комп’ютері.', 'Save the plan to send it to a friend or to keep it at hand. PDF and PNG are made right here, on your computer.')) + '</p><div id="xStatus"></div>' +
       _T('<iframe class="xprev" id="xPrev" title="Предпросмотр экспорта" sandbox="allow-same-origin allow-scripts allow-modals"></iframe>');
     wireCommon(el);
     $('#xPrev').srcdoc = Tools.planHTML(x);
@@ -635,7 +576,12 @@ const el = $('#wsRev'), bk = $('#wsBack');
       [_T('Иконки'), (() => { const M2 = root.PCL.Methods; if (!M2) return '—'; const reg = M2.registry().filter(m => !m.notPoE2 && m.inData !== false && m.icon && m.affects !== 'property'); const loc = reg.filter(m => Data.isLocalIcon(m.icon)).length; return _T('локально ') + loc + _T(' из ') + reg.length + _T(' методов') + (loc < reg.length ? _T(' · <span class="warnt">остальные — из сети, при ошибке показывается сокращение названия</span>') : ''); })()],
       [U('diag.langCheck'), I18N ? (I18N.missing.size ? '<span class="warnt">' + esc(U('diag.langMissing', { n: I18N.missing.size })) + '</span>' : '<span class="ok">' + esc(U('diag.langOk')) + '</span>') : '—'],
       [_T('Статус данных'), S0 ? (S0.warnings.length ? _T('<span class="warnt">OK с предупреждениями (') + S0.warnings.length + ')</span>' : '<span class="ok">OK</span>') : _T('<span class="warnt">ограниченный набор</span>')]]);
-    const notes = (B.releaseNotes || []).map(n => '<li>' + esc(typeof n === 'string' ? n : LL(n)) + '</li>').join('');
+    // 8.0.0: what a player opens the page for comes first; versions, coverage and traces are one folded block below
+    const rel = (B.releaseNotes || []).map(n => { const t = String(typeof n === 'string' ? n : LL(n)), m = /^(\d+\.\d+\.\d+)\s*[—-]\s*/.exec(t); return '<div class="wnitem"><b>' + esc(m ? m[1] : '') + '</b><p>' + esc((x => x.charAt(0).toUpperCase() + x.slice(1))(m ? t.slice(m[0].length) : t)) + '</p></div>'; });
+    const REPO = 'https://github.com/2klight/POE2-Crafting-Lab', link = (u, t) => '<a class="btn mini ghost" href="' + u + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>';
+    const about = '<section class="abapp"><p class="lead">' + esc(X('Безкоштовний фанатський помічник із крафту для Path of Exile 2: читає скопійований предмет, показує наступний крок, його шанс і ціну та каже, коли зупинитися.', 'A free fan-made crafting assistant for Path of Exile 2: it reads a copied item, shows the next step with its chance and price, and says when to stop.')) + '</p>' +
+      '<div class="pcbtns">' + link(X('https://2klight.github.io/POE2-Crafting-Lab/uk/', 'https://2klight.github.io/POE2-Crafting-Lab/'), X('Сайт програми', 'Website')) + link(REPO, 'GitHub') + link('https://www.tiktok.com/@poe2craftinglab', 'TikTok') + link(REPO + '/issues', X('Повідомити про проблему', 'Report a problem')) + '</div></section>';
+    const news = rel.length ? '<section class="abnews"><h4>' + esc(X('Що нового', 'What is new')) + '</h4>' + rel.slice(0, 3).join('') + (rel.length > 3 ? '<details class="stepmore"><summary>' + esc(X('Попередні версії: ', 'Earlier versions: ') + (rel.length - 3)) + '</summary>' + rel.slice(3).join('') + '</details>' : '') + '</section>' : '';
     let cov = _T('<div class="empty">Вставьте предмет — здесь появится покрытие методов крафта для него.</div>');
     if (S.rev && M) {
       const c = M.coverage(S.rev.item);
@@ -648,10 +594,11 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const dataCov = S0 && S0.coverage && S0.coverage.length ? _T('<details class="stepmore"><summary>Покрытие данных по классам — ') + S0.coverage.length + _T(' классов</summary><table class="tbl"><tr><th>Класс</th><th>Баз</th><th>С пулом</th><th>Лимит аффиксов</th></tr>') +
       S0.coverage.map(x => '<tr class="' + (x.withPool < x.bases ? 'off' : '') + '"><td>' + esc(x.appClass) + '</td><td>' + x.bases + '</td><td>' + x.withPool + '</td><td>' + (x.capacity === 'rule' ? _T('3+3 / класс') : _T('<span class="warnt">нет правила</span>')) + '</td></tr>').join('') + '</table>' +
       (S0.warnings.length ? '<ul class="rules">' + S0.warnings.map(w => '<li>' + esc(warnText(w)) + '</li>').join('') + '</ul>' : '') + '</details>' : '';
-    el.innerHTML = (root.PCL.Updates ? root.PCL.Updates.html() : '') + _T('<div class="twocol"><div><div class="sectionlabel">Версии</div>') + versions + _T('</div><div><div class="sectionlabel">Что нового</div><ul class="rules">') + notes + '</ul></div></div>' + dataCov + cov;
-    el.querySelector('.twocol').insertAdjacentHTML('afterend', dbSection());
+    const open = T.diagOpen;
+    el.innerHTML = about + (root.PCL.Updates ? root.PCL.Updates.html() : '') + news + dbSection() +
+      '<details class="stepmore abdev"' + (open ? ' open' : '') + '><summary>' + esc(X('Подробиці для розробників: версії, покриття даних, трасування', 'Details for developers: versions, data coverage, traces')) + '</summary><h4>' + esc(X('Версії', 'Versions')) + '</h4>' + versions + dataCov + cov + devSection() + '</details>';
+    el.querySelector('.abdev').addEventListener('toggle', e => { if (e.target.classList.contains('abdev')) T.diagOpen = e.target.open; });
     wireDb(el);
-    el.insertAdjacentHTML('beforeend', devSection());
     wireDev(el);
     wireCommon(el);
   }
@@ -680,7 +627,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const exc = (() => { for (const x of b.sets) { const i = x.items.find(y => P.normName(y.name) === P.normName('Exalted Orb')); if (i && i.chaos) return i.chaos; } return null; })();
     const everywhere = X.q.trim().length > 0; // a search looks through every category at once
     let body;
-    if (!pc.hasService() && !set) body = '<div class="empty">' + esc(_T('Курсы загружаются через локальный сервис desktop-версии (PoE2-Crafting-Lab .exe). Здесь цен нет — показывается «Price unavailable», а не 0.')) + '</div>';
+    if (!pc.hasService() && !set) body = '<div class="empty">' + esc(_T('Курсы доступны в приложении для Windows (EXE): браузер не может запросить их сам.')) + '</div>';
     else if (!set) body = '<div class="empty">' + esc(st.status === 'loading' ? _T('Загрузка…') : _T('Цен этой категории ещё нет. Нажмите «Обновить».')) + (st.error ? ' (' + esc(st.error) + ')' : '') + '</div>';
     else {
       const q = X.q.trim().toLowerCase();
@@ -690,12 +637,12 @@ const el = $('#wsRev'), bk = $('#wsBack');
       });
       const icon = it => { const local = Data.CURRENCIES.concat(Data.OMENS, Data.ABYSS_OMENS, Data.ESSENCES, Data.BONES, Data.FORGE_MATERIALS).find(r => P.normName(r.name) === P.normName(it.name));
         return local ? UI.iconHTML({ type: 'currency', id: local.id, name: local.name, icon: local.icon }) : it.image ? '<img class="ninjaimg" src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : ''; };
-      body = '<table><tr><th></th><th data-s="name">' + esc(_T('Название')) + '</th><th class="r" data-s="chaos">Chaos</th><th class="r">Exalted</th><th class="r" data-s="primaryValue">Divine</th><th class="r" data-s="volumeChaos">' + esc(_T('Объём, c')) + '</th><th class="r" data-s="trendv">' + esc(_T('Тренд (источник)')) + '</th></tr>' +
+      body = '<table><tr><th></th><th data-s="name">' + esc(_T('Название')) + '</th><th class="r" data-s="chaos">Chaos</th><th class="r">Exalted</th><th class="r" data-s="primaryValue">Divine</th><th class="r" data-s="volumeChaos">' + esc(_T('Объём, c')) + '</th><th class="r" data-s="trendv">' + esc(_T('Изменение цены')) + '</th></tr>' +
         rows.map(i => { const tr = i.trend; const cls = tr ? (tr.totalChange > 0 ? 'up' : tr.totalChange < 0 ? 'down' : '') : '';
           return '<tr><td>' + icon(i) + '</td><td>' + esc(i.name) + (i.inSet ? ' <small class="muted">' + esc(P.TYPE_LABEL[i.inSet.type] || i.inSet.type) + '</small>' : '') + '</td><td class="r">' + (i.chaos === null ? 'Price unavailable' : UI.fmtC(i.chaos)) + '</td><td class="r">' + (i.chaos === null || !exc ? '—' : UI.fmtC(i.chaos / exc)) + '</td><td class="r">' + (i.primaryValue === null || (i.inSet || set).primary !== 'divine' ? '—' : UI.fmtC(i.primaryValue)) + '</td><td class="r">' + (i.volumeChaos === null ? '—' : UI.fmtC(i.volumeChaos)) + '</td><td class="r ' + cls + '">' + (tr ? spark(tr.data) + ' ' + (tr.totalChange > 0 ? '+' : '') + tr.totalChange.toFixed(1) + '%' + (tr.pair ? ' <small class="muted">/' + esc(tr.pair) + '</small>' : '') : '—') + '</td></tr>'; }).join('') + '</table>' +
-        '<p class="muted">' + esc(_T('Источник: ') + set.source + ' · ' + _T('лига ') + set.league + ' · ' + UI.fmtTime(set.fetchedAt) + (set.stale || f === 'stale' ? ' · STALE' : '') + (set.fromCache ? _T(' · из сохранённой копии') : '')) + '. ' + esc(_T('Тренд — данные источника за последние дни для пары с наибольшим объёмом (указана после /). Цены — ориентир рынка, не гарантированная сумма.')) + '</p>';
+        '<p class="muted">' + esc(_T('Источник: ') + set.source + ' · ' + _T('лига ') + set.league + ' · ' + UI.fmtTime(set.fetchedAt) + (set.stale || f === 'stale' ? ' · STALE' : '') + (set.fromCache ? _T(' · из сохранённой копии') : '')) + '. ' + esc(_T('Изменение цены — за последние дни, в паре, которая указана после «/». Цены — ориентир рынка, а не гарантированная сумма.')) + '</p>';
     }
-    el.innerHTML = '<div class="monitor">' + head + body + '<p class="muted">' + esc(_T('poe.ninja обновляет данные PoE 2 примерно раз в час; приложение спрашивает не чаще раза в 15 минут, локальный сервис кэширует ответы и использует ETag.')) + '</p></div>';
+    el.innerHTML = '<div class="monitor">' + head + body + '<p class="muted">' + esc(_T('Цены берутся с poe.ninja: сайт обновляет их примерно раз в час, приложение само проверяет их каждые 15 минут.')) + '</p></div>';
     wireCommon(el); UI.wireIcons(el);
     const lg = $('#pmLeague'); if (lg) lg.addEventListener('change', () => { pc.selectLeague(lg.value); pc.refresh([...new Set(P.CRAFT_TYPES.concat([X.type]))]); });
     const rf = $('#pmRefresh'); if (rf) rf.addEventListener('click', () => pc.refresh([...new Set(P.CRAFT_TYPES.concat([X.type]))]));
@@ -731,6 +678,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
         (c0.evidence.length ? '<ul class="vev">' + c0.evidence.map(e => '<li>' + esc(LL(e)) + ' <a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.src) + '</a> <small>' + esc([e.date || _T('без даты'), e.patch !== '—' ? e.patch : ''].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>' : '<p class="muted small">' + esc(_T('Гайда с ценами для этого вида мы не нашли: опирайтесь на проверку трейда.')) + '</p>') +
         (r ? '<table class="lgtable vtable"><tr><th>' + esc(_T('База сравнения: ')) + esc(LL(c0.profileLabel)) + '</th><th class="r">' + esc(_T('Цена')) + '</th><th class="r">' + esc(_T('К базе')) + '</th><th class="r">' + esc(_T('Лотов')) + '</th><th class="r"></th></tr><tr><td>' + esc(_T('без добавки')) + '</td><td class="r">' + esc(mon(r.base.chaos)) + '</td><td class="r">×1</td><td class="r">' + r.base.total + '</td><td></td></tr>' + rows + (c0.combos || []).map(x => { const y = r.combos[x.id]; return y && y.chaos !== null ? '<tr class="vcombo"><td>' + esc(LL(x.label)) + '</td><td class="r">' + esc(mon(y.chaos)) + '</td><td class="r">' + (r.base.chaos > 0 ? '×' + num(y.chaos / r.base.chaos) : '—') + '</td><td class="r">' + y.total + '</td><td class="vv">' + esc(_T('вместе')) + '</td></tr>' : ''; }).join('') + '</table><p class="muted small">' + esc(_T('Проверено: ') + new Date(r.at).toLocaleString(I18N ? I18N.locale() : undefined)) + '</p>' : '') +
         '<div class="pcbtns"><button class="btn mini primary" data-vrun="' + esc(c0.id) + '"' + (!avail || V.run ? ' disabled' : '') + '>' + esc(r ? _T('Проверить снова') : _T('Проверить на трейде')) + '</button>' +
+        '<button class="btn mini ghost" data-vmods="' + esc(c0.id) + '">' + esc(_T('Все моды этого вида')) + '</button>' +
         c0.guides.map(g => { const x = root.PCL.Guides.GUIDES.find(y => y.id === g); return x ? '<a class="btn mini ghost" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + '</a>' : ''; }).join('') +
         (c0.page ? '<a class="btn mini ghost" href="' + esc(c0.page) + '" target="_blank" rel="noopener noreferrer">' + esc(_T('Шаги по орбам (RankedBoost)')) + '</a>' : '') + '</div></div></details>';
     };
@@ -740,6 +688,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
       (stale ? '<p class="muted small">' + esc(_T('Прошлая проверка была в другой лиге и не учитывается: ') + d.league) + '</p>' : '') + '<div class="vlist">' + C.CLASSES.slice().sort((a, b) => (b.cls === cur ? 1 : 0) - (a.cls === cur ? 1 : 0)).map(card).join('') + '</div>';
     el.querySelectorAll('details.vcls').forEach(x => x.addEventListener('toggle', () => { if (x.open) V.open = x.dataset.v; else if (V.open === x.dataset.v) V.open = ''; }));
     el.querySelectorAll('[data-vrun]').forEach(b => b.addEventListener('click', () => runValue([b.dataset.vrun])));
+    el.querySelectorAll('[data-vmods]').forEach(b => b.addEventListener('click', () => { const c = C.CLASSES.find(x => x.id === b.dataset.vmods); root.PCL.ModDBUI.show({ cls: c.cls === 'Shields' ? 'Tower Shields' : c.cls, base: c.base }); }));
     const all = el.querySelector('[data-vall]'); if (all) all.addEventListener('click', () => runValue(left.length ? left : C.CLASSES.map(x => x.id)));
     const stop = el.querySelector('[data-vstop]'); if (stop) stop.addEventListener('click', () => { V.stop = true; stop.disabled = true; });
     const cp = el.querySelector('[data-vcopy]'); if (cp) cp.addEventListener('click', () => { const t = C.report(C.load(localStorage), en ? 'en' : 'uk'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => UI.toast(_T('Отчёт скопирован.'))).catch(() => UI.toast(_T('Не удалось скопировать.'))); });
@@ -861,7 +810,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const when = iso => iso ? UI.fmtTime(iso) : '—';
     const cur = (root.PCL.DataSnapshotOverride ? _T('обновлённая') : _T('встроенная')) + ' · ' + esc(a ? a.snapshotId : '—') + ' · ' + esc(when(a && a.importedAt));
     let body = '<p>' + esc(_T('Активная база: ')) + '<b>' + cur + '</b>' + (sv && sv.previous ? ' · ' + esc(_T('предыдущая для отката: ')) + esc(sv.previous.id) : '') + '</p>';
-    if (!S.svc) body += '<p class="muted">' + esc(_T('Автообновление базы работает в desktop-версии (через локальный сервис). Здесь используется последняя проверенная встроенная база; крафт без интернета работает.')) + '</p>';
+    if (!S.svc) body += '<p class="muted">' + esc(_T('База обновляется сама в приложении для Windows (EXE). Здесь используется встроенная проверенная база; крафт работает и без интернета.')) + '</p>';
     else {
       body += '<div class="mctl"><button class="btn mini" id="dbCheck"' + (X.status === 'checking' || X.status === 'working' ? ' disabled' : '') + '>' + esc(_T('Проверить обновление')) + '</button>' +
         (X.check && X.check.updateAvailable && X.status !== 'working' && X.status !== 'staged' ? '<button class="btn mini" id="dbDownload">' + esc(_T('Скачать и проверить')) + '</button>' : '') +
@@ -948,7 +897,6 @@ const el = $('#wsRev'), bk = $('#wsBack');
     if (S0 && (S0.currencies || []).some(c => /^Sanguar (Thread|Oil|Resin)$/.test(c.name))) return { v: '1.0.0c', inferred: true };
     return { v: Data.GAME_VERSION || '1.0', inferred: false };
   }
-  const forgeCls = cls => Data.WEAPON_CLASSES.test(cls || '') && cls !== 'Quivers' ? 'Weapons' : cls;
   const guideCat = cls => ({ Boots: 'boots', Helmets: 'helmets', Gloves: 'gloves', 'Body Armours': 'armour', Shields: 'armour', Bucklers: 'armour', Belts: 'belts', Rings: 'rings', Amulets: 'amulets', Jewels: 'jewels' }[cls] || (/^(Wands|Staves|Sceptres|Foci)$/.test(cls) ? 'weapon_caster' : /Quivers|Flasks|Charms|Waystones/.test(cls) ? null : 'weapon_melee'));
   function guideCard(g) {
     const X = T.guides; const dp = dataPatch().v; const fr = G().freshness(g, dp);
@@ -993,7 +941,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const ilvl = pool ? Math.max(0, ...pool.families.map(f => f.tiers && f.tiers[0] ? f.tiers[0].ilvl || 0 : 0)) : null;
     const ess = [...new Set(Data.ESSENCES.filter(e => e.byClass && e.byClass[cls]).map(e => e.name))];
     const bones = (Data.bonesFor ? Data.bonesFor(cls, 100) : []).map(b => b.name);
-    const forge = Data.FORGE_MATERIALS.filter(f => f.classes.includes(forgeCls(cls)) || f.classes.includes(cls)).map(f => f.name);
+    const forge = Data.forgeFor(cls).map(f => f.name);
     const gl = G().GUIDES.filter(g => g.start && g.start.cls === cls);
     const none = esc(U('g.whereNone'));
     const row = (k, v) => '<dt>' + esc(U(k)) + '</dt><dd>' + v + '</dd>';
@@ -1041,7 +989,7 @@ const el = $('#wsRev'), bk = $('#wsBack');
       if (a === 'fav') { X.favs = X.favs.includes(g.id) ? X.favs.filter(x => x !== g.id) : X.favs.concat(g.id); try { localStorage.setItem('pcl-guide-favs', JSON.stringify(X.favs)); } catch (err) { /* ignore */ } }
       if (a === 'favonly') f.fav = !f.fav;
       if (a === 'reset') X.f = { q: '', cat: '', method: '', level: '', lang: '', patch: '', fav: false };
-      if (a === 'explorer') { T.explorer.touched = true; T.explorer.more = 0; T.explorer.f = Object.assign(T.explorer.f, { itemClass: CLASSES.includes(g.start.cls) ? g.start.cls : '', baseType: '', q: g.start.explorer || '' }); open('explorer'); return; }
+      if (a === 'explorer') { root.PCL.ModDBUI.show({ cls: g.start.cls, base: g.start.base, ilvl: g.start.ilvl || '', q: g.start.explorer || '' }); return; }
       if (a === 'sandbox') {
         const st = g.start; const ilvl = st.ilvl || 82; const text = sandboxText(st.cls, st.base, ilvl);
         let an = null, error = null; try { an = Engine.evaluate(Parser.parse(text), { purpose: 'unknown' }); } catch (err) { error = err.message; }
@@ -1060,7 +1008,9 @@ const el = $('#wsRev'), bk = $('#wsBack');
     const home = $('#navHome'); if (home) home.addEventListener('click', () => { close(false); window.scrollTo({ top: 0 }); });
     if (I18N) I18N.onChange(() => {
       I18N.retranslate(T, new Set(['state', 'perRun', 'worker']));
-      for (const r of T.whatif.routes || []) r.name = String(r.name).replace(/^(План|Plan) (optimal|safe|high)$/, (m, a, k) => _T('План ') + k);
+      // the ready-made routes get their names, reasons and step names again; a name the player typed stays
+      const W = T.whatif, key = r => JSON.stringify(r.steps.map(x => [x.op, x.params])), fresh = W.routes && S.an && S.rev && W.rev === S.rev.id ? Tools.presetRoutes(S.rev.item, S.an) : [];
+      for (const r of W.routes || []) { const p = fresh.find(x => key(x) === key(r)); if (p) Object.assign(r, { why: p.why, steps: p.steps, name: r.named ? r.name : p.name }); }
       if (T.active) { $('#wsTitle').textContent = TOOLS[T.active].title; head(); TOOLS[T.active].render(); }
     });
     $('#wsBack').addEventListener('click', () => close(true));

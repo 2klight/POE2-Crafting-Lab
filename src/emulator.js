@@ -276,7 +276,7 @@
   function desecrateCheck(item, p) {
     const b = Data.bone(p.bone);
     if (!b) return { ok: false, reason: _T('Неизвестная кость.') };
-    const cls = Data.WEAPON_CLASSES.test(item.itemClass || '') ? 'Weapons' : item.itemClass;
+    const cls = Data.materialClass(item.itemClass);
     if (!b.classes.includes(cls)) return { ok: false, reason: b.name + _T(' не подходит для ') + item.itemClass + _T(' (подходит: ') + b.classes.join(', ') + ').' };
     if (b.maxItemLevel && item.itemLevel > b.maxItemLevel) return { ok: false, reason: b.name + _T(': максимум Item Level ') + b.maxItemLevel + _T(', у предмета ') + item.itemLevel + '.' };
     if (item.rarity !== 'Rare') return { ok: false, reason: _T('Desecration — только Rare.') };
@@ -284,7 +284,7 @@
     const mark = item.mods.find(m => m.family === 'abyssal_mark');
     if (!mark && item.mods.some(m => m.desecrated)) return { ok: false, reason: _T('На предмете уже есть Desecrated-мод — повторная Desecration невозможна. Сначала Omen of Light + Orb of Annulment.') };
     const omens = p.omens || [];
-    if (omens.some(o => ['omen-putrefaction', 'omen-sovereign', 'omen-liege', 'omen-blackblooded'].includes(o))) return { ok: false, noHandler: true, reason: _T('Для этого Omen нет обработчика: пул эксклюзивных модов не загружен.') };
+    if (omens.some(o => ['omen-putrefaction', 'omen-sovereign', 'omen-liege', 'omen-blackblooded'].includes(o))) return { ok: false, noHandler: true, reason: omens.includes('omen-putrefaction') ? _T('Этот Omen заменяет все моды нераскрытыми и делает предмет Corrupted: такой итог симулятор не считает.') : _T('Omen лорда гарантирует один случайный мод своего лорда, но игра не говорит, как заполняются другие варианты. Симулятор этот шаг не считает.') };
     const forced = sideOmen(omens, { 'omen-sinistral-necromancy': 'Prefix', 'omen-dextral-necromancy': 'Suffix' });
     const cap = capOf(item), full = item.mods.length >= cap.max;
     const fp = freeOn(item, 'Prefix'), fs = freeOn(item, 'Suffix');
@@ -396,7 +396,7 @@
   OPS.vaal = () => ({ ok: false, noHandler: true, reason: _T('Vaal Orb: источники расходятся в списке исходов — обработчика нет.') });
 
   // ---------------- Forgemarks / Upgrading Forgemarks / Bloodmarks (applied first, resolved later at Varric's Reforging Bench (conquerors_reforging_bench))
-  const forgeClass = item => (Data.WEAPON_CLASSES.test(item.itemClass || '') && item.itemClass !== 'Quivers' ? 'Weapons' : item.itemClass);
+  const forgeClass = item => Data.materialClass(item.itemClass);
   function forgeCheck(item, p) {
     const f = Data.forgeMaterial(p.material);
     if (!f) return { ok: false, reason: _T('Неизвестный материал.') };
@@ -406,7 +406,7 @@
     if (!item.mods.length) return { ok: false, reason: _T('На предмете нет модификаторов для замены.') };
     if (item.reforged) return { ok: false, reason: _T('Предмет уже прошёл Reforging (один раз на предмет).') };
     if (Data.FORGE_RULES.noForgemarkIfFractured && item.mods.some(m => m.fractured)) return { ok: false, reason: _T('На предмете уже есть Fractured-мод — Forgemark нельзя.') };
-    if (f.kind === 'upgrade' && item.itemLevel && item.itemLevel > f.maxItemLevel) return { ok: false, reason: f.name + _T(': Item Level предмета ') + item.itemLevel + ' > ' + f.maxItemLevel + _T(' (Upgrading Forgemarks — Акты ') + f.acts + ').' };
+    if (f.maxItemLevel && item.itemLevel && item.itemLevel > f.maxItemLevel) return { ok: false, reason: f.name + _T(': Item Level предмета ') + item.itemLevel + ' > ' + f.maxItemLevel + (f.kind === 'upgrade' ? _T(' (Upgrading Forgemarks — Акты ') + f.acts + ')' : '') + '.' };
     if (f.kind === 'bloodmark' && item.mods.some(m => m.marker === 'bloodmark' || m.bloodforged)) return { ok: false, reason: _T('На предмете уже есть Bloodmark/Bloodforged-мод — только один на предмет.') };
     const valid = m => !m.marker && !m.unrevealed && !m.fractured && (f.kind !== 'bloodmark' || m.side === 'Suffix') && (f.kind !== 'upgrade' || upgradable(item, m));
     const candidates = item.mods.filter(valid).map(m => m.index);

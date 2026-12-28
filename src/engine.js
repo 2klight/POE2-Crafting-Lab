@@ -203,9 +203,13 @@
   function initialState(item, ax) {
     const toEntry = a => ({ index: a.index, side: a.side, category: a.mark ? 'abyssal_mark' : a.category, family: a.family, verdict: a.verdict, weight: a.weight, fractured: a.fractured, modLevel: a.modLevel, existing: true,
       protected: a.protected, desecrated: a.desecrated, unrevealed: a.unrevealed, mark: a.mark, minModLevel: a.minModLevel, crafted: a.crafted, marker: a.marker, tier: a.tier, replaceable: a.replaceable, locked: a.locked, junk: a.junk, quality: a.quality, qualityScore: a.qualityScore, bench: a.bench || null, ask: a.ask, weakRoll: a.weakRoll, decided: a.decided });
+    const P = ax.mods.filter(a => a.side === 'Prefix').map(toEntry), S = ax.mods.filter(a => a.side === 'Suffix').map(toEntry);
+    // 8.0.0: an unrevealed mod without a stated side is still revealed first: it is put on the emptier side, and the step says so
+    const hidden = ax.mods.filter(a => !a.side && a.unrevealed);
+    for (const a of hidden) { const e = Object.assign(toEntry(a), { sideGuess: true }); e.side = P.length < S.length ? 'Prefix' : 'Suffix'; (e.side === 'Prefix' ? P : S).push(e); }
     return {
-      rarity: item.rarity, P: ax.mods.filter(a => a.side === 'Prefix').map(toEntry), S: ax.mods.filter(a => a.side === 'Suffix').map(toEntry),
-      unknown: ax.mods.filter(a => !a.side).length, desecrated: item.mods.some(m => m.desecrated), fractured: item.mods.some(m => m.fractured), corrupted: item.flags.corrupted,
+      rarity: item.rarity, P, S,
+      unknown: ax.mods.filter(a => !a.side).length - hidden.length, desecrated: item.mods.some(m => m.desecrated), fractured: item.mods.some(m => m.fractured), corrupted: item.flags.corrupted,
       reforged: !!item.reforged, astrid: !!item.astrid
     };
   }
@@ -219,6 +223,8 @@
   }
   // a mod of unknown side still holds one of the item's slots: never plan more mods than the item can carry (6.0.0)
   const free = (ctx, s, side) => { const cap = Data.capacityFor(ctx.itemClass, s.rarity); if (!cap) return 0; const own = side === 'Prefix' ? cap.maxPrefixes - s.P.length : cap.maxSuffixes - s.S.length; return s.unknown ? Math.min(own, Math.max(0, cap.max - s.P.length - s.S.length - s.unknown)) : own; };
+  // open slots of the whole item (8.0.0: subtracting the unknown mods from free() of both sides counted them twice when one side was full)
+  const openSlots = (ctx, s) => { const cap = Data.capacityFor(ctx.itemClass, s.rarity); return cap ? Math.max(0, cap.max - s.P.length - s.S.length - (s.unknown || 0)) : 0; };
   const put = (s, side, entry) => { (side === 'Prefix' ? s.P : s.S).push(Object.assign({ side, existing: false }, entry)); };
 
   /**
@@ -486,6 +492,28 @@
   // Spirit is the pick at T1–T3 (user rule): the smallest value of tier 3 on this base, for the hint "take at ≥ N"
   const spiritFloor = f => { const t3 = f.tiers.find(t => t.tier === 3) || f.tiers[f.tiers.length - 1]; return t3 && t3.ranges && t3.ranges[0] ? t3.ranges[0][0] : null; };
 
+  /**
+   * What a mod is worth on a class, by its text and category alone (no roll, no item): the profile weight, the Desecrated value tiers and the
+   * junk list. Used by the Reveal hints and by the mod database. o: { profile, itemClass, group, build, purpose, physWeapon, need }
+   */
+  function familyValue(f, sd, o) {
+    const pk = (o.profile && o.profile[sideKey(sd)]) || {};
+    // "+#% to all Elemental Resistances" has no profile entry of its own: it is worth what one resistance is worth
+    const w = (o.profile ? weightOf(o.profile, sd, f.category) : 0) || (f.category === 'res_all' ? Math.max(pk.res_fire || 0, pk.res_cold || 0, pk.res_lightning || 0) : 0);
+    const text = (f.text || [f.id]).join(' / ');
+    const junk = Quality.junkOf({ lines: (f.text || []).map(t => t.replace(/#/g, '1')) }, { family: f.id }, o.group, o.build, o.purpose);
+    // a condition ("while Surrounded", "Channelling Skills", "if you've …") makes a mod narrower than its category
+    const conditional = /\bwhile\b|\bif you\b|if you've|Channelling|Ready Stance|Readied|Buried Blade|Remnants|Recently/i.test(text);
+    // a physical weapon gains little from elemental-only lines (penetration, elemental added damage)
+    const offType = o.group === 'weapon' && !!o.physWeapon && /Fire|Cold|Lightning|Elemental/.test(text) && !/Physical/.test(text);
+    const role = Quality.roleOf(f.category, o.itemClass, o.purpose);
+    const value = valueOf(f, text), top = value && (value.tier === 'S' || value.tier === 'A');
+    // S / A families are worth the slot whatever the profile says; B / C give a floor so they are never "skip"
+    let score = junk ? -1 : Math.max(role === 'replace' && !top ? -1 : w + (o.need ? 15 : 0), value ? value.score : -1);
+    if (score >= 0) score -= (conditional ? (top ? 15 : 30) : 0) + (offType && !top ? 25 : 0);
+    return { text, w, junk, conditional, offType, role, value, top, score };
+  }
+
   function abyssPicks(an, opts = {}) {
     const item = an && an.item;
     if (!item || !an.pool || !an.profile || !an.target) return null;
@@ -514,23 +542,8 @@
       const needed = new Set((item.rarity === 'Rare' || why === 'after_regal' ? missingSlots(ctx, st, sd) : []).map(m => m.category));
       const rows = fams.map(f => {
         const tiers = f.tiers.filter(t => t.ilvl <= (ctx.ilvl || 100) && t.ilvl >= minLevel);
-        const best = tiers[0];
-        const pk = (ctx.profile[sideKey(sd)] || {});
-        // "+#% to all Elemental Resistances" has no profile entry of its own: it is worth what one resistance is worth
-        const w = weightOf(ctx.profile, sd, f.category) || (f.category === 'res_all' ? Math.max(pk.res_fire || 0, pk.res_cold || 0, pk.res_lightning || 0) : 0);
-        const text = (f.text || [f.id]).join(' / ');
-        const junk = Quality.junkOf({ lines: (f.text || []).map(t => t.replace(/#/g, '1')) }, { family: f.id }, g, an.build, an.purpose);
-        // a condition ("while Surrounded", "Channelling Skills", "if you've …") makes a mod narrower than its category
-        const conditional = /\bwhile\b|\bif you\b|if you've|Channelling|Ready Stance|Readied|Buried Blade|Remnants|Recently/i.test(text);
-        // a physical weapon gains little from elemental-only lines (penetration, elemental added damage)
-        const offType = g === 'weapon' && physWeapon && /Fire|Cold|Lightning|Elemental/.test(text) && !/Physical/.test(text);
-        const role = Quality.roleOf(f.category, item.itemClass, an.purpose);
-        const need = needed.has(f.category);
-        const value = valueOf(f, text);
-        const top = value && (value.tier === 'S' || value.tier === 'A');
-        // S / A families are worth the slot whatever the profile says; B / C give a floor so they are never "skip"
-        let score = junk ? -1 : Math.max(role === 'replace' && !top ? -1 : w + (need ? 15 : 0), value ? value.score : -1);
-        if (score >= 0) score -= (conditional ? (top ? 15 : 30) : 0) + (offType && !top ? 25 : 0);
+        const best = tiers[0], need = needed.has(f.category);
+        const { text, w, junk, conditional, offType, value, top, score } = familyValue(f, sd, { profile: ctx.profile, itemClass: item.itemClass, group: g, build: an.build, purpose: an.purpose, physWeapon, need });
         // skip = junk or a category that is wrong for the class; low = harmless but of little use to this item
         const rank = score < 0 ? 'skip' : score < FILLER_MIN && !value ? 'low' : score >= 70 && (top || (!conditional && !offType)) ? 'best' : score >= TARGET_MIN ? 'good' : 'filler';
         return { family: f.id, side: sd, category: f.category, label: label(f.category), text, conditional, offType, value: value ? value.id : null, valueTier: value ? value.tier : null,
@@ -653,6 +666,9 @@
     // its price, or, while that is unknown, by three high-tier mods. The Bones of armour and weapons are cheap and are never questioned.
     const boneCarries = st => { const list = Data.bonesFor(ctx.itemClass, ctx.ilvl).filter(b => b.usable), b = list.find(x => x.grade === 'preserved') || list[0]; return !b || strategy === 'high' || carries(b.id) || (stake === null && qualityGate(ctx, st).high >= 3); };
     const abyssOK = st => abyssClass && boneCarries(st) && st.rarity === 'Rare' && !st.desecrated && !st.corrupted;
+    // 8.0.0 (Lolcohol, ConquestCapped, PoExile, wiki): a mark in the place of a bad Desecrated mod, or the Reforging itself, lifts the "one bone per item"
+    // limit. Only for an open slot: on a full item the next bone first removes a random mod, which can be the mark or a good one.
+    const boneOpen = st => abyssOK(st) || (st.reforged && st.desecrated && abyssOK(Object.assign({}, st, { desecrated: false })));
     const revealStep = (side, minLevel) => {
       const u = [...s.P, ...s.S].find(m => m.unrevealed);
       const without = clone(s); const arr = side === 'Prefix' ? without.P : without.S; arr.splice(arr.indexOf(u), 1);
@@ -662,7 +678,7 @@
       const echoes = strategy === 'high', rej = ctx.profile && ctx.profile.reject;
       const est = jewel ? (() => { const df = desecratedFamilies(ctx, without, side, minLevel || 0); if (!df || !df.length) return null; const w = {}; for (const m of miss) if (w[m.category] === undefined) w[m.category] = Math.min(1, (m.weight || 0) / 100);
         const good = df.filter(f => w[f.category] !== undefined && !(rej && rej(f))), q = good.length / df.length / 2, avg = good.reduce((t, f) => t + w[f.category], 0) / (good.length || 1); return { hits: (1 - Math.pow(1 - q, echoes ? 6 : 3)) * avg }; })() : null;
-      push({ kind: 'reveal', components: echoes ? [comp('omen', 'omen-abyssal-echoes'), comp('place', 'well-of-souls')] : [comp('place', 'well-of-souls')], side, choice: true, echoes, est,
+      push({ kind: 'reveal', components: echoes ? [comp('omen', 'omen-abyssal-echoes'), comp('place', 'well-of-souls')] : [comp('place', 'well-of-souls')], side, sideGuess: !!u.sideGuess, choice: true, echoes, est,
         wanted: miss.map(m => m.category), odds: (() => { const o = candidates(ctx, without, side, minLevel || 0); const df = desecratedFamilies(ctx, without, side, minLevel || 0); if (df && o.status) { const need = new Set(miss.map(m => m.category)), good = df.filter(f => need.has(f.category) && !(rej && rej(f))); o.total = df.length; o.targets = good.length; o.families = df.map(f => f.id); o.targetFamilies = good.map(f => f.id); o.desecratedPool = true; } return o; })(), minLevel: minLevel || 0, existingUnrevealed: !!u.existing }, n);
     };
 
@@ -674,7 +690,7 @@
     let astridDear = null;
     const carries = id => { const from = paysFrom(id); return from === null || from <= FREE_STAKE || (stake !== null ? stake >= from : gainOf(id) > 0.4 && qualityGate(ctx, s).high >= 3); };
 
-    const forgeMats = Data.forgeFor(ctx.itemClass);
+    const forgeMats = Data.forgeFor(ctx.itemClass, item.itemLevel); // 8.0.0: Crimson Iron, Scarlet Hide and Vermilion Gold work up to item level 64 only
     const forgeOK = st => st.rarity === 'Rare' && !st.fractured && !st.reforged && !st.corrupted && forgeMats.some(f => f.kind === 'forgemark');
     const forgeFor = (side, state) => {
       const marks = forgeMats.filter(f => f.kind === 'forgemark');
@@ -682,9 +698,7 @@
       const has = min => !ctx.pool || candidates(ctx, state, side, min).targets > 0;
       if (strategy === 'high' && by('perfect') && has(50)) return by('perfect');
       if (by('greater') && has(35)) return by('greater');
-      // Basic materials above item level 64: DISPUTED cap (Knowledge 'forgemark.basic_ilvl_cap') — prefer Greater.
-      if (item.itemLevel > 64 && by('greater')) return by('greater');
-      return by('normal') || marks[0];
+      return by('normal') || by('greater') || marks[0];
     };
     const reforgeStep = () => {
       const n = clone(s);
@@ -723,6 +737,7 @@
     const markStep = (v, extra) => {
       const mat = forgeFor(v.side, s), key = v.side === 'Prefix' ? 'P' : 'S', stay = extra && extra.optional;
       const n2 = clone(s); n2[key][n2[key].indexOf(v)] = { side: v.side, existing: false, marker: 'forgemark', grade: mat.grade, minModLevel: mat.minModLevel, index: v.index };
+      if (v.desecrated) n2.desecrated = [...n2.P, ...n2.S].some(m => m.desecrated); // the mark took the place of the Desecrated mod
       if (stay && extra.dear) extra = Object.assign({}, extra, { dear: { cost: priceOf(mat.id), from: paysFrom(mat.id), stake } });
       push(Object.assign({ kind: 'forgemark', components: [comp('forge', mat.id)], material: mat, side: v.side, removes: v, deterministic: true, atRisk: [], bench: v.bench || null,
         odds: candidates(ctx, Object.assign(clone(s), { [key]: s[key].filter(x => x !== v) }), v.side, mat.minModLevel || 0) }, extra), stay ? s : n2);
@@ -740,7 +755,7 @@
       // straight to the bench and offered Annulment / Whittling afterwards).
       if (s.rarity === 'Rare' && !s.fractured && !s.reforged && !s.corrupted && forgeMats.some(f => f.kind === 'forgemark')) {
         const { must, ask } = benchPlan();
-        for (const v of must.filter(m => !m.desecrated)) markStep(v, Object.assign({ beforePendingReforge: true }, strategy === 'safe' ? { optional: true } : null));
+        for (const v of must.filter(m => !m.desecrated || carries(forgeFor(m.side, s).id))) markStep(v, Object.assign({ beforePendingReforge: true }, strategy === 'safe' ? { optional: true } : null));
         for (const v of ask) markStep(v, { beforePendingReforge: true, optional: true, ask: true });
         benchDone = true;
       }
@@ -749,10 +764,10 @@
     // 7.0.2 (user rule, Knowledge 'forgemark.fill_first'): one Reforging per item and no Forgemark after it, so the bench waits
     // until the item is full — a miss of a later random step can then be marked together with the rest. An Exalted Orb only
     // adds a modifier; a bone is not used while a mark is pending (player reports: the mark can be lost to it).
-    if (pendingMarks() && (s.rarity !== 'Rare' || free(ctx, s, 'Prefix') + free(ctx, s, 'Suffix') - (s.unknown || 0) <= 0)) resolvePending();
-
-    // A pending Unrevealed Desecrated modifier must be revealed before anything else is planned.
+    // A pending Unrevealed Desecrated modifier must be revealed before anything else is planned (8.0.0: also before the bench, so that a miss can still be marked).
     { const u = [...s.P, ...s.S].find(m => m.unrevealed); if (u) revealStep(u.side, u.minModLevel || 0); }
+    if (pendingMarks() && (s.rarity !== 'Rare' || openSlots(ctx, s) <= 0)) resolvePending();
+
     // Essence of the Abyss Mark: the next Desecration replaces it (min modifier level 30).
     { const mk = [...s.P, ...s.S].find(m => m.mark);
       if (mk && s.rarity === 'Rare' && abyssClass) {
@@ -891,13 +906,13 @@
       // once, and after it no other mod can be marked. The open slots are filled first (cheap steps), then every unwanted mod —
       // the old junk and the misses of the filling — is marked and reforged in one go.
       const benchMust = forgeOK(s) && !steps.some(x => x.kind === 'reforge') ? benchPlan().must : [];
-      const wantForge = pendingMarks() || benchMust.some(m => ax.fillAll || !m.weakRoll || fp + fs - (s.unknown || 0) <= 0);
+      const open = openSlots(ctx, s), wantForge = pendingMarks() || benchMust.some(m => ax.fillAll || !m.weakRoll || open <= 0);
       const toBench = () => { if (pendingMarks()) resolvePending(); else doForge(); };
-      if (wantForge && fp + fs - (s.unknown || 0) <= 0) { toBench(); continue; }
+      if (wantForge && open <= 0) { toBench(); continue; }
 
       // Build goals reached (or nothing useful left to add): stop — open slots are optional, never filled "because empty".
       // An item that goes to the bench is filled even in this mode: after the Reforging a miss could not be marked any more (7.0.2).
-      if (!ax.fillAll && !wantForge && s.rarity === 'Rare' && fp + fs - (s.unknown || 0) > 0) {
+      if (!ax.fillAll && !wantForge && s.rarity === 'Rare' && open > 0) {
         const g = goalOf(s);
         if (g.met || (!mp.length && !ms.length)) {
           const opt = [...new Set([...mp, ...ms].map(m => m.category))];
@@ -909,7 +924,7 @@
         }
       }
 
-      if (fp + fs - s.unknown > 0) {
+      if (open > 0) {
         // choose side to fill: missing target with highest weight; omen only if both sides are open.
         let side;
         const topP = fp > 0 && mp[0] ? mp[0].weight : -1, topS = fs > 0 && ms[0] ? ms[0].weight : -1;
@@ -918,12 +933,17 @@
         const otherOpen = side === 'Prefix' ? fs > 0 : fp > 0;
         const miss = side === 'Prefix' ? mp : ms;
         const freeOnSide = side === 'Prefix' ? fp : fs;
-        const lastSlot = fp + fs - (s.unknown || 0) === 1;
+        const lastSlot = open === 1;
         const abyssTargets = sd => { const b = boneFor(sd, s); const fams = b ? desecratedFamilies(ctx, s, sd, b.minModLevel || 0) : null; const need = new Set((sd === 'Prefix' ? mp : ms).map(m => m.category)); return fams ? fams.filter(f => need.has(f.category)).length : 0; };
-        const abyssHere = abyssOK(s) && !pendingMarks() && miss.length && (abyssMode === 'high' ? (lastSlot || freeOnSide === 1)
+        // a bone on a full side removes a random mod: while the side of some mod is not known, this side must have room even with that mod on it
+        const sure = !s.unknown || (side === 'Prefix' ? rareCapP.maxPrefixes - s.P.length : rareCapP.maxSuffixes - s.S.length) - s.unknown > 0;
+        const abyssNow = st => boneOpen(st) && sure && miss.length > 0 && (abyssMode === 'high' ? (lastSlot || freeOnSide === 1)
           : abyssMode === 'auto' ? freeOnSide === 1 && abyssTargets(side) > 0
           : abyssMode === 'last' ? lastSlot && abyssTargets(side) > 0 : false);
-        if (abyssHere) {
+        // a bad Desecrated mod that goes to the bench anyway is marked first: the open slot then gets a second Reveal instead of an Exalted Orb
+        const spent = abyssMode && s.desecrated && forgeOK(s) && !abyssNow(s) && benchMust.find(m => m.desecrated && !m.unrevealed && m.existing);
+        if (spent && abyssNow(Object.assign({}, s, { desecrated: false }))) { markStep(spent, { freesBone: true }); continue; }
+        if (abyssNow(s)) {
           const bone = boneFor(side, s);
           if (bone) {
             const n = clone(s); put(n, side, { unrevealed: true, desecrated: true, minModLevel: bone.minModLevel || 0 }); n.desecrated = true;
@@ -950,7 +970,7 @@
         if (!best) {
           if (wantForge) { toBench(); continue; } // no way to fill the open slot: the bench is the last change
           const why = [...new Set(search.ranked.flatMap(r => r.issues))].slice(0, 2).join(' ');
-          notes.push({ code: 'no_add_route', text: _T('Открытые слоты есть, но добавить мод нельзя: ') + (why || _T('в пуле базы не осталось совместимых модов для этих сторон.')) + _T(' Проверьте пул в Modifier Explorer.') });
+          notes.push({ code: 'no_add_route', text: _T('Открытые слоты есть, но добавить мод нельзя: ') + (why || _T('в пуле базы не осталось совместимых модов для этих сторон.')) + _T(' Посмотрите моды этой базы в «Базе модов».') });
           break;
         }
         // 7.1.0: on a ring or amulet the same Orb can be steered by Catalyst quality. plan() measures the options and follows
@@ -1271,7 +1291,7 @@
     const st0 = initialState(item, ax);
     const abyss = abyssAnalysis(ctx, st0);
     const variants = [{ id: 'ordinary', abyss: 'none' }];
-    if (abyss.compatible && !['class', 'ilvl', 'corrupted', 'already'].some(r => abyss.reasons.includes(r))) variants.push({ id: 'abyss_side', abyss: 'auto' }, { id: 'abyss_last', abyss: 'last' });
+    if (abyss.compatible && !['class', 'ilvl', 'corrupted'].some(r => abyss.reasons.includes(r))) variants.push({ id: 'abyss_side', abyss: 'auto' }, { id: 'abyss_last', abyss: 'last' });
     const prices = ctx.optimizer && ctx.optimizer.prices;
     const routes = [];
     const seen = new Set();
@@ -1460,12 +1480,11 @@
     const cond = (ax.quality || []).filter(q => q.rec === 'CONDITIONAL' && !mods[q.index].fractured && !q.locked).map(q => q.index);
     const replace = (ax.quality || []).filter(q => q.rec === 'REPLACE').length;
     if (replace) return null;
-    const forge = (Data.forgeFor ? Data.forgeFor(item.itemClass) : []);
-    // 1.0: no Forgemark once the item has a Fractured modifier (incl. after its single Reforging); Upgrading only ≤ iLvl 35;
-    // basic materials above iLvl 64 are disputed, so they are listed last with that note.
+    const forge = Data.forgeFor(item.itemClass, item.itemLevel); // Upgrading materials up to item level 35, basic ones up to 64
+    // 1.0: no Forgemark once the item has a Fractured modifier (incl. after its single Reforging)
     const canMark = !mods.some(m => m.fractured) && !item.reforged;
-    const marks = canMark ? forge.filter(f => f.kind === 'forgemark').sort((a, b) => (item.itemLevel > 64 && a.grade === 'normal') - (item.itemLevel > 64 && b.grade === 'normal')).map(f => ({ id: f.id, name: f.name, icon: f.icon, grade: f.grade, disputedIlvl: item.itemLevel > 64 && f.grade === 'normal' })) : [];
-    const upg = canMark ? forge.filter(f => f.kind === 'upgrade' && !(f.maxItemLevel && item.itemLevel > f.maxItemLevel)).map(f => ({ id: f.id, name: f.name + (f.formerName ? ' / ' + f.formerName : ''), icon: f.icon })) : [];
+    const marks = canMark ? forge.filter(f => f.kind === 'forgemark').map(f => ({ id: f.id, name: f.name, icon: f.icon, grade: f.grade })) : [];
+    const upg = canMark ? forge.filter(f => f.kind === 'upgrade').map(f => ({ id: f.id, name: f.name + (f.formerName ? ' / ' + f.formerName : ''), icon: f.icon })) : [];
     const pending = mods.some(m => m.marker);
     const upgradable = ax.mods.filter(a => a.tierGap > 0 && !mods[a.index].fractured && (ax.quality || []).some(q => q.index === a.index && q.rec === 'KEEP')).map(a => ({ index: a.index, tier: a.tier, best: a.bestTierAtIlvl }));
     if ((!cond.length || !marks.length) && (!upgradable.length || !upg.length)) return null;
@@ -1488,7 +1507,7 @@
         pAllUseful: r.model ? r.model.pAllUseful : null, expectedUseful: r.model ? r.model.expectedUseful : null, pSpoil: r.model ? r.model.pSpoil : null })) };
   }
 
-  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, abyssPicks, ABYSS_VALUE, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
+  const Engine = { EXPENSIVE_DIVINE, evaluate, runeStep, chooseRune, qualityGate, goalCheck, exaltBranches, replacementOptions, orbChoice, abyssAnalysis, abyssPicks, familyValue, ABYSS_VALUE, routeMetrics, compareRoutes, desecratedFamilies, _plan: plan, _assess: assess, familiesFor, bestTier, TARGET_MIN };
   PCL.Engine = Engine;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

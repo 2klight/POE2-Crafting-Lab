@@ -90,7 +90,7 @@ await p.click('#tool-guides [data-g="use"]'); await p.waitForTimeout(200);
 check('Replacing the current item needs an explicit confirmation', /will be replaced/.test(await g()) && await p.evaluate(() => PCL.UI.state.rev.id) === curRev);
 await p.click('#tool-guides [data-g="useno"]'); await p.waitForTimeout(200);
 await p.click('#tool-guides [data-gid="bvz-boots"] [data-g="explorer"]'); await p.waitForTimeout(500);
-check('Guide → Modifier Explorer opens with the class filter, current item untouched', await p.isVisible('#tool-explorer') && await p.$eval('#tool-explorer [data-x="itemClass"]', s => s.value) === 'Boots' && await p.evaluate(() => PCL.UI.state.rev.id) === curRev);
+check('Guide → Modifier Explorer opens with the class filter, current item untouched', await p.isVisible('#tool-explorer') && await p.$eval('#tool-explorer .mdclasses .on', e => e.dataset.cls) === 'Boots' && await p.evaluate(() => PCL.UI.state.rev.id) === curRev);
 await p.reload(); await p.waitForTimeout(800); await p.click('#guidesBtn'); await p.waitForTimeout(300);
 check('Favourites survive a reload', /Saved · 1/.test(await g()));
 await p.selectOption('#lang', 'uk'); await p.waitForTimeout(600);

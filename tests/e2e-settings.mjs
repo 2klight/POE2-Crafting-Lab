@@ -40,7 +40,7 @@ try {
   check('TEST 1: old 5.0 market panel absent (no comparables dialog/buttons); 5.6 valuation card present', !/marketCard|marketDlg|ADD COMPARABLE|CALCULATE CRAFT PROFIT/.test(html) && /id="mvCard"/.test(html));
   // ---------------- TEST 2 — hotkey → clipboard → item
   let r = await press(A);
-  await page.waitForFunction(() => /Ревізія <b>#1|Ревізія #1/.test(document.querySelector('#revline').innerHTML) || /#1/.test(document.querySelector('#revline').textContent), null, { timeout: 8000 });
+  await page.waitForFunction(() => /Вставка <b>#1|Вставка #1/.test(document.querySelector('#revline').innerHTML) || /#1/.test(document.querySelector('#revline').textContent), null, { timeout: 8000 });
   check('TEST 2: hotkey press → the copied item is loaded and recognised', r.pages === 1 && (await page.inputValue('#raw')) === A && /Предмет розпізнано/.test(await toast()), JSON.stringify(r));
   check('TEST 2: plan and progress built from it', !(await page.$eval('#planCard', e => e.classList.contains('hidden'))) && /2\/3|1\/3/.test(await txt('#progress')));
   await press('');
@@ -58,7 +58,7 @@ try {
   // ---------------- TEST 5 / TEST 2 — Settings: hotkey + palette
   await page.click('#settingsBtn'); await sleep(300);
   let st = await txt('#settingsBody');
-  check('Settings window opens from the header: current hotkey, status Active, three palettes, Save / Cancel / Reset', /Alt\+G/.test(st) && /Active/.test(st) && ['Workshop Green', 'Dark Amber', 'Dark Blue'].every(x => st.includes(x)) && /Save/.test(st) && /Cancel/.test(st) && /Reset to Default/.test(st) && /Reset Settings/.test(st));
+  check('Settings window opens from the header: current hotkey, status Active, three palettes, Save / Cancel / Reset', /Alt\+G/.test(st) && /працює/.test(st) && ['Workshop Green', 'Dark Amber', 'Dark Blue', 'Зберегти', 'Скасувати', 'Повернути стандартну', 'Скинути налаштування'].every(x => st.includes(x)) && !/Save|Cancel|Reset/.test(st) && (await txt('#setTitle')) === 'Налаштування');
   await page.click('#hkRecord'); await page.keyboard.press('Control+C'); await sleep(150);
   check('Hotkey: reserved combination rejected (Ctrl+C = game item copy)', /використовує система або гра/.test(await txt('#settingsBody')));
   await page.click('#hkRecord'); await page.keyboard.press('Shift+V'); await sleep(150);

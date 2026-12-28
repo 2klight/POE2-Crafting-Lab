@@ -10,6 +10,9 @@
   const { Data, Parser, State, Emulator, Calc, Engine, Advisor, Quality, Omens, Tools } = root.PCL;
   const $ = s => document.querySelector(s);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const SIDE_FROM = { derived: 'сторону видно по свободным местам', detected: 'сторона определена по тексту', unknown: 'сторона неизвестна' };
+  /** "+125(120-134) to maximum Life" from the advanced copy: the roll stays easy to read, its range goes small, a range of one number goes away (8.0.0). */
+  const rollHTML = t => esc(t).replace(/\((-?[\d.]+)[-–](-?[\d.]+)\)/g, (m, a, b) => a === b ? '' : '<small class="rr">(' + a + '–' + b + ')</small>');
   const PRICE_KEY = 'poe2-crafting-lab-prices-v1';
   const L = c => Data.CATEGORY_LABELS[c] || c || '—';
 
@@ -185,11 +188,10 @@
       const qb = q ? '<span class="qbadge q-' + esc(q.locked ? 'LOCKED' : q.rec) + '" title="' + esc(q.reasons.join(' ')) + '">' + esc(q.locked ? 'LOCKED' : q.rec) + '</span>' : '';
       const qr = q && q.rec !== 'PENDING' ? '<div class="qreason">' + esc(q.reasons[0]) + (q.score !== null && q.score !== undefined ? ' <span class="qscore">score ' + q.score + '</span>' : '') + '</div>' : '';
       const tierTxt = m.marker === 'forgemark' || m.marker === 'bloodmark' ? 'Reforge' : m.unrevealed ? 'Reveal' : m.tier ? 'T' + m.tier + (a && a.bestTierAtIlvl ? (a.isBestAvailable ? ' · max' : ' · max T' + a.bestTierAtIlvl) : '') : 'T?';
-      const flags = [m.crafted && 'crafted', m.fractured && 'fractured', m.bloodforged && 'bloodforged', m.desecrated && (m.unrevealed ? 'unrevealed desecrated' : 'desecrated')].filter(Boolean).join(', ');
       const st = m.marker === 'upgrade' ? 'marker' : m.marker ? 'marker' : m.bloodforged ? 'blood' : m.fractured ? 'frac' : m.crafted ? 'craft' : m.desecrated ? 'desec' : '';
-      return '<div class="modrow ' + st + ' w-' + (wm[m.index] || 'plain') + '" data-state="' + st + '" data-worth="' + (wm[m.index] || '') + '">' + (st ? '<span class="stbadge ' + st + '">' + esc(m.marker === 'upgrade' ? 'UPGRADE' : m.marker === 'bloodmark' ? 'BLOODMARK' : m.marker === 'forgemark' ? 'FORGEMARK' : { blood: 'BLOOD', frac: 'FRAC', craft: 'CRAFT', desec: 'DESEC' }[st]) + '</span>' : '') + '<span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext v-' + esc(q && q.factors && q.factors.strongTier && q.rec !== 'REPLACE' && (v === 'low' || v === 'bad') ? 'filler' : v) + '">' + esc(m.lines.join(' / ')) +
-        '<small>' + esc([m.affixName, q && q.factors && q.factors.strongTier && (v === 'low' || v === 'filler' || v === 'bad') && q.rec !== 'REPLACE' ? _T('сильный тир, вне профиля класса') : Advisor.verdictText(v), flags, m.sideConfidence !== 'verified' ? _T('сторона: ') + m.sideConfidence : null].filter(Boolean).join(' · ')) + (m.issues.length ? ' · <span class="errt">' + esc(m.issues.join(' ')) + '</span>' : '') + '</small></span>' +
-        '<span class="modside">' + (wm[m.index] ? '<span class="worth">' + esc(WL[wm[m.index]]) + '</span>' : '') + '<span class="tierchip">' + esc(tierTxt) + '</span>' + qb + (m.unrevealed || m.marker ? '' : '<select class="modGoal" data-key="' + esc(modKey(m)) + _T('" aria-label="Рекомендация для мода"><option value="">Авто') + (q && q.auto ? ' (' + esc(q.auto) + ')' : '') + '</option>' + ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'].map(o => '<option value="' + o + '"' + (Quality.normOverride(label) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>') + '</span>' + qr + '</div>';
+      return '<div class="modrow ' + st + ' w-' + (wm[m.index] || 'plain') + '" data-state="' + st + '" data-worth="' + (wm[m.index] || '') + '">' + (st ? '<span class="stbadge ' + st + '">' + esc(m.marker === 'upgrade' ? 'Upgrading Forgemark' : m.marker === 'bloodmark' ? 'Bloodmark' : m.marker === 'forgemark' ? 'Forgemark' : { blood: 'Bloodforged', frac: 'Fractured', craft: 'Crafted', desec: 'Desecrated' }[st]) + '</span>' : '') + '<span class="sidechip ' + esc(m.side || '') + '">' + esc(m.side || '?') + '</span><span class="modtext v-' + esc(q && q.factors && q.factors.strongTier && q.rec !== 'REPLACE' && (v === 'low' || v === 'bad') ? 'filler' : v) + '">' + rollHTML(m.lines.join(' / ')) +
+        '<small>' + esc([m.affixName, q && q.factors && q.factors.strongTier && (v === 'low' || v === 'filler' || v === 'bad') && q.rec !== 'REPLACE' ? _T('сильный тир, вне профиля класса') : m.marker === 'forgemark' || m.marker === 'bloodmark' ? _T('ждёт перековки на верстаке Варрика') : m.unrevealed ? _T('ждёт Reveal в Well of Souls') : Advisor.verdictText(v), [m.crafted && 'crafted', m.fractured && 'fractured', m.bloodforged && 'bloodforged', m.desecrated && 'desecrated'].filter(x => x && !(st === 'frac' && x === 'fractured') && !(st === 'craft' && x === 'crafted') && !(st === 'blood' && x === 'bloodforged') && !(st === 'desec' && x === 'desecrated')).join(', '), SIDE_FROM[m.sideConfidence] ? _T(SIDE_FROM[m.sideConfidence]) : null].filter(Boolean).join(' · ')) + (m.issues.length ? ' · <span class="errt">' + esc(m.issues.join(' ')) + '</span>' : '') + '</small></span>' +
+        '<span class="modside">' + (wm[m.index] ? '<span class="worth">' + esc(m.marker === 'forgemark' || m.marker === 'bloodmark' ? _T('метка') : WL[wm[m.index]]) + '</span>' : '') + (m.unrevealed || m.marker || !m.family ? '<span class="tierchip">' + esc(tierTxt) + '</span>' : '<button type="button" class="tierchip" data-mod="' + m.index + '" title="' + esc(_T('Все тиры этого мода и как его получить')) + '">' + esc(tierTxt) + '</button>') + qb + (m.unrevealed || m.marker ? '' : '<select class="modGoal" data-key="' + esc(modKey(m)) + _T('" aria-label="Рекомендация для мода"><option value="">Авто') + (q && q.auto ? ' (' + esc(q.auto) + ')' : '') + '</option>' + ['KEEP', 'REPLACE', 'CONDITIONAL', 'NEUTRAL', 'LOCKED'].map(o => '<option value="' + o + '"' + (Quality.normOverride(label) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>') + '</span>' + qr + '</div>';
     }).join('') : _T('<p class="muted">Явных модов нет.</p>');
     const extra = [];
     if (item.implicits.length) extra.push(_T('<div class="sectionlabel">Implicit (не занимают слоты)</div>') + item.implicits.map(t => '<div class="muted implicit">' + esc(t) + '</div>').join(''));
@@ -202,6 +204,7 @@
       _T('<div class="purposebar"><label>Назначение предмета <select id="purpose" class="select mini">') + Object.entries(Quality.PURPOSES).map(([k, p]) => '<option value="' + k + '"' + (S.purpose === k ? ' selected' : '') + '>' + esc(p.label) + '</option>').join('') + '</select></label><label>' + esc(_T('Билд')) + ' <select id="buildSel" class="select mini">' + Object.entries(Quality.BUILDS).map(([k, b]) => '<option value="' + k + '"' + (S.build === k ? ' selected' : '') + '>' + esc(b.label) + '</option>').join('') + '</select></label><label class="setcheck inl" title="' + esc(_T('С галочкой план останавливается, когда главные моды билда и 4 полезных мода из 6 на месте; свободные слоты остаются на ваше усмотрение. Без галочки план заполняет все слоты.')) + '"><input type="checkbox" id="stopGoalsChk"' + (S.stopGoals ? ' checked' : '') + '> ' + esc(_T('Останавливаться на целях билда')) + '</label><span class="subtle why">' + esc(Quality.PURPOSES[S.purpose].note + (S.build !== 'auto' && Quality.BUILDS[S.build] ? ' ' + Quality.BUILDS[S.build].note : '')) + '</span></div>' +
       '<div class="sectionlabel modhead">Explicit Modifiers <button class="btn mini ghost" id="whyToggle" aria-pressed="' + (S.showWhy ? 'true' : 'false') + '">' + esc(S.showWhy ? _T('Скрыть причины') : _T('Почему?')) + '</button></div>' + sumW + mods + extra.join('') + '</div>';
     $('#itemCard').querySelectorAll('.modGoal').forEach(sel => sel.addEventListener('change', e => { const k = e.target.dataset.key; if (e.target.value) S.labels[k] = e.target.value; else delete S.labels[k]; recompute(); }));
+    $('#itemCard').querySelectorAll('button.tierchip').forEach(b => b.addEventListener('click', () => PCL.ModDBUI && PCL.ModDBUI.show({ item: S.an.item, mod: S.an.item.mods.find(m => m.index === Number(b.dataset.mod)) })));
     const ps = $('#purpose'); if (ps) ps.addEventListener('change', e => { S.purpose = e.target.value; savePrefs(); recompute(); });
     const bs = $('#buildSel'); if (bs) bs.addEventListener('change', e => { S.build = e.target.value; savePrefs(); recompute(); });
     const fa = $('#stopGoalsChk'); if (fa) fa.addEventListener('change', e => { S.stopGoals = e.target.checked; savePrefs(); recompute(); });
@@ -595,8 +598,8 @@
     const warn = d.condition ? '<p class="rndwarn">⚠ ' + esc(d.condition) + '</p>' : ''; // the RANDOM badge and the ⚠ line below already say the outcome is not guaranteed
     const sc = d.cost;
     const costTxt = !sc || !sc.lines.length ? '' : sc.cost !== null ? (sc.random ? _T('попытка: ') : '') + fmtC(sc.cost) + ' Chaos' : (sc.known > 0 ? '≥ ' + fmtC(sc.known) + ' Chaos · ' : '') + _T('цена неизвестна: ') + sc.unknown.join(', ');
-    const chk = d.check ? '<div class="checkpt"><div><b>' + esc(d.after ? _T('Удача после перековки') : _T('Удача')) + '</b><ul>' + d.check.hits.slice(0, 4).map(h => '<li>' + esc(h.line) + ' <small>' + esc(h.tier === 1 ? 'T1' : _T('и выше') + ' · T1–T' + h.tier) + '</small></li>').join('') + (d.check.hits.length > 4 ? '<li class="more">+' + (d.check.hits.length - 4) + '</li>' : '') + '</ul></div><div class="miss"><b>' + esc(_T('Мимо')) + '</b><p>' + esc(d.check.miss) + '</p></div>' + chanceHTML(d) + '</div>' : '';
-    const chTxt = d.pos === 'later' && d.rowOdds && d.check && d.check.chance && d.check.chance.hi > 0 ? '<span class="stepodds" title="' + esc(_T('Оценка шанса удачи')) + '">' + esc(PCL.Odds.text(d.check.chance)) + '</span>' : '';
+    const chk = d.check ? '<div class="checkpt"><div><b>' + esc(d.after ? _T('Удача после перековки') : _T('Удача')) + '</b><ul>' + d.check.hits.slice(0, 4).map(h => '<li>' + esc(h.line) + ' <small>' + esc(h.tier === 1 ? 'T1' : _T('и выше') + ' · T1–T' + h.tier) + '</small></li>').join('') + (d.check.hits.length > 4 ? '<li class="more">+' + (d.check.hits.length - 4) + '</li>' : '') + '</ul>' + (d.check.any ? '<p class="alsohit"><b>' + esc(_T('Тоже хорошо: ')) + '</b>' + d.check.also.slice(0, 5).map(h => esc(h.line)).join('; ') + '</p>' : '') + '</div><div class="miss"><b>' + esc(_T('Мимо')) + '</b><p>' + esc(d.check.miss) + '</p></div>' + chanceHTML(d) + '</div>' : '';
+    const seen = PCL.Profit.shown(d.check), chTxt = d.pos === 'later' && d.rowOdds && seen && seen.hi > 0 ? '<span class="stepodds" title="' + esc(_T('Оценка шанса удачи')) + '">' + esc(PCL.Odds.text(seen)) + '</span>' : '';
     const runTxt = d.run && d.run.total > 0 && d.pos === 'later' ? '<span class="steprun" title="' + esc(_T('Потрачено всего к концу этого шага')) + '">Σ ' + (d.run.exact ? '' : '≥ ') + fmtC(d.run.total) + ' c</span>' : '';
     const steer = d.steer && d.steer.text ? '<p class="steerline' + (d.steer.use ? ' on' : '') + '">' + esc(d.steer.text) + '</p>' : '';
     const short = (d.halt ? '<p class="haltline' + (d.halt.first ? ' first' : '') + '">' + esc(d.halt.text) + '</p>' : '') + '<p class="stepact">' + esc(d.action) + '</p><p class="stepshort' + (d.random ? ' rnd' : '') + '"><span class="riskdot ' + esc(d.riskLevel) + '"></span>' + (d.random ? '⚠ ' : '') + esc(d.short || '') + chTxt + (costTxt ? '<span class="stepcost">' + esc(costTxt) + '</span>' : '') + runTxt + '</p>' + (d.pos === 'later' ? '' : steer) + warn + chk;
@@ -628,9 +631,10 @@
   // one unit for both ends: "20–126 Chaos", "1.2–3 Divine"
   const moneySpan = (a, b, book) => { if (b === null || b <= a * 1.05) return money(a, book); const D = book && book.chaosPerDivine; return D && a >= D ? fmtNum(a / D) + '–' + fmtNum(b / D) + ' Divine' : fmtNum(a) + '–' + fmtNum(b) + ' Chaos'; };
   function chanceHTML(d) {
-    const c = d.check && d.check.chance; if (!c || !(c.hi > 0)) return '';
+    const c = d.check && d.check.chance, any = d.check && d.check.any; if (!c || !((any || c).hi > 0)) return '';
     const pb = d.payback, book = S.priceClient.book();
-    return '<div class="chance"><b>' + esc(PCL.Odds.text(c)) + '</b> <span>' + esc(oneIn(c) === '1' ? _T('шанс удачи') : _T('шанс удачи, примерно 1 из ') + oneIn(c)) + '</span>' +
+    return '<div class="chance"><b>' + esc(PCL.Odds.text(any || c)) + '</b> <span>' + esc(any ? _T('шанс, что среди трёх вариантов будет что-то полезное') : oneIn(c) === '1' ? _T('шанс удачи') : _T('шанс удачи, примерно 1 из ') + oneIn(c)) + '</span>' +
+      (any && c.hi > 0 ? '<span class="chbest">' + esc(PCL.Odds.text(c) + _T(' — лучший из них: ') + d.check.hits.slice(0, 2).map(h => h.line).join('; ')) + '</span>' : '') +
       (pb ? '<span class="pay' + (pb.pays === false ? ' down' : '') + '">' + esc(pb.pays === false ? _T('Не окупается: удача должна добавить к цене не меньше ') + money(pb.lo, book) + _T(', а весь план даёт меньше.') : _T('Окупается, если удача добавит к цене ') + moneySpan(pb.lo, pb.hi, book) + _T(' или больше.')) + '</span>' : '') +
       '<small>' + esc(c.equal ? _T('Оценка: варианты Reveal считаются равновероятными.') : _T('Оценка по весам модов, которые измерило сообщество. GGG их не публикует.')) + '</small></div>';
   }
@@ -740,7 +744,7 @@
         if (plan.steps[j] && plan.steps[j].kind === 'reforge') { d.check = PCL.Profit.checkpoint(plan.steps[j], an); d.after = !!d.check; }
       }
       d.rowOdds = !d.after && !(st.kind === 'desecrate' && plan.steps[i + 1] && plan.steps[i + 1].kind === 'reveal'); // the row of the resolving step shows it
-      if (d.check && an.item.rarity === 'Rare') d.payback = PCL.Profit.payback(paid, d.check.chance, cap);
+      if (d.check && an.item.rarity === 'Rare') d.payback = PCL.Profit.payback(paid, PCL.Profit.shown(d.check), cap);
       const sep = d.conditional && !split ? '<div class="stepsplit"><span>' + esc(_T('Дальше — только если шаг выше удался. Иначе вставьте предмет: план перестроится.')) + '</span></div>' : '';
       if (d.conditional) split = true;
       if (stopAt && i >= stopAt.at && !st.finishing) d.halt = { first: i === stopAt.at, text: stopAt.why === 'light' ? _T('Остановитесь перед этим шагом: он почти никогда не окупается.') : stopAt.why === 'marks' ? _T('Остановитесь перед этим шагом: слабых модов много, метки дороже пользы. Сначала узнайте цену.') : _T('Дальше — только если до этого выпал сильный мод. Иначе остановитесь здесь.') };
@@ -749,7 +753,7 @@
     const finished = !plan.steps.some(s => !s.optional);
     const planNotes = (plan.notes || []).filter(n => n.text).map(n => '<div class="notice inline">' + esc(n.text) + '</div>').join('');
     $('#timeline').innerHTML = done + steps + planNotes + (finished && !planNotes && !an.selfServe && !plan.steps.some(x => x.dear) ? '<div class="empty">' + (plan.steps.some(x => x.kind === 'replace_options') ? _T('Предмет 6/6 — Best Available. Замена слабого мода выше — только по вашему решению.') : an.completion.grade === 'BEST_AVAILABLE' ? _T('Стратегия «') + esc(sd.name) + _T('» не предлагает рациональной замены нецелевых модов — это Best Available 6/6. Optimal/High показывают варианты замены.') : (an.completion.grade === 'GOALS_MET' ? _T('Цели билда выполнены: обязательных шагов нет, свободные слоты — по желанию.') : _T('Предмет завершён: обязательных шагов нет. Числовую оптимизацию (Divine Orb) можно проверить в Эмуляторе.'))) + '</div>' : '');
-    $('#planNote').textContent = sd.name.toUpperCase() + _T(' · ревизия #') + S.rev.seq;
+    $('#planNote').textContent = sd.name + ' · #' + S.rev.seq;
     const val = plan.validation;
     if (val) {
       $('#timeline').insertAdjacentHTML('afterbegin', '<div class="routestatus" id="routeStatus"><span class="rc ' + esc(val.routeClass.toLowerCase()) + '">' + esc(val.routeClass.replace(/_/g, ' ')) + '</span>' +
@@ -764,7 +768,7 @@
       const ic = list => '<span class="forgeicons">' + list.map(x => iconHTML({ type: 'forge', id: x.id, name: x.name, icon: x.icon })).join('') + '</span>';
       $('#timeline').insertAdjacentHTML('beforeend', '<div class="selfserve" id="selfServe"><b>' + esc(_T('Предмет хороший — автоматически ничего не удаляется.')) + '</b>' +
         (ss.conditional.length ? '<p>' + esc(_T('Если какой-то мод вам не нужен (например ') + ss.conditional.slice(0, 2).map(mt).join(', ') + _T('), замените его сами: ')) + ic(ss.marks) + esc(_T(' Forgemark — вы сами выбираете мод → Varric\'s Reforging Bench → случайный Fractured-мод той же стороны (результат не гарантирован).')) + '</p>' +
-          '<p class="muted small">' + esc((ss.pending ? _T('На предмете уже есть Forgemark: добавьте остальные метки ДО Reforging. ') : '') + _T('Меток можно поставить сколько угодно, Reforging — один раз; после него новые Forgemark невозможны.') + (ss.marks.some(x => x.disputedIlvl) ? _T(' Обычные материалы (Scarlet Hide и т. п.) выше iLvl 64 могут не сработать — источники расходятся.') : '')) + '</p>' : '') +
+          '<p class="muted small">' + esc((ss.pending ? _T('На предмете уже есть Forgemark: добавьте остальные метки ДО Reforging. ') : '') + _T('Меток можно поставить сколько угодно, Reforging — один раз; после него новые Forgemark невозможны.')) + '</p>' : '') +
         (ss.upgradable.length && ss.upgrades.length ? '<p>' + ic(ss.upgrades) + esc(_T(' Upgrading Forgemark поднимет тир на 1: ') + ss.upgradable.map(u => mt(u.index) + ' T' + u.tier + ' → T' + (u.tier - 1)).join(', ') + '.') + '</p>' : '') +
         '<p class="muted small">' + esc(_T('Мод, который должен остаться навсегда, отметьте LOCKED в карточке предмета.')) + '</p></div>');
     }
@@ -783,13 +787,13 @@
     $('#timeline').querySelectorAll('.confirmLock').forEach(b => b.addEventListener('click', () => { S.confirmed[b.dataset.key] = true; renderPlan(S.an); wireIcons($('#planCard')); toast(_T('Риск для LOCKED-мода подтверждён')); }));
     const om = _T('<div class="optbar"><label>Сравнение Omens <select id="optMode" class="select mini"><option value="auto"') + (S.optMode === 'auto' ? ' selected' : '') + '>' + esc(_T('Прибыль — по ценам рынка и цене самого предмета')) + _T('</option><option value="resource"') + (S.optMode === 'resource' ? ' selected' : '') + _T('>Resource Efficiency — меньше ресурсов и применений</option><option value="cost"') + (S.optMode === 'cost' ? ' selected' : '') + _T('>Cost-Aware — по введённым ценам</option></select></label>') +
       (S.optMode === 'cost' ? _T('<span class="subtle">Цены вводятся в Симуляторе или Batch Simulator; без цен сравнение идёт по количеству ресурсов.</span>') : '') + '</div>' +
-      (S.route ? _T('<div class="routebanner">Применён маршрут What-If <b>') + esc(S.route.id + ' «' + S.route.name + '»') + _T('</b> — шаг ') + Math.min(S.route.pos + 1, S.route.steps.length) + _T(' из ') + S.route.steps.length + _T(' ведёт AI Crafting Coach. <button class="btn mini ghost" id="dropRoute">Вернуться к плану движка</button></div>') : '');
+      (S.route ? '<div class="routebanner">' + esc(_T('Вы идёте по своему маршруту ')) + '<b>' + esc(S.route.id + ' «' + S.route.name + '»') + '</b>' + _T(' — шаг ') + Math.min(S.route.pos + 1, S.route.steps.length) + _T(' из ') + S.route.steps.length + '. <button class="btn mini ghost" id="dropRoute">' + esc(_T('Вернуться к обычному плану')) + '</button></div>' : '');
     const omEnd = om.indexOf('</div>') + 6; // optbar → Advanced; a What-If route banner stays visible
     adv = om.slice(0, omEnd) + adv;
     $('#totals').insertAdjacentHTML('afterbegin', om.slice(omEnd));
     $('#totals').insertAdjacentHTML('beforeend', '<details class="advanced" id="planAdvanced"><summary>' + esc(_T('Подробнее: стратегия, маршруты, Omens')) + '</summary>' + adv + '</details>');
     $('#optMode').addEventListener('change', e => { S.optMode = e.target.value; savePrefs(); recompute(); });
-    if ($('#dropRoute')) $('#dropRoute').addEventListener('click', () => { S.route = null; render(); toast(_T('Маршрут What-If отменён — снова план движка')); });
+    if ($('#dropRoute')) $('#dropRoute').addEventListener('click', () => { S.route = null; render(); toast(_T('Снова обычный план')); });
   }
 
   // ------------------------------------------------------------------ ABYSS CRAFTING
@@ -936,7 +940,7 @@
       return '<div class="sectionlabel">' + esc(kindTxt[k]) + '</div><div class="bones">' + list.map(m => {
         const chk = Emulator.forgeCheck(item, { material: m.id });
         const inPlan = fsteps.some(s => s.components.some(c => c.id === m.id));
-        return '<div class="bone ' + (chk.ok ? 'ok' : 'no') + (inPlan ? ' inplan' : '') + '">' + iconHTML({ name: m.name, icon: m.icon, qty: 1 }) + '<div><b>' + esc(m.name) + '</b><small>' + esc(m.minModLevel ? _T('мод ≥ ') + m.minModLevel : m.maxItemLevel ? 'iLvl ≤ ' + m.maxItemLevel + _T(' · Акты ') + m.acts : m.kind === 'bloodmark' ? _T('только Suffix · 1 на предмет') : _T('обычный пул')) + '</small><small class="' + (chk.ok ? 'okt' : 'errt') + '">' + esc(chk.ok ? (inPlan ? _T('в плане') : _T('можно применить')) : chk.reason) + '</small></div></div>';
+        return '<div class="bone ' + (chk.ok ? 'ok' : 'no') + (inPlan ? ' inplan' : '') + '">' + iconHTML({ name: m.name, icon: m.icon, qty: 1 }) + '<div><b>' + esc(m.name) + '</b><small>' + esc(m.minModLevel ? _T('мод ≥ ') + m.minModLevel : m.maxItemLevel ? 'iLvl ≤ ' + m.maxItemLevel + (m.acts ? _T(' · Акты ') + m.acts : '') : m.kind === 'bloodmark' ? _T('только Suffix · 1 на предмет') : _T('обычный пул')) + '</small><small class="' + (chk.ok ? 'okt' : 'errt') + '">' + esc(chk.ok ? (inPlan ? _T('в плане') : _T('можно применить')) : chk.reason) + '</small></div></div>';
       }).join('') + '</div>';
     }).join('');
     let planInfo = '';
@@ -1264,13 +1268,16 @@
 
   // ------------------------------------------------------------------ localisation (Українська / English)
   const I18N = root.PCL.I18N;
-  function fillDatasets() { const v = $('#dataset').value; $('#dataset').innerHTML = Data.DATASETS.map(d => '<option value="' + d.id + '"' + (d.complete ? '' : ' disabled') + (d.default ? ' selected' : '') + '>' + esc(d.label + (d.complete ? '' : _T(' — только сравнение'))) + '</option>').join(''); if (v) $('#dataset').value = v; }
+  function fillDatasets() { const v = $('#dataset').value; $('#dataset').innerHTML = Data.DATASETS.map(d => '<option value="' + d.id + '"' + (d.complete ? '' : ' disabled') + (d.default ? ' selected' : '') + '>' + esc(d.label + (d.complete ? '' : _T(' — только сравнение'))) + '</option>').join(''); if (v) $('#dataset').value = v; const one = Data.DATASETS.filter(d => d.complete).length < 2; $('#dataBadge').classList.toggle('single', one); $('#dataName').textContent = one ? Data.dataset().label : ''; } // nothing to choose from: plain text instead of a list
   function fillExamples() { $('#example').innerHTML = _T('<option value="">Пример…</option>') + Object.entries(EXAMPLES).map(([k, v]) => '<option value="' + k + '">' + esc(v[0]) + '</option>').join(''); }
   function renderSources() { $('#sources').innerHTML = Data.sourceList().map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.use) + '">' + esc(s.name) + ' ↗</a>').join(''); }
-  function renderFooter() { const B = root.PCL.BUILD || {};
-const av = $('#appVer'); if (av) av.textContent = 'v' + (B.appVersion || '?');
-$('#footer').textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · build ' + (B.buildId || '—') + ' · ' + (B.buildDate || '') + ' │ ' + (Data.SNAPSHOT ? _T('данные RePoE ') + (Data.SNAPSHOT.dataset.dataset_version || '?') + _T(' · снимок ') + Data.SNAPSHOT.id + ' · ' + Data.SNAPSHOT.bases + _T(' баз, ') + Data.SNAPSHOT.pools + _T(' пулов') : _T('данные ') + Data.dataset().label + _T(' · встроенный набор: полный пул только Str/Int Boots')) + _T(' · случайные исходы не гарантируются');
-const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."; $('#footer').appendChild(nt); }
+  /** 8.0.0: one line a player can read; the build and the snapshot id are in its tooltip and on the About page. */
+  function renderFooter() {
+    const B = root.PCL.BUILD || {}, av = $('#appVer'), n = Data.SNAPSHOT ? Data.SNAPSHOT.bases : 0, f = $('#footer'); if (av) av.textContent = 'v' + (B.appVersion || '?');
+    f.textContent = 'PoE2 Crafting Lab v' + (B.appVersion || '?') + ' · ' + _T('данные игры: ') + Data.dataset().label + (n ? _T(', предметов в базе: ') + n : _T(' (встроенный набор, полный пул только у Str/Int Boots)')) + _T(' · случайные исходы не гарантируются');
+    f.title = 'build ' + (B.buildId || '—') + ' · ' + (B.buildDate || '') + (Data.SNAPSHOT ? ' · ' + Data.SNAPSHOT.id : '');
+    const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."; f.appendChild(nt);
+  }
   function applyLanguage() {
     if (!I18N) return;
     const skip = new Set(['POOLS', 'ITEM_BASES', 'TEXT', 'SNAPSHOT', 'families', 'tiers', 'lines', 'DataSnapshot', 'Icons', 'I18N_DICT', 'raw']);
@@ -1308,7 +1315,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     $('#pcRate').textContent = b.chaosPerDivine ? '1 Divine = ' + fmtC(b.chaosPerDivine) + ' Chaos' : 'Price unavailable';
     $('#pcMeta').textContent = b.chaosPerDivine
       ? (lg ? lg.name : pc.state.league || '') + ' · ' + fmtTime(b.divineFrom && b.divineFrom.fetchedAt) + (ch ? ' · ' + (ch.pct >= 0 ? '+' : '') + ch.pct.toFixed(1) + _T('% за 24 ч') : '') + (f === 'stale' ? ' · STALE' : '')
-      : (pc.hasService() ? (pc.state.status === 'loading' ? _T('загрузка цен…') : _T('источник недоступен')) : _T('цены — в desktop-версии'));
+      : (pc.hasService() ? (pc.state.status === 'loading' ? _T('загрузка цен…') : _T('источник недоступен')) : _T('цены — в версии для Windows'));
     el.title = b.chaosPerDivine ? 'poe.ninja · ' + (pc.state.league || '') + ' · ' + (b.divineFrom ? b.divineFrom.fetchedAt : '') : '';
   }
   function budgetState() { try { return JSON.parse(localStorage.getItem('pcl-budget-v1') || '{}'); } catch (e) { return {}; } }
@@ -1373,7 +1380,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     const lang = I18N && I18N.lang === 'en' ? 'en' : 'uk';
     const notes = (B.releaseNotes || []).filter(n => { const v = verOf(n.uk || n.en); return v && verCmp(v, sv) > 0 && verCmp(v, cur) <= 0; }).slice(0, 6);
     if (!notes.length) { save(); return; }
-    $('#wnList').innerHTML = notes.map(n => { const t = String(n[lang] || n.uk || n.en); const m = /^(\d+\.\d+\.\d+)\s*[—-]\s*/.exec(t); return '<div class="wnitem"><b>' + esc(m ? m[1] : '') + '</b><p>' + esc(m ? t.slice(m[0].length) : t) + '</p></div>'; }).join('');
+    $('#wnList').innerHTML = notes.map(n => { const t = String(n[lang] || n.uk || n.en); const m = /^(\d+\.\d+\.\d+)\s*[—-]\s*/.exec(t); return '<div class="wnitem"><b>' + esc(m ? m[1] : '') + '</b><p>' + esc((x => x.charAt(0).toUpperCase() + x.slice(1))(m ? t.slice(m[0].length) : t)) + '</p></div>'; }).join('');
     const dlg = $('#wnDlg'); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     $('#wnOk').addEventListener('click', () => { save(); dlg.close ? dlg.close() : dlg.removeAttribute('open'); }, { once: true });
   }
@@ -1515,7 +1522,7 @@ const nt = document.createElement('p'); nt.className = 'ggg'; nt.textContent = "
     const price = $('#priceCard') && !$('#priceCard').classList.contains('hidden') ? ($('#priceBody .pchead') || {}).textContent || '' : '';
     const left = plan ? plan.steps.filter(x => !x.optional).length : 0, iv = PCL.Profit.invest(an), sg = PCL.Profit.signal(an, marketOf(an)), ck = first ? PCL.Profit.checkpoint(first, an) : null;
     box.innerHTML = close + '<div class="cphead"><b>' + esc(it.name || it.baseType || '') + '</b><span>' + esc([it.rarity, it.baseType && it.name ? it.baseType : '', c.maxPrefixes !== null && c.maxPrefixes !== undefined ? 'P ' + c.prefixes + '/' + c.maxPrefixes + ' · S ' + c.suffixes + '/' + c.maxSuffixes : ''].filter(Boolean).join(' · ')) + '</span></div>' + (sg ? '<div class="cpsig sg-' + sg.code + '"><b>' + esc({ craft: _T('Крафтить'), sell: _T('Продать'), drop: _T('Бросить') }[sg.code]) + '</b><span>' + esc(sg.why) + (iv ? ' · ' + iv.grade : '') + '</span></div>' : '') +
-      (iv && iv.code === 'stop' && sg && sg.code !== 'craft' ? '<p class="cphalt">' + esc(iv.action) + '</p>' : d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + '</p>' : '') + '</div>'
+      (iv && iv.code === 'stop' && sg && sg.code !== 'craft' ? '<p class="cphalt">' + esc(iv.action) + '</p>' : d ? '<div class="cpstep"><small>' + esc(first.finishing ? _T('Финальный шаг') : _T('Следующий шаг')) + (left > 1 ? ' · ' + _T('шагов в плане: ') + left : '') + '</small><b>' + esc(d.title) + '</b><div class="cpicons">' + (first.components || []).map(x => iconHTML(x)).join('') + '</div><p>' + esc(d.action || '') + '</p>' + (ck ? '<p class="cphit"><b>' + esc(_T('Удача')) + ':</b> ' + esc(ck.hits.slice(0, 3).map(h => h.line).join(' · ')) + (ck.chance && ck.chance.hi > 0 ? ' <b>' + esc(PCL.Odds.text(ck.chance)) + '</b>' : '') + (ck.any && ck.any.hi > 0 ? ' · ' + esc(_T('что-то полезное')) + ' <b>' + esc(PCL.Odds.text(ck.any)) + '</b>' : '') + '</p>' : '') + '</div>'
         : '<div class="cpstep"><b>' + esc(_T('Крафт завершён')) + '</b></div>') +
       (price ? '<div class="cpprice"><small>Trade</small><b>' + esc(price) + '</b></div>' : '');
     wireIcons(box);
@@ -1558,5 +1565,5 @@ renderSources(); renderFooter(); startPrices(); startClipboard(); startLinks(); 
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   root.PCL.Updates = { html: updatesHTML, check: checkUpdates, state: UPD };
-  root.PCL.UI = { compact: S.compact, halted, goOn, haltHTML, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, openedReport: fbOpened, copyText, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
+  root.PCL.UI = { rollHTML, compact: S.compact, halted, goOn, haltHTML, readClipboard, take, whatsNew, fmtC, fmtTime, budgetState, saveBudget, renderPriceChip, manualPrices, state: S, store, ingest, openRevision, recompute, render, report: fbReport, saveReport: fbSaveFile, openedReport: fbOpened, copyText, applyLanguage, EXAMPLES, iconHTML, wireIcons, esc, toast, prices, savePrices, workerSource, currentPlan, modKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

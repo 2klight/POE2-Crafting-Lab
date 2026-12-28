@@ -56,8 +56,8 @@
   }
   const ERR = () => ({ reserved: _T('Эта комбинация занята системой или игрой (копирование предмета, вставка, закрытие окна).'), need_modifier: _T('Нужен модификатор: Ctrl, Alt или Win (F1–F24 можно без него).'),
     no_key: _T('Нажмите клавишу вместе с модификатором.'), conflict: _T('Комбинация уже занята другой программой — выберите другую.'), unknown_key: _T('Эту клавишу назначить нельзя.') });
-  const STATUS = () => ({ active: ['okpill', 'Active', _T('работает во всех окнах, даже когда приложение свёрнуто')], conflict: ['warnpill', 'Conflict', _T('занята другой программой')],
-    not_registered: ['warnpill', 'Not Registered', _T('Windows не зарегистрировал комбинацию')], unsupported: ['mutedpill', 'Not Registered', _T('глобальная клавиша — только в desktop-версии; здесь работает, пока окно приложения активно')] });
+  const STATUS = () => ({ active: ['okpill', _T('работает'), _T('работает во всех окнах, даже когда приложение свёрнуто')], conflict: ['warnpill', _T('занята'), _T('занята другой программой')],
+    not_registered: ['warnpill', _T('не работает'), _T('Windows не зарегистрировал комбинацию')], unsupported: ['mutedpill', _T('только здесь'), _T('глобальная клавиша работает в приложении для Windows; здесь — только пока окно активно')] });
 
   // ------------------------------------------------------------------ theme
   function applyTheme(t, colors) {
@@ -167,7 +167,7 @@
       '<p class="muted">' + esc(svc() && d.autoCopy !== false ? _T('Наведите курсор на предмет в игре и нажмите эту клавишу: приложение само скопирует предмет и покажет план.') : _T('Скопируйте предмет в игре (Ctrl+C) и нажмите эту комбинацию: приложение прочитает буфер обмена и пересчитает план.')) + '</p>' +
       '<div class="hkrow"><span class="muted">' + esc(_T('Сейчас')) + '</span> <kbd id="hkCurrent">' + esc(ST.saved.hotkey) + '</kbd> <span class="' + st[0] + '" id="hkStatus">' + esc(st[1]) + '</span> <span class="muted small">' + esc(st[2]) + '</span></div>' +
       '<div class="hkrow"><span class="muted">' + esc(_T('Новая')) + '</span> <kbd id="hkNew" class="' + (ST.recording ? 'rec' : '') + '">' + esc(ST.recording ? _T('нажмите комбинацию…') : d.hotkey) + '</kbd> ' +
-      '<button class="btn mini" id="hkRecord">' + esc(ST.recording ? _T('Отмена записи') : _T('Назначить')) + '</button> <button class="btn mini ghost" id="hkDefault">Reset to Default</button></div>' + err +
+      '<button class="btn mini" id="hkRecord">' + esc(ST.recording ? _T('Отмена записи') : _T('Назначить')) + '</button> <button class="btn mini ghost" id="hkDefault">' + esc(_T('Вернуть стандартную')) + '</button></div>' + err +
       (svc() ? '<label class="setcheck"><input type="checkbox" id="hkCopy"' + (d.autoCopy !== false ? ' checked' : '') + '> ' + esc(_T('Копировать предмет самому: одно нажатие — одно копирование (Ctrl+Alt+C), только когда игра активна')) + '</label>' : '') +
       '<label class="setcheck"><input type="checkbox" id="hkFront"' + (d.bringToFront ? ' checked' : '') + '> ' + esc(_T('Показывать окно приложения после сканирования')) + '</label>' +
       (svc() ? '<label class="setcheck"><input type="checkbox" id="hkOverlay"' + (d.overlay ? ' checked' : '') + '> ' + esc(_T('Мини-оверлей: после каждого предмета показывать поверх игры маленькое окно со следующим шагом и ценой (✕ — скрыть до следующего предмета)')) + '</label>' : '') +
@@ -179,7 +179,7 @@
       THEMES.map(t => '<label class="themecard' + (d.theme === t.id ? ' on' : '') + '" data-theme-card="' + t.id + '"><input type="radio" name="theme" value="' + t.id + '"' + (d.theme === t.id ? ' checked' : '') + '><span class="swatches" data-theme="' + t.id + '"><i class="sw-bg"></i><i class="sw-panel"></i><i class="sw-line"></i><i class="sw-acc"></i><i class="sw-text"></i></span><b>' + esc(t.name) + '</b>' + (t.id === 'workshop' ? '<small class="muted">' + esc(_T('по умолчанию')) + '</small>' : '') + '</label>').join('') +
       '<label class="themecard' + (d.theme === 'custom' ? ' on' : '') + '" data-theme-card="custom"><input type="radio" name="theme" value="custom"' + (d.theme === 'custom' ? ' checked' : '') + '><span class="swatches own">' + ['bg', 'bad', 'info', 'accent', 'text'].map(k => '<i data-own="' + k + '" style="background:' + Pal.normal(d.colors)[k] + '"></i>').join('') + '</span><b>' + esc(_T('Свои цвета')) + '</b><small class="muted">RGB</small></label>' +
       '</div>' + (d.theme === 'custom' ? palHTML(d) : '') + '</section>' +
-      '<div class="setfoot"><button class="btn primary" id="setSave">Save</button><button class="btn ghost" id="setCancel">Cancel</button><span class="grow"></span><button class="btn ghost" id="setResetAll">Reset Settings</button></div>';
+      '<div class="setfoot"><button class="btn primary" id="setSave">' + esc(_T('Сохранить')) + '</button><button class="btn ghost" id="setCancel">' + esc(_T('Отмена')) + '</button><span class="grow"></span><button class="btn ghost" id="setResetAll">' + esc(_T('Сбросить настройки')) + '</button></div>';
     wire();
   }
   // ------------------------------------------------------------------ own colours: six swatches, three channels

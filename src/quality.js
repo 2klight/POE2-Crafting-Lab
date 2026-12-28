@@ -54,6 +54,8 @@
     jewel: {}, other: {}
   };
 
+  const FOCUS = { defence: 'keep', res_fire: 'conditional', res_cold: 'conditional', res_lightning: 'conditional', res_chaos: 'conditional' };
+
   /** Purpose-adjusted profile weights (used for the 6/6 target composition too). */
   // 6.2.0: a ring or a pair of gloves is sold to ONE buyer. The strong mods already on it decide which: an attack, a caster or a
   // defence item — then the plan stops asking for the other buyer's mods. Sources: Guides Factory (rings, gloves), unstoppablepoe.com (rings).
@@ -135,6 +137,8 @@
       if (category === 'mana' && purpose === 'mana') role = 'keep';
     }
     if (category === 'rarity' && purpose === 'mf') role = 'keep';
+    // 8.0.0: a focus sits in the weapon group, but it is an off-hand: Energy Shield is what it is bought for and resistances are welcome
+    if (Data.normalizeClass(cls) === 'Foci' && FOCUS[category]) role = FOCUS[category];
     return role;
   }
 
@@ -372,9 +376,8 @@
       return { rows, pUseful: rows.filter(r => r.useful).reduce((t, r) => t + r.p, 0), unwanted: rows.filter(r => !r.useful).map(r => r.label) };
     };
     const options = [];
-    const forgeClass = Data.WEAPON_CLASSES.test(item.itemClass || '') && item.itemClass !== 'Quivers' ? 'Weapons' : item.itemClass;
     const hasFractured = item.mods.some(x => x.fractured);
-    for (const f of (Data.FORGE_MATERIALS || []).filter(x => x.kind === 'forgemark' && x.classes.includes(forgeClass))) {
+    for (const f of Data.forgeFor(item.itemClass, item.itemLevel).filter(x => x.kind === 'forgemark')) {
       const o = outcomes(f.minModLevel || 0, [side]);
       const blocked = hasFractured ? _T('На предмете уже есть Fractured-мод — Forgemark нельзя.') : item.reforged ? _T('Предмет уже прошёл Reforging.') : null;
       options.push({ id: 'forgemark:' + f.id, method: 'forgemark', name: f.name + ' → ' + (f.grade === 'perfect' ? 'Perfect ' : f.grade === 'greater' ? 'Greater ' : '') + 'Forgemark → Reforging',

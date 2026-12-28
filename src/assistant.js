@@ -80,6 +80,9 @@
     // a bone, an Omen before it or a mark show their luck in the resolving step
     return PCL.Profit.checkpoint(s, an) || (['desecrate', 'forgemark'].includes(s.kind) ? (j => (j > 0 ? PCL.Profit.checkpoint(p.steps[j], an) : null))(p.steps.findIndex((x, k) => k > i && ['reveal', 'reforge'].includes(x.kind))) : null); };
   const pct = c => (c && c.hi > 0 && PCL.Odds ? PCL.Odds.text(c) : '');
+  /** 8.0.0: a Reveal has two chances: something useful among the three options, and the best one. The first is what decides whether the step was worth it. */
+  const seen = ck => (PCL.Profit && PCL.Profit.shown ? PCL.Profit.shown(ck) : ck && ck.chance);
+  const both = ck => (ck && ck.any && pct(ck.any) ? X(' Щось корисне серед трьох варіантів: ', ' Something useful among the three options: ') + pct(ck.any) + (pct(ck.chance) ? X(', найкраще: ', ', the best one: ') + pct(ck.chance) : '') + '.' : pct(ck && ck.chance) ? X(' Шанс вдалого результату: ', ' Chance of a good result: ') + pct(ck.chance) + '.' : '');
   const ORD = [['перш', 'перв', 'first'], ['друг', 'втор', 'second'], ['трет', 'third'], ['четверт', 'fourth'], ['пят', 'fifth']];
   function stepIn(t, n) {
     const m = / (?:кро[кц]\p{L}*|шаг\p{L}*|step) (\d+) /u.exec(t) || / (\d+)\p{L}* (?:\p{L}{1,2} )?(?:кро[кц]\p{L}*|шаг\p{L}*|step) /u.exec(t); if (m) return Number(m[1]) >= 1 && Number(m[1]) <= n ? Number(m[1]) - 1 : null;
@@ -157,7 +160,7 @@
       eff && { b: c.name, t: eff },
       { b: X('Навіщо', 'Why'), t: d.reason },
       o && o.orb && d.orbWhy && { b: X('Чому саме ця сфера', 'Why this very Orb'), t: d.orbWhy },
-      ck && ck.hits.length ? { b: X('Що намагаємось отримати', 'What we want from it'), t: hits(ck).slice(0, 3).join('; ') + '.' + (pct(ck.chance) ? X(' Шанс вдалого результату: ', ' Chance of a good result: ') + pct(ck.chance) + '.' : '') } : { b: X('Результат', 'Result'), t: d.expected },
+      ck && ck.hits.length ? { b: X('Що намагаємось отримати', 'What we want from it'), t: hits(ck).slice(0, 3).join('; ') + '.' + both(ck) } : { b: X('Результат', 'Result'), t: d.expected },
       !first && skip,
       cost && { b: X('Ціна кроку', 'Cost of the step'), t: cost }
     ], { topic: { step: i }, actions: [{ id: 'goto', step: i, label: X('Показати крок', 'Show the step') }], chips: chipsFor(an, i) });
@@ -212,7 +215,7 @@
   }
   function aboutRoll(i, ctx) {
     const an = ctx.an, ck = check(an, i), d = describe(an, i); if (!ck || !ck.hits.length) { const s = planOf(an).steps[i]; if (s && !s.random) return R('roll', [{ b: X('Крок ', 'Step ') + (i + 1), t: X('Тут немає випадковості. ', 'Nothing is random here. ') + d.expected }], { topic: { step: i }, chips: chipsFor(an, i) }); return aboutBest(ctx); }
-    return R('roll', [{ b: X('Крок ', 'Step ') + (i + 1) + '. ' + X('Вдалий результат', 'A good result'), t: pct(ck.chance) ? X('шанс ', 'chance ') + pct(ck.chance) + '.' : '' }], { topic: { step: i }, list: hits(ck), after: { b: X('Якщо не випало', 'If it misses'), t: ck.miss }, chips: [X('Які моди тут найкращі взагалі?', 'What are the best mods overall?')].concat(chipsFor(an, i).slice(2)) });
+    return R('roll', [{ b: X('Крок ', 'Step ') + (i + 1) + '. ' + X('Вдалий результат', 'A good result'), t: ck.any && pct(ck.any) ? both(ck).trim() : pct(ck.chance) ? X('шанс ', 'chance ') + pct(ck.chance) + '.' : '' }], { topic: { step: i }, list: hits(ck).concat(ck.any ? ck.also.slice(0, 4).map(h => X('Теж добре: ', 'Good too: ') + h.line) : []), after: { b: X('Якщо не випало', 'If it misses'), t: ck.miss }, chips: [X('Які моди тут найкращі взагалі?', 'What are the best mods overall?')].concat(chipsFor(an, i).slice(2)) });
   }
   /** The whole item in one look: what makes the price, what goes, what is still missing. */
   function aboutItem(ctx) {
@@ -259,8 +262,9 @@
 
   function aboutChance(i, ctx) {
     const an = ctx.an, ck = check(an, i), s = planOf(an).steps[i];
-    if (!ck || !pct(ck.chance)) return R('chance', [{ b: X('Крок ', 'Step ') + (i + 1), t: s.random ? X('Для цього кроку немає навіть виміряних ваг, тому числа я не вигадую.', 'There are not even measured weights for this step, so I will not make up a number.') : X('Результат цього кроку відомий наперед.', 'The result of this step is known in advance.') }], { topic: { step: i }, chips: chipsFor(an, i) });
-    const c = ck.chance, n = c.lo > 0 ? Math.round(2 / (c.lo + c.hi)) : null;
+    if (!ck || !pct(seen(ck))) return R('chance', [{ b: X('Крок ', 'Step ') + (i + 1), t: s.random ? X('Для цього кроку немає навіть виміряних ваг, тому числа я не вигадую.', 'There are not even measured weights for this step, so I will not make up a number.') : X('Результат цього кроку відомий наперед.', 'The result of this step is known in advance.') }], { topic: { step: i }, chips: chipsFor(an, i) });
+    const c = seen(ck), n = c.lo > 0 ? Math.round(2 / (c.lo + c.hi)) : null;
+    if (ck.any) return R('chance', [{ b: pct(c), t: X('що серед трьох варіантів буде щось корисне', 'that something useful is among the three options') + (n && n > 1 ? X(', приблизно 1 раз із ', ', about 1 time in ') + n : '') + '. ' + SAY.estimate() }, pct(ck.chance) && { b: X('Найкраще', 'The best one'), t: hits(ck).slice(0, 2).join('; ') + ': ' + pct(ck.chance) + '.' }, { b: X('Теж добре', 'Good too'), t: ck.also.slice(0, 4).map(h => h.line).join('; ') + '.' }].filter(Boolean), { topic: { step: i }, chips: [X('А якщо не випаде?', 'What if it misses?'), X('Чи окупиться?', 'Will it pay off?')] });
     return R('chance', [{ b: pct(c), t: (n && n > 1 ? X('приблизно 1 вдала спроба з ', 'about 1 good try in ') + n + '. ' : '') + SAY.estimate() }, { b: X('Удачею вважаю', 'I count as a success'), t: hits(ck).slice(0, 4).join('; ') + '.' }], { topic: { step: i }, chips: [X('А якщо не випаде?', 'What if it misses?'), X('Чи окупиться?', 'Will it pay off?')] });
   }
   function aboutMiss(i, ctx) {
@@ -412,7 +416,7 @@
     if (lat > cyr) { out.push(s.replace(/shch|sch|zh|kh|ch|sh|yu|ya|ju|ja|yo|ye|yi|ts|[a-z]/g, m => PAIR[m] || LAT[m] || m)); out.push([...s].map(c => KEYB[c] || c).join('')); } else if (cyr) out.push([...s].map(c => KEYL[c] || c).join(''));
     return out;
   }
-  const act = a => (!a ? null : a.tool ? { id: 'tool', tool: a.tool, label: a.label() } : a.settings ? { id: 'settings', label: a.label() } : a.card ? { id: 'tab', tab: a.card, label: a.label() } : a.tour ? { id: 'tour', label: a.label() } : a.price ? { id: 'price', label: a.label() } : null);
+  const act = a => (!a ? null : a.tool ? { id: 'tool', tool: a.tool, mods: a.mods || null, label: a.label() } : a.settings ? { id: 'settings', label: a.label() } : a.card ? { id: 'tab', tab: a.card, label: a.label() } : a.tour ? { id: 'tour', label: a.label() } : a.price ? { id: 'price', label: a.label() } : null);
   const WEAK = r => ['unknown', 'no_item'].includes(r.intent) || !!r.vague;
   function topic(m, k, ctx) {
     const KB = PCL.AssistantKB, e = m.list[k].e, more = m.list.filter((x, i) => i !== k && x.score > 0.42 && !!x.e.ui === !!e.ui).map(x => x.e); let a, acts = [], ask;

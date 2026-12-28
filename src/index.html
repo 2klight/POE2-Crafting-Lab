@@ -18,10 +18,10 @@
 <body>
 <div class="shell">
   <header class="top">
-    <div class="brand"><div class="mark"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></div><div><strong>PoE2 Crafting Lab</strong><small><span id="appVer"></span> · <span data-i18n="app.tagline"></span></small></div></div>
+    <div class="brand"><div class="mark"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></div><div><strong>PoE2 Crafting Lab</strong><small><span id="appVer"></span><span class="tagline" data-i18n="app.tagline"></span></small></div></div>
     <div class="topctl">
       <button class="pricechip unavailable" id="priceChip" data-tool="prices" data-i18n-title="prices.chip"><span class="pcicon" id="pcIcon"></span><span><b id="pcRate">Price unavailable</b><small id="pcMeta"></small></span><i class="dot"></i></button>
-      <label class="live" id="dataBadge"><i></i><span data-i18n="data.label"></span> <select id="dataset" class="select mini" data-i18n-aria="data.aria"></select></label>
+      <label class="live" id="dataBadge"><i></i><span data-i18n="data.label"></span> <select id="dataset" class="select mini" data-i18n-aria="data.aria"></select><b id="dataName"></b></label>
       <label class="langsel"><span class="sr" data-i18n="lang.label"></span><select id="lang" class="select mini" data-i18n-aria="lang.label"><option value="uk">Українська</option><option value="en">English</option></select></label>
       <button class="btn mini updchip hidden" id="updChip"></button>
       <button class="btn ghost mini iconbtn round hidden" id="overlayBtn" data-i18n-title="ov.btn" data-i18n-aria="ov.btn"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg></button>
@@ -30,7 +30,7 @@
     </div>
   </header>
   <div class="frame">
-  <nav class="toolsnav" id="toolsNav" aria-label="Crafting Tools">
+  <nav class="toolsnav" id="toolsNav" data-i18n-aria="nav.menu">
     <button class="tnbtn home on" id="navHome"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-anvil"/></svg></span><span data-i18n="nav.home"></span></button>
     <span class="tnlabel" data-i18n="nav.g.money"></span>
     <button class="tnbtn" data-tool="home"><span class="tnico"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span><span data-i18n="nav.t.home"></span></button>
@@ -119,8 +119,8 @@
   </div>
 </div>
 <dialog class="sdlg wndlg" id="wnDlg" aria-labelledby="wnTitle"><div class="card-head"><h2 id="wnTitle" data-i18n="wn.title"></h2></div><div class="pad"><div id="wnList"></div><div class="pcbtns"><button class="btn primary mini" id="wnOk" data-i18n="wn.ok"></button></div></div></dialog>
-<dialog class="sdlg fbdlg" id="fbDlg" aria-labelledby="fbTitle"><div class="card-head"><h2 id="fbTitle" data-i18n="fb.title"></h2><button class="btn ghost mini iconbtn round" id="fbClose" aria-label="Close"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div><div class="pad"><p class="muted" data-i18n="fb.intro"></p><textarea id="fbComment" class="item-input fbtext" rows="5" data-i18n-ph="fb.placeholder"></textarea><div class="pcbtns"><button class="btn primary mini" id="fbSave"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span data-i18n="fb.save"></span></button><a class="btn mini" id="fbIssue" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-external"/></svg><span data-i18n="fb.issue"></span></a><button class="btn mini ghost" id="fbCopy"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span data-i18n="fb.copy"></span></button></div><p class="subtle" id="fbStatus"></p></div></dialog>
-<dialog class="sdlg" id="settingsDlg" aria-labelledby="setTitle"><div class="card-head"><h2 id="setTitle">Settings</h2><button class="btn ghost mini" id="setClose" aria-label="Close">✕</button></div><div class="pad" id="settingsBody"></div></dialog>
+<dialog class="sdlg fbdlg" id="fbDlg" aria-labelledby="fbTitle"><div class="card-head"><h2 id="fbTitle" data-i18n="fb.title"></h2><button class="btn ghost mini iconbtn round" id="fbClose" data-i18n-aria="ui.close"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div><div class="pad"><p class="muted" data-i18n="fb.intro"></p><textarea id="fbComment" class="item-input fbtext" rows="5" data-i18n-ph="fb.placeholder"></textarea><div class="pcbtns"><button class="btn primary mini" id="fbSave"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span data-i18n="fb.save"></span></button><a class="btn mini" id="fbIssue" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-external"/></svg><span data-i18n="fb.issue"></span></a><button class="btn mini ghost" id="fbCopy"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span data-i18n="fb.copy"></span></button></div><p class="subtle" id="fbStatus"></p></div></dialog>
+<dialog class="sdlg" id="settingsDlg" aria-labelledby="setTitle"><div class="card-head"><h2 id="setTitle" data-i18n="nav.settings">Settings</h2><button class="btn ghost mini iconbtn round" id="setClose" data-i18n-aria="ui.close"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div><div class="pad" id="settingsBody"></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script id="pcl-core">
 /*__CORE__*/

@@ -15,14 +15,18 @@ const DICT = globalThis.PCL.I18N_DICT;
 let passed = 0, failed = 0, skipped = 0;
 const test = (n, fn) => { try { fn(); passed++; console.log('PASS ' + n); } catch (e) { if (e && e.skip) { skipped++; console.log('SKIP ' + n + ' — ' + e.message); return; } failed++; console.log('FAIL ' + n + '\n     ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n     ')); } };
 const CY = /[А-Яа-яЁёІіЇїЄєҐґ]/, RU_ONLY = /[ыэъёЫЭЪЁ]/;
-const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'skin-ui.js', 'profit.js', 'pricecheck.js', 'pricesearch.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'home-ui.js', 'tools.js', 'ui.js', 'settings-ui.js', 'tutorial.js'];
+const FILES = ['advisor.js', 'calc.js', 'prices.js', 'valuation.js', 'swaptest.js', 'skin-ui.js', 'profit.js', 'pricecheck.js', 'pricesearch.js', 'dbupdate.js', 'optimizer.js', 'data.js', 'emulator.js', 'engine.js', 'methods.js', 'omens.js', 'parser.js', 'quality.js', 'tools-ui.js', 'home-ui.js', 'tools.js', 'ui.js', 'settings-ui.js', 'tutorial.js', 'moddb-ui.js', 'abyss-ui.js'];
 
 function literals(file) {
   if (!acorn) throw Object.assign(new Error('acorn is not installed (npm install, or PCL_ACORN_DIR=<node_modules>)'), { skip: true });
   const src = fs.readFileSync(path.join(SRC, file), 'utf8'); const out = [];
-  walk.full(acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }), n => { if (n.type === 'Literal' && typeof n.value === 'string' && CY.test(n.value)) out.push(n.value); });
+  const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script' }), inX = new Set();
+  // 8.0.0: X('українською', 'in English') carries both languages itself: such texts are checked below, not looked up in the dictionary
+  xCalls(ast, (n, side) => walk.full(side, k => { if (k.type === 'Literal') inX.add(k.start); }));
+  walk.full(ast, n => { if (n.type === 'Literal' && !inX.has(n.start) && typeof n.value === 'string' && CY.test(n.value)) out.push(n.value); });
   return out;
 }
+function xCalls(ast, f) { walk.full(ast, n => { if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'X' && n.arguments.length === 2) n.arguments.forEach((a, i) => f(n, a, i)); }); }
 function strings(o, out = [], seen = new Set()) {
   if (typeof o === 'string') out.push(o);
   else if (o && typeof o === 'object' && !seen.has(o)) { seen.add(o); for (const k of Object.keys(o)) if (!['raw', 'lines', 'source'].includes(k) || typeof o[k] !== 'string') strings(o[k], out, seen); }
@@ -33,6 +37,15 @@ test('Missing-key check: every source string in the app has a Ukrainian and an E
   const missing = [];
   for (const f of FILES) for (const s of literals(f)) if (!DICT[s] || typeof DICT[s][0] !== 'string' || typeof DICT[s][1] !== 'string' || (!DICT[s][0] && s.trim().length > 2)) missing.push(f + ': ' + s.slice(0, 60));
   assert.deepEqual(missing, []);
+});
+test('Texts written as a pair X(uk, en): Ukrainian has no Russian-only letters, English has no Cyrillic', () => {
+  if (!acorn) throw Object.assign(new Error('acorn is not installed'), { skip: true });
+  const bad = []; let n = 0;
+  for (const f of ['tools-ui.js', 'tools.js', 'moddb-ui.js', 'abyss-ui.js', 'filters-ui.js', 'assistant.js', 'assistant-kb.js', 'assistant-ui.js']) {
+    const ast = acorn.parse(fs.readFileSync(path.join(SRC, f), 'utf8'), { ecmaVersion: 'latest', sourceType: 'script' });
+    xCalls(ast, (c, arg, i) => walk.full(arg, k => { if (k.type !== 'Literal' || typeof k.value !== 'string') return; n++; if (i ? CY.test(k.value) : RU_ONLY.test(k.value)) bad.push(f + ': ' + k.value.slice(0, 60)); }));
+  }
+  assert.deepEqual(bad, []); assert.ok(n > 500, String(n));
 });
 test('No mixed language in the dictionary: Ukrainian has no Russian-only letters, English has no Cyrillic', () => {
   for (const [k, [uk, en]] of Object.entries(DICT)) { assert.ok(!RU_ONLY.test(uk), 'uk: ' + uk); assert.ok(!CY.test(en), 'en: ' + en); assert.ok(CY.test(uk) || uk.trim() === en.trim() || !CY.test(k) || uk.trim().length < 4, 'untranslated uk: ' + k); }

@@ -23,9 +23,11 @@ test('V702-2 one Reforging per plan; the misses of the filling are marked with t
   assert.ok(st.filter(s => s.kind === 'forgemark').length >= 2, st.map(s => s.kind).join()); assert.equal(st.filter(s => s.kind === 'reforge').length, 1);
   const a2 = Engine.evaluate(ITEMS[0]), f = a2.strategies.optimal.steps.find(s => s.kind === 'forgemark'); assert.match(Advisor.describeStep(f, a2).action, /перековка одна/);
 });
-test('V702-3 a mark that is already on the item: the slots are filled first, only with orbs that never remove a mod', () => {
+// 8.0.0: a bone on an OPEN slot only adds (Knowledge forgemark.pending_risk), so it may fill a slot too; on a full item it would remove a random mod.
+test('V702-3 a mark that is already on the item: the slots are filled first, only with steps that never remove a mod', () => {
+  const adds = s => ['exalt', 'forgemark', 'reveal'].includes(s.kind) || (s.kind === 'desecrate' && s.mode === 'open' && s.before.count < s.before.max && !s.removes && !s.atRisk.length);
   const it = I([MS, 'Greater Forgemark', CD]); assert.equal(it.forge.forgemarks.length, 1);
-  for (const fillAll of [true, false]) { const an = Engine.evaluate(it, { fillAll }); for (const k of ['optimal', 'safe', 'high']) { const st = an.strategies[k].steps.filter(s => !s.optional), r = st.findIndex(s => s.kind === 'reforge'); assert.ok(r > 0, k); assert.equal(st[r].before.count, 6); assert.ok(st.slice(0, r).every(s => ['exalt', 'forgemark'].includes(s.kind)), k + ' ' + st.map(s => s.kind)); } }
+  for (const fillAll of [true, false]) { const an = Engine.evaluate(it, { fillAll }); for (const k of ['optimal', 'safe', 'high']) { const st = an.strategies[k].steps.filter(s => !s.optional), r = st.findIndex(s => s.kind === 'reforge'); assert.ok(r > 0, k); assert.equal(st[r].before.count, 6); assert.ok(st.slice(0, r).every(adds), k + ' ' + st.map(s => s.kind)); } }
   const full = Engine.evaluate(I([MS, LF, 'Greater Forgemark', CD, FR, LT])); assert.equal(full.strategies.optimal.steps[0].kind, 'reforge');
 });
 test('V702-4 the advice after a miss does not send an unfinished item to the bench', () => {
@@ -33,7 +35,7 @@ test('V702-4 the advice after a miss does not send an unfinished item to the ben
   if (real) assert.ok(n > 0); assert.equal(Knowledge.rule ? !!Knowledge.rule('forgemark.fill_first') : true, true);
 });
 test('V702-5 the emulator can run the whole plan: every step is legal and the bench gets a full item', () => {
-  for (const it0 of ITEMS) for (let seed = 1; seed <= 6; seed++) { let it = it0; const r = Emulator.rng(seed); for (let n = 0; n < 14; n++) { const an = Engine.evaluate(it), s = an.strategies && an.strategies.optimal.steps.find(x => !x.optional), a = s && (Calc.routeFromPlan({ steps: [s] }, an).steps[0] || {}).action; if (!a) break; if (a.op === 'reforge' || a.op === 'forgemark') assert.equal(it.mods.length, 6); const res = Emulator.apply(it, a.op, a.params, r); assert.ok(res.ok || res.noHandler, s.kind + ': ' + res.reason); if (!res.ok) break; it = res.item; } }
+  for (const it0 of ITEMS) for (let seed = 1; seed <= 6; seed++) { let it = it0; const r = Emulator.rng(seed); for (let n = 0; n < 14; n++) { const an = Engine.evaluate(it), s = an.strategies && an.strategies.optimal.steps.find(x => !x.optional), a = s && (Calc.routeFromPlan({ steps: [s] }, an).steps[0] || {}).action; if (!a) break; if (a.op === 'reforge' || (a.op === 'forgemark' && !s.freesBone)) assert.equal(it.mods.length, 6); const res = Emulator.apply(it, a.op, a.params, r); assert.ok(res.ok || res.noHandler, s.kind + ': ' + res.reason); if (!res.ok) break; it = res.item; } }
 });
 test('V702-6 the What-If route with a Forgemark fills the open slots first', () => {
   const an = Engine.evaluate(ITEMS[0]), r = Tools.presetRoutes(ITEMS[0], an).find(x => /Reforging/.test(x.name)); assert.ok(r); assert.equal(r.steps[0].op, 'exalt'); assert.equal(r.steps[r.steps.length - 1].op, 'reforge');

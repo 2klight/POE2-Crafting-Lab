@@ -48,7 +48,7 @@ const pendingSteps = () => page.$$eval('#timeline .step:not(.done)', els => els.
 // 1. First paste
 await paste(MAGIC);
 check('paste event triggers analysis immediately', /Current item\s*2\/6/i.test(await txt('#progress')));
-check('revision #1 shown', /Ревізія #1/.test(await txt('#revline')));
+check('revision #1 shown', /Вставка #1/.test(await txt('#revline')));
 check('Craft Progress: DESECRATED NO', /DesecratedNO/i.test((await txt('#progress')).replace(/\s+/g, '')));
 check('next step shown', /Наступний крок/.test(await txt('#nextAction')));
 let steps = await pendingSteps();
@@ -65,7 +65,7 @@ await page.screenshot({ path: join(shots, 'v2-01-magic.png'), fullPage: true });
 
 // 2. TEST 1 — re-paste after the craft: everything must move to the new revision
 await paste(RARE_PLANNED);
-check('TEST1: revision #2 is current', /Ревізія #2/.test(await txt('#revline')));
+check('TEST1: revision #2 is current', /Вставка #2/.test(await txt('#revline')));
 check('TEST1: progress 3/6 from the NEW item', /Current item\s*3\/6/i.test(await txt('#progress')));
 check('TEST1: item card shows the new Fire Resistance', /Fire Resistance/.test(await txt('#itemCard')) && /Rare/.test(await txt('#itemCard')));
 check('TEST1: banner says step executed as planned', /як заплановано/.test(await txt('#banner')), (await txt('#banner')).slice(0, 80));
@@ -77,9 +77,9 @@ await page.screenshot({ path: join(shots, 'v2-02-repaste.png'), fullPage: true }
 
 // 3. Identical paste → no false change
 await paste(RARE_PLANNED);
-check('identical paste: still revision #2, "змін немає"', /Ревізія #2/.test(await txt('#revline')) && /змін немає/.test(await txt('#banner')));
+check('identical paste: still paste #2, "the item has not changed"', /Вставка #2/.test(await txt('#revline')) && /Предмет не змінився/.test(await txt("#banner")));
 await page.click('#update');
-check('UPDATE with same text: re-check, no new revision', /Ревізія #2/.test(await txt('#revline')) && (await page.$$('#history .histrow')).length === 2);
+check('UPDATE with same text: re-check, no new revision', /Вставка #2/.test(await txt('#revline')) && (await page.$$('#history .histrow')).length === 2);
 
 // 4. Abyss: unrevealed after the Rib
 await paste(UNREV);
@@ -132,17 +132,17 @@ await page.fill('#simRuns', '200000');
 await page.click('#simRun');
 await paste(MAGIC);
 await page.waitForTimeout(1500);
-check('stale simulation discarded after new paste', !(await page.$('#simOut .rk')) && /Ревізія #\d/.test(await txt('#revline')) && /Current item\s*2\/6/i.test(await txt('#progress')));
+check('stale simulation discarded after new paste', !(await page.$('#simOut .rk')) && /Вставка #\d/.test(await txt('#revline')) && /Current item\s*2\/6/i.test(await txt('#progress')));
 
 // 10. History: open an older revision; reload restores state
 const before = await txt('#revline');
 await page.click('#historyCard summary');
 const openBtns = await page.$$('#history button[data-act="open"]');
 await openBtns[openBtns.length - 1].click();
-check('history: open oldest revision → it becomes current', /Ревізія #1/.test(await txt('#revline')), before);
+check('history: open oldest revision → it becomes current', /Вставка #1/.test(await txt('#revline')), before);
 const storedBefore = await page.evaluate(() => (localStorage.getItem('poe2-crafting-lab-revisions-v4') || '').length); /* reading the store first makes headless Chromium commit file:// localStorage before the reload */
 await page.waitForTimeout(1500); await page.reload(); await page.waitForFunction(() => /#1\b/.test((document.querySelector('#revline') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
-check('reload: current revision and history restored', /Ревізія #1/.test(await txt('#revline')) && (await page.$$('#history .histrow')).length >= 4, (await txt('#revline')) + ' rows=' + (await page.$$('#history .histrow')).length);
+check('reload: current revision and history restored', /Вставка #1/.test(await txt('#revline')) && (await page.$$('#history .histrow')).length >= 4, (await txt('#revline')) + ' rows=' + (await page.$$('#history .histrow')).length);
 
 // 11. Patch compare + corrupted + mobile
 await page.click('#techCard summary'); await page.click('#pRun');

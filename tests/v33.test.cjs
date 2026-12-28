@@ -312,7 +312,7 @@ test('V33-FM-1 Hate Harness belt with a pending Greater Forgemark: unwanted Flas
 });
 test('V33-FM-2 1.0 rules: several Forgemarks resolve in ONE Reforging; no second Reforging; no Forgemark after it', () => {
   if (!imported) return 'skip';
-  assert.equal(K.rule('forgemark.multiple').status, 'CROSS_CHECKED'); assert.equal(K.rule('forgemark.basic_ilvl_cap').status, 'DISPUTED');
+  assert.equal(K.rule('forgemark.multiple').status, 'CROSS_CHECKED'); assert.equal(K.rule('forgemark.basic_ilvl_cap').status, 'CROSS_CHECKED');
   let it = Parser.parse('Item Class: Boots\nRarity: Rare\nKraken Track\nFaithful Leggings\n--------\nItem Level: 81\n--------\n30% increased Movement Speed\n+32 to maximum Mana\n+37% to Cold Resistance\n+14 to Strength');
   for (const t of [1, 3]) { const r = Emulator.apply(it, 'forgemark', { material: 'incurable-hide', target: t }); assert.ok(r.ok, r.reason); it = r.item; }
   assert.equal(it.mods.filter(m => m.marker === 'forgemark').length, 2);
